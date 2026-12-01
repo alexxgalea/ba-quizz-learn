@@ -14,6 +14,18 @@ _Avoid_: utilizator (se confundă cu `user` din capabilitățile artifactului), 
 O temă a interviului (asyncio, OOP, pytest, frontend...), cu prioritatea ei, fișa, grilele și cardurile orale.
 _Avoid_: temă (în cod), capitol
 
+**Grilă**:
+O întrebare cu patru variante, dintre care una corectă, legată de unul sau mai multe puncte ale unui modul, cu explicația ei. E forma cu care Alex lucrează cel mai des și cea care pornește cel mai ușor.
+_Avoid_: întrebare (e și orală, și deschisă), quiz, MCQ (doar în cod)
+
+**Explicație**:
+Textul de sub o grilă, care te învață ideea pe care o testează grila: de ce e corectă varianta corectă și de ce greșește fiecare variantă greșită. Se scrie pentru cineva care n-a întâlnit încă ideea: pornește de la problemă și nu folosește cuvinte pe care nu le-a definit.
+_Avoid_: desfășurare (e a punctului), feedback, soluție
+
+**Lot**:
+Grilele adăugate de o singură rulare a jobului zilnic, marcate cu data rulării. Un lot intră fără ca un om să-l citească înainte, deci se poate retrage întreg.
+_Avoid_: batch, generare, grile AI
+
 **Indiciu de formă**:
 Ceva din forma variantelor unei grile care trădează răspunsul fără cunoștințe: varianta corectă mai lungă decât celelalte, un cuvânt absolut („mereu”, „niciodată”) doar în cele greșite. O grilă bună măsoară ce știe Alex, nu cât de bine citește forma variantelor.
 _Avoid_: tipar, pattern de răspuns
