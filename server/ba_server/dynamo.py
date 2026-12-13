@@ -1,6 +1,6 @@
 """Depozitul DynamoDB: un tabel, o partiție pe utilizator, cursor fără goluri.
 
-Cinci feluri de articole în aceeași partiție (`pk`):
+Șase feluri de articole în aceeași partiție (`pk`):
 
 - `sk = "N"`: contorul, cu atributul numeric `n` (ultimul număr de secvență).
 - `sk = "S#<n>"`, `n` completat cu zerouri la 12 cifre: evenimentul (`data` = JSON).
@@ -8,6 +8,8 @@ Cinci feluri de articole în aceeași partiție (`pk`):
 - `sk = "AI#<zi>"`: contorul zilnic al cererilor la `/ai` (`cnt`), pe ziua UTC.
 - `sk = "E"`: epoca (`v`) și, cât ține o ștergere, `purging` (tokenul ei); scris doar de
   `purge` (tichetul 09). `v` lipsă = `INITIAL_EPOCH`.
+- `sk = "DLV"`: starea livrării zilnice de grile (grile-zilnice, tichetul 07): `on` (BOOL) și `last_batch` (S);
+  atribut lipsă = valoarea implicită. Nu e jurnal: `purge` îl lasă, iar `read` nu-l vede (nu începe cu `S#`).
 
 Scrierea e o singură `TransactWriteItems` pe lot (cel mult 49 de evenimente:
 contorul, verificarea epocii și 2 articole pe eveniment încap în cele 100 de acțiuni). Tranzacția
@@ -27,6 +29,7 @@ from typing import Any, Callable
 from botocore.exceptions import ClientError
 
 from .store import (
+    DELIVERY_DEFAULT,
     INITIAL_EPOCH,
     AppendResult,
     EventStore,
@@ -34,6 +37,7 @@ from .store import (
     PurgeInProgress,
     PurgeResult,
     dedupe,
+    delivery_check,
     dump,
     new_epoch,
     take_page,
@@ -116,6 +120,32 @@ class DynamoStore(EventStore):
                 return False
             raise
         return True
+
+    # ---- starea livrării zilnice (grile-zilnice, tichetul 07) ---------------
+
+    def delivery_get(self) -> dict[str, Any]:
+        item = self._table.get_item(Key={"pk": self._pk, "sk": "DLV"}, ConsistentRead=True).get("Item") or {}
+        return {k: item.get(k, default) for k, default in DELIVERY_DEFAULT.items()}
+
+    def delivery_update(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """Un singur `UpdateItem` pe articolul `DLV`: fiecare cheie atinsă e SET (sau REMOVE, la None), deci două
+        scrieri pe chei diferite nu se strivesc. Întoarce starea după scriere (citire consecventă)."""
+        delivery_check(changes)
+        sets, removes, names, values = [], [], {}, {}
+        for i, (key, value) in enumerate(changes.items()):
+            names[f"#k{i}"] = key
+            if value is None:
+                removes.append(f"#k{i}")
+            else:
+                values[f":v{i}"] = value
+                sets.append(f"#k{i} = :v{i}")
+        if sets or removes:
+            expr = ("SET " + ", ".join(sets) if sets else "") + (" REMOVE " + ", ".join(removes) if removes else "")
+            kwargs: dict[str, Any] = {"Key": {"pk": self._pk, "sk": "DLV"}, "UpdateExpression": expr.strip(), "ExpressionAttributeNames": names}
+            if values:
+                kwargs["ExpressionAttributeValues"] = values
+            self._table.update_item(**kwargs)
+        return self.delivery_get()
 
     # ---- epoca și ștergerea (tichetul 09) -----------------------------------
 

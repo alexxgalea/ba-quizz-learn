@@ -203,3 +203,13 @@ Surse: https://api-docs.deepseek.com/quick_start/pricing · https://api-docs.dee
 ## 11. Jetonul Gemini Live, verificat pe cont real (2026-11-13)
 
 Proba `docs/probe-jeton-live.html` (Alex, serverul din eu-central-1, `gemini-3.8-live`): jetonul de la `POST /live-token` deschide o sesiune pe `BidiGenerateContentConstrained`; reluarea cu handle merge și cu același jeton, și cu un **alt** jeton (cu context păstrat); o sesiune nouă fără handle cu jeton nou merge. Reluarea cu alt jeton nu e documentată de Google, deci rezultatul e observat, nu garantat: aplicația păstrează calea de repornire curată. O primă rulare a dat `1011 Resource has been exhausted (e.g. check quota)`, o limită de cotă (sesiuni simultane sau pe minut) la Gemini, nu un refuz al jetonului.
+
+
+## 12. Telegram, pentru livrarea zilnică de grile (2026-12-13)
+
+Sursa: https://core.telegram.org/bots/api (setWebhook, Update, Message), citită pe 2026-12-13.
+
+- ✅ `setWebhook`: `url` (https), `secret_token` (1–256 de caractere, doar `A-Z a-z 0-9 _ -`; Telegram îl trimite în antetul `X-Telegram-Bot-Api-Secret-Token` la fiecare cerere), `allowed_updates` (listă de tipuri; omis = se păstrează setarea veche), `drop_pending_updates`.
+- ✅ Un răspuns la webhook care nu e 2xx se reîncearcă de Telegram de câteva ori; de aceea un mesaj de la alt chat primește 200 și nu produce niciun efect.
+- ✅ `Message.chat.id` (întreg; într-un chat privat e id-ul utilizatorului), `Message.text`; o comandă începe cu `/` și poate purta `@numele_botului` (`/start@jobs_bot`).
+- ❓ Limita `sendMessage` (`text`, 1–4096 de caractere) și formatarea (`parse_mode`) sunt pentru tichetul 08 (mesajele cu loturi); tichetul 07 trimite doar răspunsuri scurte, fără formatare. Nu s-a rulat niciun apel real (nu există bot).

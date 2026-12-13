@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 
-from .accounts import Account, AccountsError, parse_accounts
+from .accounts import SECRET_RE, Account, AccountsError, parse_accounts
 
 log = logging.getLogger("ba_server.config")
 
@@ -18,6 +19,22 @@ log = logging.getLogger("ba_server.config")
 # Profilul e cel care stătea înainte în client (`IV_PROFILE`, src/app.js).
 MAIN_NAME = "Alex"
 MAIN_PROFILE = "dezvoltator cu experiență în Django/DRF, React, Elasticsearch, Docker Swarm, Keycloak, Celery și computer vision"
+
+
+# Telegram acceptă ca secret de webhook doar A-Z a-z 0-9 _ - (1–256, vezi core.telegram.org/bots/api › setWebhook);
+# cerem 16+ ca să nu se ghicească. Id-ul chat-ului e un număr întreg, negativ la grupuri. Tokenul botului arată ca `<cifre>:<35 de caractere>`.
+WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{16,256}$")
+CHAT_ID_RE = re.compile(r"^-?[0-9]{1,19}$")
+BOT_TOKEN_RE = re.compile(r"^[0-9]{3,20}:[A-Za-z0-9_-]{20,100}$")
+
+
+def _valid(name: str, raw: str, pattern: re.Pattern[str]) -> str:
+    """Valoarea fără spații la capete, dacă are forma cerută; altfel "" și o eroare în jurnal (fără valoare)."""
+    value = raw.strip()
+    if value and not pattern.match(value):
+        log.error("%s ignorat: nu are forma cerută", name)
+        return ""
+    return value
 
 
 def _int(raw: str | None, default: int) -> int:
@@ -50,6 +67,14 @@ class Settings:
     ai_max_prompt_chars: int = 60_000
     # Pe fiecare model; două modele la rând încap în timpul funcției (template.yaml).
     ai_timeout_s: float = 20.0
+    # Livrarea zilnică de grile (grile-zilnice, tichetul 07; ADR 0007). Toate sunt secrete sau identificatoare personale:
+    # `repr=False`, nu intră în jurnale. Lipsa oricăreia închide partea ei: fără `telegram_webhook_secret` sau `telegram_chat_id`
+    # webhook-ul refuză tot; fără `telegram_bot_token` comenzile merg, dar serverul nu trimite nimic în Telegram;
+    # fără `delivery_secret` jobul nu are acces (comutatorul rămâne citibil și scriibil de contul lui Alex).
+    telegram_bot_token: str = field(default="", repr=False)
+    telegram_webhook_secret: str = field(default="", repr=False)
+    telegram_chat_id: str = field(default="", repr=False)
+    delivery_secret: str = field(default="", repr=False)
     # Celelalte conturi (ADR 0006), din `ACCOUNTS`; `repr=False`: au secrete.
     extra_accounts: tuple[Account, ...] = field(default=(), repr=False)
 
@@ -77,7 +102,16 @@ class Settings:
             # Un fișier de conturi stricat nu are voie să-l blocheze pe Alex: doar celelalte conturi lipsesc.
             log.error("ACCOUNTS ignorat: %s", err)
             extra = ()
+        delivery_secret = _valid("DELIVERY_SECRET", e.get("DELIVERY_SECRET", ""), SECRET_RE)
+        # Secretul jobului nu poate fi și secretul unui cont: ar face din job un cont (și din cont un job).
+        if delivery_secret and delivery_secret in {app_secret, *(a.secret for a in extra)}:
+            log.error("DELIVERY_SECRET ignorat: seamănă cu secretul unui cont")
+            delivery_secret = ""
         return cls(
+            telegram_bot_token=_valid("TELEGRAM_BOT_TOKEN", e.get("TELEGRAM_BOT_TOKEN", ""), BOT_TOKEN_RE),
+            telegram_webhook_secret=_valid("TELEGRAM_WEBHOOK_SECRET", e.get("TELEGRAM_WEBHOOK_SECRET", ""), WEBHOOK_SECRET_RE),
+            telegram_chat_id=_valid("TELEGRAM_CHAT_ID", e.get("TELEGRAM_CHAT_ID", ""), CHAT_ID_RE),
+            delivery_secret=delivery_secret,
             extra_accounts=extra,
             app_secret=app_secret,
             table_name=e.get("TABLE_NAME", cls.table_name),

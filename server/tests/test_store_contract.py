@@ -111,3 +111,42 @@ def test_concurrent_distinct_submits_get_a_gapless_sequence(store):
     for b in batches:
         pos = [order.index(e["id"]) for e in b]
         assert pos == list(range(pos[0], pos[0] + 5))
+
+
+# ---- starea livrării zilnice (grile-zilnice, tichetul 07) ----------------------------------------------------
+
+
+def test_delivery_state_starts_on_with_no_batch(store):
+    assert store.delivery_get() == {"on": True, "last_batch": None}
+
+
+def test_delivery_update_merges_and_returns_the_new_state(store):
+    assert store.delivery_update({"on": False}) == {"on": False, "last_batch": None}
+    assert store.delivery_update({"last_batch": "2026-12-14"}) == {"on": False, "last_batch": "2026-12-14"}
+    assert store.delivery_get() == {"on": False, "last_batch": "2026-12-14"}
+    assert store.delivery_update({"last_batch": None}) == {"on": False, "last_batch": None}
+    assert store.delivery_update({"on": True})["on"] is True
+
+
+def test_delivery_update_refuses_what_it_does_not_know(store):
+    import pytest
+
+    for bad in ({"on": "yes"}, {"on": 1}, {"last_batch": "mâine"}, {"last_batch": 5}, {"other": 1}):
+        with pytest.raises(ValueError):
+            store.delivery_update(bad)
+    assert store.delivery_get() == {"on": True, "last_batch": None}
+
+
+def test_delivery_state_survives_a_purge_of_the_journal(store):
+    store.append([ev(1)])
+    store.delivery_update({"on": False, "last_batch": "2026-12-14"})
+    store.purge()
+    assert store.delivery_get() == {"on": False, "last_batch": "2026-12-14"}
+    store.append([ev(2)])
+    assert [e["id"] for e in store.read(0, 10).events] == ["e2"]  # starea nu intră în cursor
+
+
+def test_delivery_state_is_per_partition(store):
+    other = store.for_pk("u#ioana")
+    store.delivery_update({"on": False})
+    assert other.delivery_get()["on"] is True
