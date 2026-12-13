@@ -658,7 +658,7 @@ Adăugat după sesiunea de grilling din 1–13 decembrie 2026 (jobul zilnic de g
 
 | Tema | Hotărârea |
 |---|---|
-| Loturi zilnice | Un task programat scrie grile și rescrie explicații, câte un modul pe rând, în loturi de cel mult 8 itemi, îmbinate automat după poartă (ADR 0007). |
+| Loturi zilnice | Un task programat scrie grile și rescrie explicații, câte un modul pe rând, în loturi de cel mult 8 itemi. Un lot trece printr-o poartă automată, apoi Alex îl acceptă sau nu din Telegram; livrarea se oprește dintr-un buton în aplicație (ADR 0007). |
 | Întrebări generate | Rămân. Loturile sunt conținut verificat o dată, comun tuturor conturilor, care merge fără AI; întrebările generate în aplicație (transfer, `expected`) sunt probe de unică folosință. Cele două nu se înlocuiesc. |
 | Explicații | Formatul pentru începători, ca pionierul din glosar, ales printr-un prototip; câmpurile de care depind alte ecrane (`Context`, verificarea, `La interviu`, variantele greșite) rămân. |
 

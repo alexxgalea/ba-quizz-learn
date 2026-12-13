@@ -23,7 +23,7 @@ Textul de sub o grilă, care te învață ideea pe care o testează grila: de ce
 _Avoid_: desfășurare (e a punctului), feedback, soluție
 
 **Lot**:
-Grilele adăugate de o singură rulare a jobului zilnic, marcate cu data rulării. Un lot intră fără ca un om să-l citească înainte, deci se poate retrage întreg.
+Grilele noi și explicațiile rescrise de o singură rulare a jobului zilnic, marcate cu data rulării. Un lot trece întâi printr-o poartă automată, iar în aplicație intră doar ce acceptă Alex; un lot acceptat se poate retrage întreg.
 _Avoid_: batch, generare, grile AI
 
 **Indiciu de formă**:
