@@ -4,9 +4,18 @@
 
 **Blocked by:** 02 (forma nouă a explicației).
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] Skill-ul e scris după `/writing-for-agents`: descrierea spune când se cheamă, corpul e scurt, iar formatele lungi stau în fișiere de referință alături.
-- [ ] Nicio regulă de explicare nu mai e dublată între `CLAUDE.md` și skill.
-- [ ] Rescrierile de probă trec validarea, `cues`, `xcheck` și limita de coloane; fiecare fapt nou are sursa în fișierul cu faptele verificate.
+- [x] Skill-ul e scris după `/writing-for-agents`: descrierea spune când se cheamă, corpul e scurt, iar formatele lungi stau în fișiere de referință alături.
+- [x] Nicio regulă de explicare nu mai e dublată între `CLAUDE.md` și skill.
+- [x] Rescrierile de probă trec validarea, `cues`, `xcheck` și limita de coloane; fiecare fapt nou are sursa în fișierul cu faptele verificate.
 - [ ] Alex a citit rescrierile de probă; observațiile lui sunt fie aplicate în skill, fie notate aici, la Comments.
+
+## Comments
+
+**13 decembrie 2026 (implementare).**
+- Skill-ul: `.claude/skills/profesor/` = `SKILL.md` (pașii, principiile, regula corelației, sursele, verificările; model-invocat, descrierea are trei ramuri: grilă, termen, punct) + `grila.md`, `glosar.md`, `desfasurare.md` (formatele). Scris după `writing-for-agents`.
+- Mutat din `CLAUDE.md` › Stilul explicațiilor în skill: toate regulile de explicare (propoziții scurte, `Legătură`, `Varianta greșită`, surse și `interview-facts.md`, diagrame ≤ 36, tot paragraful Desfășurări cu limitele ei și cu calibrarea, `În C++` / `Unde nu ține`, glosarul pentru începători). Au rămas în `CLAUDE.md`: trimiterea la skill și linia cu comenzile `cues` / `xcheck` / `fencew` (comenzile; descrierile lor sunt la Utilitare). Limitele tehnice de desfășurări (`DESF_LIMITS`) au trecut în `desfasurare.md`, fiindcă cine scrie are nevoie de ele; le verifică `validate.mjs`. Regula „despre Onapsis doar ce e public” rămâne în `CLAUDE.md` (sus, e a repo-ului); skill-ul trimite la ea.
+- Probă: `oop-05` (L3, `super()` / MRO), `oop-10` (valoarea implicită mutabilă din dataclass) și `oop-13` (`__init__` uitat). Alese fiindcă `oop-05` e cea mai grea grilă din `oop` (L3, cu o formulare de evitat în fișă: „`super()` cheamă mereu clasa părinte directă”), iar `oop-10` și `oop-13` sunt capcane din lista „de evitat” / cu prieten fals din C++ (în C++ inițializatorul de membru se evaluează per obiect, iar constructorul bazei rulează singur). Nu există date de progres pe care să le fi citit: alegerea e după nivel, formulări de evitat și prieteni falși.
+- Fapte noi: `research/interview-facts.md` § 59. O eroare de fapt corectată: `ctx` și `e` ale lui `oop-10` spuneau că dataclass-ul verifică `list`, `dict`, `set`; de la 3.11 verifică „nehashable”.
+- Rămâne pentru Alex: **citește pe telefon `OOP-05`, `OOP-10` și `OOP-13`** (Studiu › grile `oop`, răspunde greșit ca să vezi tot) și notează aici observațiile; cele de format se aplică în skill.

@@ -97,8 +97,8 @@ class Report:
       "Rapoartele împart aceeași listă, ca la `def f(x=[])`, fără eroare",
       "Fiecare raport primește automat o listă nouă, copiată din valoarea implicită",
       "TypeError la crearea primului `Report()`: lipsește argumentul `findings`"],
-      ctx: "La funcții, `def f(x=[])` împarte aceeași listă între apeluri. Dataclass-urile verifică această capcană pentru `list`, `dict` și `set`.",
-      e: "Dataclass-ul refuză o valoare implicită de tip `list`, `dict` sau `set` și aruncă `ValueError` chiar la definire. Corect: `findings: list = field(default_factory=list)`." },
+      ctx: "La funcții, `def f(x=[])` împarte aceeași listă între apeluri. Dataclass-urile verifică această capcană: resping orice valoare implicită nehashable (din 3.11), deci și `list`, `dict`, `set`.",
+      e: "Dataclass-ul refuză o valoare implicită nehashable (așa sunt `list`, `dict`, `set`) și aruncă `ValueError` chiar la definire. Corect: `findings: list = field(default_factory=list)`." },
     { id: "oop-11", lvl: 2, q: "Ce obții cu `__slots__ = (\"rule\", \"host\")`?", o: [
       "Fără `__dict__` per instanță: mai puțină memorie și fără atribute noi",
       "Atribute imutabile după `__init__`, ca la un `frozen=True`",
