@@ -36,7 +36,7 @@ export function sampleLot(P) {
   const dir = "src/loturi/" + LOT_DATE + "/";
   const sheet = P.sheets[LOT_MODULE];
   const files = {};
-  files[dir + newId + ".md"] = ant({ fel: "grila", id: newId, modul: LOT_MODULE, nivel: 2, puncte: [1], rulabil: "python" }) + `### ${newId}
+  files[dir + newId + ".md"] = ant({ fel: "grila", id: newId, modul: LOT_MODULE, nivel: 2, puncte: [1] }) + `### ${newId}
 Întrebare: Vrei doar să știi dacă există comenzi cu \`status="new"\`. Ce scrii?
 Cod:
 \`\`\`python

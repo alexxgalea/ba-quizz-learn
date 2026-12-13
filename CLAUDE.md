@@ -27,6 +27,7 @@ Orice explicație nouă sau rescrisă (sub o grilă, un termen din glosar, desf�
 - `node tools/tagpoints.mjs <modul...>`: propunerile de legături item–punct (`pt` / `kp`) pentru un modul; doar propuneri, le confirmi citind fiecare item.
 - `node tools/cues.mjs <modul…> [--viol] [--all]`: pe fiecare grilă lungimile variantelor (A* = corecta), raportul, rangul și cuvintele absolute, apoi regulile de modul cu ✓ / ✗.
 - `node tools/fencew.mjs [coloane]`: rândurile din blocurile de cod mai lungi decât limita.
+- `node tools/gate.mjs <AAAA-LL-ZZ | src/loturi/AAAA-LL-ZZ> [--json]`: poarta mecanică a unui lot (grilele marcate `rulabil` în antet rulează și se compară cu varianta 0, `validate.mjs` cu lotul inclus, indiciile de formă, explicația fiecărei variante greșite, rândurile de cod ≤ 36); raport pe item, iese cu 1 dacă un item pică (README › Loturile › Poarta mecanică).
 - `node tools/desf_examples.mjs`: rulează blocurile Python (`# → …` / `# ! Tip`) și JS (`// → …` / `// ! Tip`, ca modul ESM) din desfășurări și trece blocurile `ts` prin `tsc --strict` (`// ! TS2322` pe rândul cu eroarea voită); TSX-ul și C++ se verifică de mână.
 - `python3 tools/shot_q.py <modul> <ID> [dark]`: screenshot cu explicația desfășurată, la 360 px.
 - `node export/make_brief.js <progress.json> <out.md>`: brief-ul pentru Perplexity, din date și progres (datele vin din `loadData`, ca la build, deci cu loturile).

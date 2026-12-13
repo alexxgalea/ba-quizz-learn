@@ -185,7 +185,7 @@ Glosarul (`src/expl/glosar.md`) are câte o secțiune `### Termen`, cu câmpuril
 
 Un **lot** e conținutul unei rulări a livrării zilnice (CONTEXT.md › Lot): un dosar datat, `src/loturi/<AAAA-LL-ZZ>/`, cu un fișier `.md` pe item. Dosarul real nu există până la primul lot acceptat; fără el, conținutul e cel de bază. Loturile nu se consolidează în `src/data_*.js` sau `src/expl/`: rămân dosare, ca să poată fi retrase.
 
-**Fișierul unui item** are un antet între două rânduri `---` (câte un `cheie: valoare`; valoarea e JSON dacă începe ca JSON, altfel text) și un corp cu câmpurile din „Formatul explicațiilor”. Cheile necunoscute din antet rămân neatinse în `extra` (poarta mecanică, tichetul 05, își va pune acolo marcarea „rulabilă”). `fel` alege tipul:
+**Fișierul unui item** are un antet între două rânduri `---` (câte un `cheie: valoare`; valoarea e JSON dacă începe ca JSON, altfel text) și un corp cu câmpurile din „Formatul explicațiilor”. Cheile necunoscute din antet rămân neatinse în `extra`; poarta mecanică își citește de acolo marcarea `rulabil` (vezi „Poarta mecanică”). `fel` alege tipul:
 
 - **`fel: grila`**, grilă nouă. Antet: `id`, `modul`, `nivel` (1–3), `puncte` (lista `pt`, poate fi `[]`). Corp: `### <id>`, apoi `Întrebare:`, `Cod:` (opțional, un singur bloc ```), `Variante:` (rânduri `- text`, 2–4, **prima e cea corectă**, adică indexul 0; `Varianta greșită B/C/D` urmează ordinea lor), `Context:` și explicația în forma nouă (`Pe scurt` devine `q.e`). Grila intră în `P.mcq` cu `a: 0`, `lvl`, `ctx`, `pt` și `lot` (data).
 - **`fel: rescriere`**, o explicație pentru o grilă care există. Antet: `id`. Corp: `### <id>` și explicația în forma nouă. Acoperă la build explicația veche (`src/expl` rămâne neatins) și poartă `lot` în `P.expl`. O rescriere poate viza o grilă din datele de bază sau dintr-un lot **mai vechi**; un lot mai nou rescrie peste unul mai vechi, iar retragerea celui nou readuce rescrierea veche.
@@ -203,6 +203,31 @@ Un **lot** e conținutul unei rulări a livrării zilnice (CONTEXT.md › Lot): 
 - Erorile (`P.lotInfo.errors` și cele din `buildExplanations`) poartă calea fișierului: id existent, id nenotat sau refolosit, rescriere pentru un id inexistent, legare cu indexuri invalide, antet lipsă, forma veche într-un lot. `validate.mjs` și `build.mjs` pică pe ele.
 
 Teste: `tools/unit/lots.test.mjs` (loturi false în directoare temporare, build-ul și utilitarele pe o copie a repo-ului) și `tools/test_lot.py` (ecranul, light și dark la 360 px, cu retragerea). Lotul de probă stă în `tools/lot_fixture.mjs` și nu se comite în `src/loturi`; `node tools/lot_fixture.mjs <dosar> --lot` face o copie a surselor cu el.
+
+**Poarta mecanică** (grile-zilnice, tichetul 05; `tools/gate.mjs`, teste în `tools/unit/gate.test.mjs`): o singură comandă care rulează tot ce se poate verifica fără judecată pe un lot. Poarta de judecată (rezolvitorul orb, sursele) nu e aici, ci în skill-ul livrării.
+
+```text
+node tools/gate.mjs <AAAA-LL-ZZ | src/loturi/AAAA-LL-ZZ> [--json] [--root <dir>] [--timeout <ms>]
+```
+
+Lotul se dă ca dată sau ca dosar. `--root` e rădăcina unei alte copii a repo-ului (testele o folosesc), `--timeout` limitează o rulare de cod (implicit 10 000 ms), `--json` dă raportul ca date (`{ lot, ok, counts, items: [{ kind, id, file, ok, rulabil, reasons: [{ step, text }] }], project: { ok, validate, reasons } }`). Ieșire 0 = trece, 1 = un item sau proiectul pică, 2 = lotul nu există sau argumentele sunt greșite. Pașii, în ordine, pe fiecare item:
+
+1. **format**: fișierul se citește (antet, câmpuri, id-uri, puncte, registru), adică erorile din `P.lotInfo`.
+2. **rulabil**: doar pe grilele marcate (vezi mai jos).
+3. **validare**: `node validate.mjs` pe întregul proiect, cu lotul inclus. Liniile care numesc fișierul sau id-ul unui item îi aparțin; cele care nu numesc niciun item sunt ale proiectului (`PROIECT` în raport) și pică poarta. Ce spun deja pașii următori nu se repetă aici.
+4. **indicii**: indiciile de formă (`tools/cues.mjs`, regula pe grilă) pe grilele noi.
+5. **variante**: fiecare variantă greșită are explicația ei (`tools/xcheck.mjs`), pe grile și pe rescrieri.
+6. **cod**: rândurile de cod din explicații, cel mult 36 de caractere (`tools/fencew.mjs`).
+
+Raportul are un rând pe item, `trecut` sau `ARUNCAT`, cu primul motiv pe același rând (`<pas>: <motiv>`) și câte un rând `+ <pas>: <motiv>` pentru fiecare alt motiv; apoi rândul proiectului și rezultatul. Un item aruncat nu se repară în aceeași rulare (spec › Poarta de judecată).
+
+**Marcarea „rulabil”** e cheia `rulabil` din antetul unei grile noi (`rulabil: python`, `js` sau `ts`; și `py`, `javascript`, `typescript`). Fără cheie (sau `rulabil: false`) grila nu se rulează. O grilă e rulabilă când are `Cod:` și răspunsul ei corect (varianta de la indexul 0) e **ce afișează codul** sau **tipul excepției** cu care se oprește. Codul grilei nu poartă comentarii `# →`: ieșirea vine din `print` / `console.log`, deci o expresie goală la final nu se numără. Rularea e cea a exemplelor din desfășurări (`tools/desf_examples.mjs`): Python într-un proces `python3 -I` în director gol, JavaScript ca modul ESM (`await` la nivel de modul merge), TypeScript prin `tsc --strict`.
+
+- **Ieșirea**: rândurile afișate, unite cu un spațiu, se compară cu varianta 0 fără backtick-uri și cu spațiile strânse (`[1, 2, 3]` pentru `print([1, 2, 3])`; `1 2` pentru două rânduri `1` și `2`).
+- **Excepția**: dacă codul se oprește cu o excepție, varianta 0 trebuie să înceapă cu numele tipului întreg (`ValueError`, `TypeError`) și să nu numească alt tip (`TypeError sau ValueError` pică). Ce afișează codul înainte de excepție nu contează.
+- **TypeScript**: dacă `tsc --strict` dă o eroare, ea e răspunsul: varianta 0 începe cu codul ei (`TS2322`), iar codul trebuie să dea un singur cod de eroare. Dacă se compilează curat, JavaScript-ul scos de `tsc` se rulează ca la JS și se compară ieșirea sau excepția.
+- **O grilă rulabilă pe care poarta nu o poate rula pică**: limbaj necunoscut sau `rulabil: true` fără limbaj, grilă fără `Cod:`, eroare de sintaxă, depășirea timpului, `python3` sau `tsc` care nu pornesc (`npm install --prefix katas`), `rulabil` pe o rescriere sau o legare. Ce nu se poate verifica prin rulare (un cod cu bibliotecă, cu rețea, cu timp) nu se marchează rulabil.
+
 
 ### Glosarul pentru începători (pionier: CI/CD)
 
