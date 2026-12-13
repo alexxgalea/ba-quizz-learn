@@ -4,8 +4,12 @@
 
 **Blocked by:** 04 (lotul ca dosar).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Un test de ecran (cu „azi” fixat, ca testele de plan) cu un lot de probă: sarcina apare, pornește quiz-ul cu exact itemii lotului și dispare după ce sunt lucrați; fără lot, sau cu lotul lucrat, sarcina lipsește.
-- [ ] Bifa și minutele sarcinii intră în plan și în istoric ca la celelalte sarcini.
-- [ ] README › Planul descrie sarcina.
+- [x] Un test de ecran (cu „azi” fixat, ca testele de plan) cu un lot de probă: sarcina apare, pornește quiz-ul cu exact itemii lotului și dispare după ce sunt lucrați; fără lot, sau cu lotul lucrat, sarcina lipsește.
+- [x] Bifa și minutele sarcinii intră în plan și în istoric ca la celelalte sarcini.
+- [x] README › Planul descrie sarcina.
+
+## Comments
+
+Hotărâri: sarcina apare doar în întreținere (`genMaint`), nu în modul interviu (interviul a trecut). „N-a răspuns de la data lotului” = `S.q[id].t` mai vechi decât miezul nopții datei lotului (orice răspuns, și greșit, și „Nu știu”, contează ca lucrat). Quiz-ul are itemii rămași (toți, cât timp niciunul nu e lucrat), amestecați; sarcina bifată azi rămâne în listă. Minute: 1,5 pe item, între 5 și 15. Test: `tools/test_lot_plan.py` (`fixed_day.pin(ctx, when)`).

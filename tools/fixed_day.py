@@ -13,6 +13,6 @@ def pinned_time():
     d = datetime.date(int(m[1]), int(m[2]), int(m[3])) - datetime.timedelta(days=DAYS_BEFORE)
     return datetime.datetime(d.year, d.month, d.day, 12, 0, 0)
 
-async def pin(ctx):
-    """Cheamă-l imediat după `new_context`, înainte să încarci pagina."""
-    await ctx.clock.set_fixed_time(pinned_time())
+async def pin(ctx, when=None):
+    """Cheamă-l imediat după `new_context`, înainte să încarci pagina. `when` (datetime) mută „azi” în altă zi: de ex. după data interviului, pentru planul de întreținere."""
+    await ctx.clock.set_fixed_time(when or pinned_time())

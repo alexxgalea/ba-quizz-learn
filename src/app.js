@@ -487,6 +487,12 @@
   }
   // Minutele petrecute într-o zi, din istoricul sesiunilor (grile, orale, întrebări deschise). Lecțiile ascultate (în metrou) nu se numără: nu scad bugetul serii.
   function spentMin(iso) { let m = 0; for (const e of S.h) if (!e.lesson && isoLocal(new Date(e.ts)) === iso) m += (e.dur || 0) / 60; return Math.round(m); }
+  // Lotul de azi (spec grile-zilnice): cel mai nou lot din date (P.lots, ordonat după dată) are „de lucrat” itemii (grile noi + grile cu explicația rescrisă)
+  // la care nu s-a răspuns de la data lotului: ultimul răspuns (S.q[id].t) mai vechi decât miezul nopții datei lui. Un răspuns greșit sau „Nu știu” tot e lucrat.
+  // Itemii care nu mai există în date (lot retras) nu se numără. Nu depinde de server.
+  const newestLot = () => (P.lots && P.lots.length ? P.lots[P.lots.length - 1] : null);
+  const lotItems = lot => [...new Set([...(lot.grile || []), ...(lot.rescrieri || [])])].filter(id => QBY[id]);
+  const lotPending = lot => { const [y, m, d] = lot.date.split("-").map(Number), t0 = new Date(y, m - 1, d).getTime(); return lotItems(lot).filter(id => !(S.q[id] && S.q[id].t >= t0)); };
   // Sarcinile planului, după cheie. Cheia stă în id-ul sarcinii (g<dată>-<cheie>), ca bifarea să rămână stabilă.
   function mkTask(dayId, key, c) {
     let min = 0, text = "", go = null;
@@ -518,6 +524,15 @@
     else if (key.indexOf("kata-") === 0) { const k = KBY[key.slice(5)]; if (!k) return null; min = 20; text = "Kata " + k.n + ": " + k.title + " (20 min, cu voce tare)."; go = { t: "kata", id: k.id }; }
     else if (key === "mist") { min = 10; text = c.today && c.mist ? "Repetă cele " + c.mist + " greșeli de azi." : "Repetă greșelile de azi."; go = { t: "mistakes" }; }
     else if (key === "intv") { min = 15; text = "Formulările pentru interviu (P1), cu voce tare. Nimic nou după asta."; go = { t: "study", tab: "intv" }; }
+    else if (key.indexOf("lot-") === 0) {
+      const lot = newestLot(); if (!lot || lot.date !== key.slice(4)) return null;
+      const all = lotItems(lot), pend = lotPending(lot), fin = isDone(dayId + "-" + key);
+      if (!all.length || (!pend.length && !fin)) return null;                  // lucrat (și nebifat): sarcina nu mai apare; bifată azi, rămâne ca celelalte
+      const n = pend.length || all.length;
+      min = Math.min(15, Math.max(5, Math.round(n * 1.5)));
+      text = pend.length ? "Lotul de azi: " + dueWords(n, "grilă", "grile") + " noi sau cu explicația rescrisă, doar din lot." : "Lotul de azi: lucrat.";
+      go = { t: "lot", date: lot.date };
+    }
     else if (key === "log") { min = 5; text = "Pregătește logistica pentru mâine și culcă-te devreme."; go = { t: "study", tab: "tactics" }; }
     else return null;
     return { id: dayId + "-" + key, key, min, text, go };
@@ -527,7 +542,7 @@
   const dueCount = (q, o, x, b) => [dueWords(q, "grilă", "grile"), dueWords(o, "card oral", "carduri orale"), dueWords(x, "întrebare deschisă", "întrebări deschise")].map(t => b ? t.replace(/^(\d+)/, "<b>$1</b>") : t).join(b ? " · " : ", ");
   // Restanța care nu mai încape azi în plafon: rămâne scadentă, fără penalizare.
   const leftNote = n => (n ? " Încă " + n + " așteaptă zilele următoare (plafonul de " + cfg().r + " min pe zi)." : "");
-  const KEY_ORDER = ["diag", "due", "sheet-", "oral", "sch", "gap", "open", "smart", "mock", "kata-", "mist", "intv", "log"];
+  const KEY_ORDER = ["diag", "due", "lot-", "sheet-", "oral", "sch", "gap", "open", "smart", "mock", "kata-", "mist", "intv", "log"];
   const keyRank = k => { const i = KEY_ORDER.findIndex(o => k === o || (o.slice(-1) === "-" && k.indexOf(o) === 0)); return i < 0 ? 99 : i; };
   // Sarcinile bifate azi rămân; modulele și exercițiile lor nu se mai propun.
   function keepDone(id, c, queue, usedK, T) {
@@ -549,6 +564,7 @@
     keepDone(id, c, queue, usedK, T);
     let budget = cfg().m - spentMin(iso);
     { const t = T("due"); if (t && !isDone(t.id)) budget -= t.min; }
+    { const lot = newestLot(), t = lot && T("lot-" + lot.date); if (t && !isDone(t.id)) budget -= t.min; }      // doar în întreținere: lotul vine după interviu
     const schT = has.has("sch") ? null : mkTask(id, "sch", c), kata = schT ? null : nextKata(usedK);
     const codeMin = schT ? schT.min : kata ? 20 : 0, codeKey = schT ? "sch" : kata ? "kata-" + kata : null;
     if (!c.mods.length && budget >= 10) {
@@ -2429,6 +2445,7 @@
       // întâi grilele scadente, apoi cardurile, apoi întrebările deschise; dacă nu e nimic, mixul inteligent
       if (dueQ().length) startMcq("due"); else if (dueO().length) startOral({ due: true }); else if (dueX().length) startOpen({ due: true }); else { toast("Nimic scadent: pornesc mixul inteligent."); startMcq("smart"); }
     }
+    else if (g.t === "lot") { const lot = newestLot(), ids = lot && lot.date === g.date ? lotPending(lot) : []; if (ids.length) startMcq("ids", { ids, title: "Lotul de azi" }); else toast("Lotul de azi e lucrat."); }
     else if (g.t === "open") startOpen(g.due ? { due: true } : { ms: g.ms });
     else if (g.t === "mcq") startMcq("module", { ms: g.ms || [g.m] });
     else if (g.t === "sheet") openSheet(g.m);
