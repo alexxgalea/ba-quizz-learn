@@ -188,34 +188,41 @@ Varianta greșită C: `log.exception` merge oriunde într-un `except`; nu are le
 Varianta greșită D: `await job()` cedează controlul: bucla servește alte task-uri cât timp jobul așteaptă.
 
 ### aio-08
-Pe scurt: Task-ul poate fi colectat de GC înainte să termine, iar excepțiile lui se pierd.
-Scop: Știi să lansezi corect lucru „în fundal” în asyncio și când nu e locul lui acolo.
-Mecanism: Bucla ține doar o referință slabă la task. Dacă nimeni altcineva nu-l referă, poate dispărea la jumătate. Dacă aruncă și nimeni nu-l așteaptă, eroarea apare doar ca warning la colectare.
-Pas cu pas:
-```text
-create_task(send_alert(e))
-  -> rezultatul nu e păstrat
-GC -> task colectat la jumătate
-excepție -> doar un warning
-fix: background.add(t)
-     t.add_done_callback(
-       background.discard)
-```
-Aplicare:
+Pe scurt: Task-ul poate dispărea înainte să termine, iar o excepție a lui nu ajunge la nimeni.
+Problema: La fiecare login suspect, handler-ul trimite o alertă „în fundal”, cu `asyncio.create_task(send_alert(e))`, ca utilizatorul să nu aștepte. Ce întoarce `create_task` nu e păstrat nicăieri. Din când în când o alertă nu pleacă, iar la locul apelului nu apare nicio eroare.
+Analogie: Un dispecer trimite un curier cu un plic, dar îl notează doar cu creionul, pe un bilețel (referința slabă a buclei). Când vine curățenia (GC), se aruncă bilețelele care nu sunt trecute și în registru (o referință a ta, de pildă un `set`), iar curierul e scos din tură la jumătatea drumului. Dacă se rătăcește (o excepție), n-are cui să raporteze. Analogia se oprește aici: curățenia nu vine la ore fixe, ci oricând.
+Cuvinte:
+- buclă (event loop): codul care pornește task-urile și le pune pe pauză la `await`, într-un singur thread
+- task: o corutină pusă de buclă pe lista ei de lucru; `create_task` îl creează și îl întoarce
+- referință: o variabilă sau o colecție care „ține” un obiect; cât există una, obiectul nu e șters
+- referință slabă: o referință care nu ține obiectul în viață
+- GC (garbage collector): partea din Python care șterge obiectele la care nu mai ține nimic
+Cum merge:
+1. `create_task` pune corutina pe buclă și întoarce imediat un task.
+2. Bucla ține task-ul doar printr-o referință slabă.
+3. Dacă nu păstrezi ce întoarce `create_task`, nimic nu mai ține task-ul în viață.
+4. GC îl poate șterge oricând, chiar înainte să termine.
+5. Dacă task-ul aruncă o excepție și nimeni nu așteaptă task-ul cu `await`, excepția nu ajunge la nimeni. Apare doar un mesaj în log, „Task exception was never retrieved”, când task-ul e șters.
+6. Reparația: păstrezi task-ul într-un `set` și îl scoți de acolo când termină, sau folosești `TaskGroup`, care ține o referință la fiecare task.
+Exemplu: Modelul din documentație:
 ```python
-t = asyncio.create_task(job())
+background = set()
+
+t = asyncio.create_task(
+    send_alert(e))
 background.add(t)
 t.add_done_callback(
     background.discard)
 ```
-Legătură: Pentru lucru care nu are voie să se piardă (o alertă de securitate) potrivită e o coadă durabilă, RabbitMQ sau Celery; nici `BackgroundTasks` din FastAPI nu supraviețuiește unei reporniri.
-Limită: Chiar și cu referință, task-urile în fundal mor la oprirea procesului; le anulezi și le aștepți la shutdown.
-La interviu: „Păstrez referința la task-urile create cu `create_task` și le tratez excepțiile; altfel pot dispărea sau eșua tăcut. Lucrul care trebuie să ajungă la destinație îl pun într-o coadă durabilă.”
-Verificare: Unde ai anula și aștepta task-urile din `background` într-o aplicație FastAPI?
-Răspuns verificare: În partea de oprire a funcției `lifespan`: le anulezi, apoi `await asyncio.gather(*background, return_exceptions=True)`.
 Varianta greșită B: `create_task` programează imediat corutina pe buclă; nu așteaptă un `await`.
 Varianta greșită C: `create_task` întoarce imediat; corutina rulează pe buclă, nu blochează apelantul.
 Varianta greșită D: Task-urile rulează toate pe threadul buclei; nu se creează threaduri.
+Legătură: În JavaScript, o promisiune respinsă pe care n-o așteaptă nimeni are aceeași soartă: eroarea ajunge doar la un handler global, `unhandledrejection`. Corelația ține doar pentru eroare; referința slabă a buclei e o alegere a lui asyncio. Pentru lucru care nu are voie să se piardă, ca o alertă de securitate, potrivită e o coadă durabilă, ca Celery, pe care îl știi deja, cu RabbitMQ sau Redis ca broker: `BackgroundTasks` din FastAPI rulează în același proces și se pierde la o repornire.
+Cum o spui: „Păstrez referința la task-urile create cu `create_task` și le tratez excepțiile; altfel pot dispărea sau eșua tăcut. Lucrul care trebuie să ajungă la destinație îl pun într-o coadă durabilă.”
+Verificare: Unde ai anula și aștepta task-urile din `background` într-o aplicație FastAPI?
+Răspuns verificare: În partea de oprire a funcției `lifespan`: le anulezi, apoi `await asyncio.gather(*background, return_exceptions=True)`.
+Citește:
+- [Python docs: Creating Tasks](https://docs.python.org/3/library/asyncio-task.html#creating-tasks)
 
 ### aio-09
 Pe scurt: `loop.call_soon_threadsafe(q.put_nowait, ev)`: programezi apelul în threadul buclei, pentru că `asyncio.Queue` nu e thread-safe.

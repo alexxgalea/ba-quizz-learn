@@ -89,32 +89,41 @@ Varianta greșită C: Un `@classmethod` se poate apela și pe instanță: `obj.f
 Varianta greșită D: Asta e o metodă obișnuită, care primește `self`. Un `@classmethod` primește clasa, nu o instanță anume.
 
 ### oop-04
-Pe scurt: `TypeError: unhashable type: 'Rule'`: un dataclass cu `eq=True` și fără `frozen=True` are `__hash__ = None`.
-Scop: Știi de ce un obiect mutabil cu egalitate de valoare nu poate fi pus într-un `set` sau folosit drept cheie de `dict`.
-Mecanism: Dataclass-ul generează `__eq__`, care compară câmpurile. Dacă obiectul ar fi și mutabil și hash-uit, modificarea unui câmp după ce intră în `set` i-ar schimba hash-ul, iar setul nu l-ar mai găsi. De aceea Python pune `__hash__ = None`.
-Pas cu pas:
-```text
-@dataclass -> eq=True, frozen=False
-  -> __eq__ generat
-  -> __hash__ = None
-{Rule(...)} -> hash() -> TypeError
-@dataclass(frozen=True)
-  -> __hash__ din câmpuri
-```
-Aplicare:
+Pe scurt: `TypeError: unhashable type: 'Rule'`. Setul nici nu apucă să se creeze.
+Problema: Ai reguli de detecție, fiecare cu un nume, și le pui într-un `set`, ca să vezi repede dacă ai mai întâlnit una. Ai scris doar `@dataclass` și un câmp, iar programul se oprește chiar pe rândul care construiește setul.
+Analogie: O garderobă cu numere. Ecusonul tău (câmpurile) hotărăște numărul cuierului (hash-ul): două ecusoane identice duc la același cuier. Dacă ți-ai putea rescrie ecusonul după ce ai lăsat haina (obiect care se schimbă), numărul s-ar schimba, iar haina n-ar mai fi pe cuierul unde o cauți (setul nu mai găsește obiectul). De aceea garderobiera refuză ecusoanele care se pot rescrie (`__hash__ = None`) și primește unul laminat (`frozen=True`). Analogia se oprește aici: garderobiera ar vedea că rescrii ecusonul, dar Python nu verifică ce faci cu un obiect după ce a intrat în set.
+Cuvinte:
+- set: colecție fără dubluri, care găsește un element repede după hash-ul lui
+- hash: un număr calculat din obiect, cu `hash(obj)`; setul îl folosește ca să știe unde să caute
+- `__eq__`: metoda care spune când două obiecte sunt egale, la `a == b`
+- dataclass: o clasă la care Python scrie singur `__init__`, `__repr__` și `__eq__`, din câmpurile declarate
+- frozen: un dataclass ale cărui câmpuri nu se mai pot schimba după creare
+Cum merge:
+1. `@dataclass` scrie `__eq__`, deci două `Rule` cu același `name` sunt egale.
+2. Regula din Python: două obiecte egale trebuie să aibă același hash, deci hash-ul ar trebui calculat din aceleași câmpuri.
+3. Câmpurile se pot schimba, iar un hash calculat din ele s-ar schimba și el: setul n-ar mai găsi obiectul.
+4. Așa că Python pune `__hash__ = None`, iar `{Rule(...)}` cere hash-ul elementului și primește `TypeError`.
+5. `@dataclass(frozen=True)` blochează câmpurile, iar Python scrie `__hash__` din ele.
+Exemplu: Varianta reparată:
 ```python
 @dataclass(frozen=True)
 class Rule:
     name: str
+
+r = Rule("brute-force")
+seen = {r}
+r in seen  # → True
 ```
-Legătură: Același principiu ca la `__eq__` scris de mână (cardul cu `Finding`): obiectele egale trebuie să aibă același hash.
-Limită: `unsafe_hash=True` forțează un `__hash__` pe un obiect mutabil. Merge doar dacă ești sigur că nu modifici câmpurile după ce obiectul e într-un set.
-La interviu: „Un dataclass compară după valoare, dar fără `frozen=True` nu e hashable, pentru că un obiect mutabil și-ar putea schimba hash-ul în set. Pentru set sau chei de dict îl fac `frozen`.”
-Verificare: Faci `Rule` `frozen=True` și încerci `r.name = "x"`. Ce se întâmplă?
-Răspuns verificare: `dataclasses.FrozenInstanceError`. Imutabilitatea e chiar ce face hash-ul sigur.
 Varianta greșită B: Setul nu se poate crea: hash-ul elementului e cerut la construcție și aruncă. Implicit, `__hash__` e `None`.
 Varianta greșită C: Setul nu apucă să existe, deci nu poate fi gol. `__eq__` generat nu scoate nimic din set; contează `__hash__`, care lipsește.
 Varianta greșită D: Atributul `__hash__` există, dar e `None`, iar apelul lui dă `TypeError`, nu `AttributeError`. `name` e setat de `__init__` generat.
+Legătură: În Django, `Model.__eq__` compară cheia primară, iar `__hash__` e `hash(pk)`: același mecanism, hash-ul vine din câmpurile care hotărăsc egalitatea. Un model fără cheie primară dă `TypeError: Model instances without primary key value are unhashable`. Cardul oral `O-SNP-OOP3` (`Finding`) e aceeași greșeală, scrisă de mână: `__eq__` fără `__hash__`. Unde nu ține: un model Django se poate schimba, dar hash-ul lui vine doar din `pk`, pe care nu-l schimbi după salvare.
+Cum o spui: „Un dataclass compară după valoare, dar fără `frozen=True` nu e hashable, pentru că un obiect mutabil și-ar putea schimba hash-ul în set. Pentru set sau chei de dict îl fac `frozen`.”
+Verificare: Faci `Rule` `frozen=True` și încerci `r.name = "x"`. Ce se întâmplă?
+Răspuns verificare: `dataclasses.FrozenInstanceError`. Imutabilitatea e chiar ce face hash-ul sigur.
+Citește:
+- [Python docs: dataclasses (regulile pentru `__hash__`)](https://docs.python.org/3/library/dataclasses.html)
+- [Python docs: `object.__hash__`](https://docs.python.org/3/reference/datamodel.html#object.__hash__)
 
 ### oop-05
 Pe scurt: Afișează `ABBase`: `super()` cheamă următoarea clasă din MRO, nu neapărat părintele direct.

@@ -833,11 +833,44 @@
   // ---------- explicația pe două niveluri ----------
   // Imediat: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă.
   // „Arată-mi concret”: pas cu pas, în practică, legătura cu ce știi, atenție, interviu, verificare, celelalte variante.
-  const XL = { scop: "De ce contează", mec: "Cum funcționează", pas: "Pas cu pas", apl: "În practică", leg: "Legătura cu ce știi", lim: "Atenție", intv: "La interviu" };
+  const XL = { scop: "De ce contează", mec: "Cum funcționează", pas: "Pas cu pas", apl: "În practică", leg: "Legătura cu ce știi", lim: "Atenție", intv: "Cum o spui" };
   const xsec = (label, text, tc, cls) => '<div class="xp-sec' + (cls ? " " + cls : "") + '"><div class="xp-h">' + label + "</div>" + rich(text, tc) + "</div>";
+  // Listele structurate, comune glosarului pentru începători și explicației noi a grilelor: cuvinte (termen: definiție), pași numerotați, surse https.
+  const vList = (cls, items, f, tag) => "<" + (tag || "ul") + ' class="' + cls + '">' + items.map(f).join("") + "</" + (tag || "ul") + ">";
+  const vVoc = (voc, tc) => voc && voc.length ? '<div class="xp-sec"><div class="xp-h">Cuvintele de care ai nevoie</div>' + vList("gs-voc", voc, v => "<div><dt>" + inlineRich(v.t) + "</dt><dd>" + inlineRich(v.d, tc) + "</dd></div>", "dl") + "</div>" : "";
+  const vSteps = (steps, label, tc) => steps && steps.length ? '<div class="xp-sec"><div class="xp-h">' + label + "</div>" + vList("gs-steps", steps, x => "<li>" + inlineRich(x, tc) + "</li>", "ol") + "</div>" : "";
+  const vRead = read => read && read.length ? '<div class="xp-sec"><div class="xp-h">Citește mai departe</div>' + vList("gs-read", read, r => '<li><a href="' + esc(r.u) + '" target="_blank" rel="noopener noreferrer">' + esc(r.t) + "</a></li>") + "</div>" : "";
+  // „Cum o spui” și răspunsul de la Verifică-te sunt strânse până le atingi; starea stă în flagurile itemului (st.intv, st.verR), fiindcă render() rescrie tot ecranul.
+  const vIntvBox = (x, st, tc) => {
+    if (st.review || st.intv) return xsec(XL.intv, x.intv, tc, "intv") + (st.review ? "" : '<p class="xs muted">Acum spune-o cu voce tare, cu cuvintele tale și cu un exemplu din proiectele tale.</p>');
+    return '<button class="btn sm more-btn" data-a="xp-intv">' + XL.intv + "</button>";
+  };
+  const vVerBox = (x, st, tc) => '<div class="xp-sec ver"><div class="xp-h">Verifică-te</div>' + rich(x.ver, tc) +
+    (st.verR ? '<div class="ver-a">' + rich(x.verR, tc) + "</div>" : '<button class="btn sm more-btn" data-a="xp-ver">Arată răspunsul</button>') + "</div>";
+  const vOthers = (q, x, st, tc, chosen) => {
+    const others = Object.keys(x.gr).map(Number).filter(i => i !== st.pickOi);
+    return others.length ? '<div class="xp-sec"><div class="xp-h">' + (chosen ? "Celelalte variante" : "De ce nu celelalte variante") + "</div>" +
+      others.map(i => '<div class="xp-alt"><div class="xp-opt">„' + inlineRich(q.o[i]) + "”</div>" + rich(x.gr[i], tc) + "</div>").join("") + "</div>" : "";
+  };
+  // Forma nouă (are Problema; spec grile-zilnice): răspunsul, de ce nu varianta aleasă, problema, analogia, cuvintele, pașii, exemplul, celelalte variante, legătura, cum o spui, verifică-te, sursa.
+  function vExplNew(q, x, st, tc) {
+    let h = '<div class="xp xp-new"><p class="xp-lead">' + inlineRich(x.scurt, tc) + "</p>";
+    const chosen = !st.ok && st.pickOi != null && st.pickOi >= 0 ? x.gr[st.pickOi] : null;
+    if (chosen) h += xsec("De ce nu „" + inlineRich(q.o[st.pickOi]) + "”", chosen, tc, "warn");
+    h += xsec("Problema", x.p, tc);
+    if (x.an) h += xsec("Analogie", x.an, tc, "gs-an");
+    h += vVoc(x.voc, tc) + vSteps(x.steps, "Cum merge", tc);
+    if (x.ex) h += xsec("Exemplu", x.ex, tc);
+    h += vOthers(q, x, st, tc, chosen);
+    if (x.leg) h += xsec("Legătură", x.leg, tc);
+    if (x.intv) h += vIntvBox(x, st, tc);
+    if (x.ver && !st.review) h += vVerBox(x, st, tc);
+    return h + vRead(x.read) + "</div>";
+  }
   function vExpl(q, st, tc) {
     const x = EXPL[q.id];
     if (!x) return '<div class="xp">' + rich(q.e, tc) + "</div>";
+    if (x.p) return vExplNew(q, x, st, tc);
     let h = '<div class="xp"><p class="xp-lead">' + inlineRich(x.scurt, tc) + "</p>";
     if (x.scop) h += xsec(XL.scop, x.scop, tc);
     h += xsec(XL.mec, x.mec, tc);
@@ -845,16 +878,9 @@
     if (chosen) h += xsec("De ce nu „" + inlineRich(q.o[st.pickOi]) + "”", chosen, tc, "warn");
     if (!st.review && !st.more) return h + '<button class="btn sm more-btn" data-a="xp-more">Arată-mi concret</button></div>';
     ["pas", "apl", "leg", "lim"].forEach(k => { if (x[k]) h += xsec(XL[k], x[k], tc); });
-    if (x.intv) {
-      if (st.review || st.intv) h += xsec(XL.intv, x.intv, tc, "intv") + (st.review ? "" : '<p class="xs muted">Acum spune-o cu voce tare, cu cuvintele tale și cu un exemplu din proiectele tale.</p>');
-      else h += '<button class="btn sm more-btn" data-a="xp-intv">Cum o spun la interviu</button>';
-    }
-    if (x.ver && !st.review) h += '<div class="xp-sec ver"><div class="xp-h">Verifică-te</div>' + rich(x.ver, tc) +
-      (st.verR ? '<div class="ver-a">' + rich(x.verR, tc) + "</div>" : '<button class="btn sm more-btn" data-a="xp-ver">Arată răspunsul</button>') + "</div>";
-    const others = Object.keys(x.gr).map(Number).filter(i => i !== st.pickOi);
-    if (others.length) h += '<div class="xp-sec"><div class="xp-h">' + (chosen ? "Celelalte variante" : "De ce nu celelalte variante") + "</div>" +
-      others.map(i => '<div class="xp-alt"><div class="xp-opt">„' + inlineRich(q.o[i]) + "”</div>" + rich(x.gr[i], tc) + "</div>").join("") + "</div>";
-    return h + "</div>";
+    if (x.intv) h += vIntvBox(x, st, tc);
+    if (x.ver && !st.review) h += vVerBox(x, st, tc);
+    return h + vOthers(q, x, st, tc, chosen) + "</div>";
   }
 
   function vMcqRun() {
@@ -1902,7 +1928,7 @@
     } else {
       h += '<div class="explain dk" id="fb"><div class="ttl">Răspunsul</div>' + rich(x.verR, tc) +
         '<div class="xp-sec"><div class="xp-h">Ideea din spate</div>' + rich(x.scurt, tc) + "</div>" +
-        (x.intv ? '<details class="model"><summary>Cum o spui la interviu</summary><div style="padding:0 14px 12px">' + rich(x.intv, tc) + "</div></details>" : "") +
+        (x.intv ? '<details class="model"><summary>Cum o spui</summary><div style="padding:0 14px 12px">' + rich(x.intv, tc) + "</div></details>" : "") +
         '<details class="model"><summary>Grila de origine: ' + esc(q.id.toUpperCase()) + '</summary><div style="padding:0 14px 12px"><p class="small">' + fmt(q.q) + '</p><p class="small"><b class="xs mono" style="color:var(--ok)">CORECT</b><br>' + fmt(q.o[q.a]) + "</p></div></details></div>";
       h += '<section class="card stack-s"><h3>Cum a fost?</h3><div class="row grade">' + [0, 1, 2].map(g => '<button class="btn' + (g === 2 ? " primary" : "") + '" data-a="open-grade" data-g="' + g + '">' + XG[g][1] + "</button>").join("") + "</div>" +
         '<p class="xs muted">„Știam” urcă o cutie; „Parțial” rămâne cel mult în cutia 2; „Nu știam” revine după 20 de minute.</p></section>';
@@ -1963,7 +1989,7 @@
     const f = ui.study.intv || "p1";
     const pick = q => { const e = S.q[q.id]; return f === "all" ? true : f === "p1" ? MOD[q.m].p === 1 : !!e && e.b <= 1 && MOD[q.m].p < 4; };
     const qs = MCQ.filter(q => EXPL[q.id] && EXPL[q.id].intv && pick(q));
-    let h = '<p class="muted small">Ce spui cu voce tare la interviu: formularea din fiecare explicație, pe module. Citește-le cu voce tare, cu un exemplu din proiectele tale după fiecare. Seara dinaintea interviului și în dimineața lui: doar P1 și cele greșite.</p>';
+    let h = '<p class="muted small">Cum o spui: formularea din fiecare explicație, pe module, ca s-o poți spune unui coleg, într-un review sau la un interviu. Citește-le cu voce tare, cu un exemplu din proiectele tale după fiecare. Când ai puțin timp: doar P1 și cele greșite.</p>';
     h += '<div class="row">' + Object.keys(INTV_F).map(k => '<button class="btn sm' + (k === f ? " primary" : "") + '" data-a="intv-f" data-f="' + k + '">' + INTV_F[k] + "</button>").join("") + '<span class="xs muted mono">' + qs.length + " formulări</span></div>";
     if (!qs.length) return h + '<p class="small muted">Nimic aici' + (f === "weak" ? ": nicio grilă greșită rămasă în cutia 1." : ".") + "</p>";
     const byM = {}; qs.forEach(q => { (byM[q.m] = byM[q.m] || []).push(q); });
@@ -2464,8 +2490,7 @@
     if (g.scop) h += xsec("La ce folosește", g.scop, tc);
     if (g.an) h += xsec("Analogie", g.an, tc, "gs-an");
     h += band(2, "Cum funcționează");
-    if (g.voc.length) h += '<div class="xp-sec"><div class="xp-h">Cuvintele de care ai nevoie</div>' + list("gs-voc", g.voc, v => "<div><dt>" + inlineRich(v.t) + "</dt><dd>" + inlineRich(v.d, tc) + "</dd></div>", "dl") + "</div>";
-    if (g.pas.length) h += '<div class="xp-sec"><div class="xp-h">Pas cu pas</div>' + list("gs-steps", g.pas, x => "<li>" + inlineRich(x, tc) + "</li>", "ol") + "</div>";
+    h += vVoc(g.voc, tc) + vSteps(g.pas, "Pas cu pas", tc);
     if (g.ex) h += xsec("Exemplu", g.ex, tc);
     h += band(3, "Ca să nu greșești");
     if (g.conf.length) h += '<div class="xp-sec"><div class="xp-h">Nu confunda</div>' + list("gs-conf", g.conf, x => "<li>" + inlineRich(x, tc) + "</li>") + "</div>";
@@ -2473,7 +2498,7 @@
     if (g.lim) h += xsec("Atenție", g.lim, tc);
     if (g.intv) h += xsec("La interviu", g.intv, tc, "intv");
     if (g.ver) h += '<div class="xp-sec ver"><div class="xp-h">Verifică-te</div>' + rich(g.ver, tc) + '<details class="gs-ans"><summary>Arată răspunsul</summary><div>' + rich(g.verR, tc) + "</div></details></div>";
-    if (g.read.length) h += '<div class="xp-sec"><div class="xp-h">Citește mai departe</div>' + list("gs-read", g.read, r => '<li><a href="' + esc(r.u) + '" target="_blank" rel="noopener noreferrer">' + esc(r.t) + "</a></li>") + "</div>";
+    h += vRead(g.read);
     return h;
   }
   function closeTerm() {
@@ -2839,11 +2864,13 @@
     timeout: "Modelul n-a răspuns la timp. Reîncearcă.", format: "Răspunsul modelului n-a avut formatul așteptat. Reîncearcă."
   });
   const ASK_SUG = {
-    mcq: ["Explică mai simplu", "Dă-mi un exemplu", "De ce nu celelalte variante?", "Cum o spun la interviu?"],
+    mcq: ["Explică mai simplu", "Dă-mi un exemplu", "De ce nu celelalte variante?", "Cum o spui?"],
     sheet: ["Explică mai simplu", "Dă-mi un exemplu", "Ce se întreabă de obicei la interviu?"],
-    gap: ["Explică mai simplu", "Dă-mi un exemplu", "Cum o spun la interviu?"]
+    gap: ["Explică mai simplu", "Dă-mi un exemplu", "Cum o spui?"]
   };
-  const XFIELDS = [["scurt", "Pe scurt"], ["scop", "Scop"], ["mec", "Mecanism"], ["pas", "Pas cu pas"], ["apl", "Aplicare"], ["leg", "Legătură"], ["lim", "Limită"], ["intv", "La interviu"]];
+  const XFIELDS = [["scurt", "Pe scurt"], ["p", "Problema"], ["an", "Analogie"], ["scop", "Scop"], ["mec", "Mecanism"], ["pas", "Pas cu pas"], ["ex", "Exemplu"], ["apl", "Aplicare"], ["leg", "Legătură"], ["lim", "Limită"], ["intv", "Cum o spui"]];
+  // Listele formei noi (cuvinte, pași) intră în contextul „Întreabă” ca text.
+  const xLists = x => [x.voc && x.voc.length ? "Cuvinte: " + x.voc.map(v => v.t + " = " + v.d).join("; ") : "", x.steps && x.steps.length ? "Cum merge: " + x.steps.map((t, i) => (i + 1) + ". " + t).join(" ") : ""].filter(Boolean);
   const DZ_ASK = [["p", "Problema"], ["i", "Ideea"], ["ex", "Exemplu"], ["an", "Analogie"], ["pas", "Pas cu pas"], ["cpp", "În C++"], ["nu", "Unde nu ține"], ["leg", "Legătură"]];
   const ASK_DZ_MAX = 30000;                          // o fișă cu desfășurări are ~4× mai mult material decât una fără (react, cu harta hook-urilor: ~27.000)
   const askClip = (t, n) => { t = String(t == null ? "" : t); return t.length > n ? t.slice(0, n) + "…" : t; };
@@ -2855,12 +2882,14 @@
       const q = QBY[a]; if (!q) return null;
       const x = EXPL[q.id] || {}, st = ui.ask[key] || {}, sh = P.sheets[q.m];
       topic = MOD[q.m].short;
+      if (x.p) limit = 7000;                         // explicația nouă nu are limite de lungime: o taie mai târziu
       lines = ["Grila " + q.id.toUpperCase() + ": " + q.q];
       if (q.ctx) lines.push("Context: " + q.ctx);
       if (q.code) lines.push("Cod:\n" + q.code);
       lines.push("Răspunsul corect: " + q.o[q.a], "Variante greșite: " + q.o.filter((_, i) => i !== q.a).join(" | "));
       if (st.pickOi != null && st.pickOi !== q.a) lines.push("Candidatul a ales: " + q.o[st.pickOi]);
       XFIELDS.forEach(([f, l]) => { if (x[f]) lines.push(l + ": " + x[f]); });
+      lines.push(...xLists(x));
       Object.keys(x.gr || {}).forEach(i => lines.push("De ce nu „" + q.o[i] + "”: " + x.gr[i]));
       if (sh) lines.push("Fișa modulului: " + sh.points.slice(0, 10).join(" "));
     } else if (kind === "sheet") {
