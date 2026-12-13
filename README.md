@@ -5,12 +5,12 @@ Aplicație de pregătire pentru interviul tehnic de la Onapsis (Software Enginee
 ## Ce conține
 
 - **329 de grile** în 30 de module, pe trei niveluri (bază, practic, avansat). Fiecare are context înainte de întrebare, butonul „Nu știu încă” și „Am ghicit”, care trimite grila înapoi la repetat.
-- **Explicații pe două niveluri.** Imediat după răspuns: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă. La cerere („Arată-mi concret”): pas cu pas, aplicare, legătura cu ce știi deja, limite, formularea pentru interviu, o întrebare de verificare și celelalte variante.
+- **Explicații pe două niveluri.** Imediat după răspuns: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă. La cerere („Arată-mi concret”): pas cu pas, aplicare, legătura cu ce știi deja, limite, „Cum o spui”, o întrebare de verificare și celelalte variante.
 - **Glosar** de 87 de termeni, legați automat în texte: atingi termenul subliniat și se deschide definiția.
 - **106 carduri orale** (dintre care 24 de snippet-uri de cod și 6 scenarii de design), **16 exerciții de live coding** cu soluții testate cu pytest și fișe pe module.
 - **Întrebări deschise**: cele 310 întrebări „Verificare” din explicații (fără modulul bonus), fără variante. Răspunzi cu voce tare, dezvălui răspunsul, te notezi (știu / parțial / nu); intră în aceleași cutii Leitner.
 - **Schelete** (Studiu › Schelete): forma minimă a fiecărui concept, scrisă din memorie în 2–5 minute (o coadă sigură între thread-uri, un proces pornit corect, un fixture cu `yield`). Scrii codul, te notezi pe 3–5 puncte esențiale, iar scheletul intră în cutiile Leitner. Vezi „Schelete”.
-- **Formulări pentru interviu** (Studiu › Formulări): liniile „La interviu” din toate explicațiile, pe o pagină, filtrate P1 / greșite / toate.
+- **Formulări** (Studiu › Formulări): liniile „Cum o spui” (fostul „La interviu”) din toate explicațiile, pe o pagină, filtrate P1 / greșite / toate.
 - **Diagnostic adaptiv** și **repetiție spațiată** cu scadențe reale: cutiile 1–8 (`Journal.BOX_MAX`): cutia 1 revine după 20 de minute, cutia 2 după 4 ore, iar cutiile 3–8 după 1, 3, 7, 16, 35 și 75 de zile calendaristice (`BOX_IV`; cutia de sus revine și ea). În modul interviu, cu mai puțin de 14 zile rămase, intervalele în zile sunt cel mult jumătate din zilele rămase (`ivWindowDays`). „De repetat acum” adună grilele, cardurile și întrebările deschise scadente; „Mix inteligent” ia întâi scadentele.
 - **Plan generat din progres**, în două moduri (`planMode`; `.scratch/fundatie-concepte/`). **Interviu** (o dată de azi încolo): planul pe zile până la interviu; data și orele pe seară se setează în Progres › Planul. Fiecare seară are aceeași rețetă (scadențe → fișă + grile pe modulele cu cea mai mare nevoie → oral → kata → greșeli), ultima seară se încheie cu formulările, iar dimineața interviului are doar încălzire. Sarcinile bifate azi rămân în listă; restul se recalculează din timpul rămas. **Întreținere** (fără dată, cu data trecută sau după „Fără dată”): doar ziua de azi, în minutele pe zi alese (implicit 45, `cfg().m`): scadențele, fișa și grilele modulului cu nevoia cea mai mare (sau mixul inteligent), o sarcină de cod (schelete, altfel un kata) și golurile (`genMaint`). În ambele moduri, **plafonul zilnic de repetat** (implicit 25 de minute, `cfg().r`, `dueToday`) lasă să intre din restanță (scadentele cu ultimul răspuns dinainte de azi) doar cât încape, în ordinea prioritate × întârziere relativă (grilă 0,7 min, întrebare deschisă 1,5, card oral 3); ce ai greșit azi revine peste plafon, iar restul rămâne scadent pe zilele următoare. Consumul de azi se citește din proiecție: `rd` pe intrare = ziua în care itemul a fost repetat din restanță. Setările trec prin evenimentul `cfg` (`{ d, h, m, r }`; `d: ""` = fără dată).
 - **Verificare AI la cardurile orale** (opțională): scrii sau dictezi răspunsul, iar Claude (în artifact) sau DeepSeek (în afara lui, cu cheie) îl compară cu punctele cheie și pre-bifează ce ai acoperit, cu feedback scurt. Vezi secțiunea „Verificare AI”.
@@ -114,7 +114,9 @@ O grilă trebuie să măsoare ce știi, nu cât de bine citești forma variantel
 
 ## Formatul explicațiilor
 
-Fiecare grilă are o secțiune în `src/expl/*.md`, cu id-ul ei:
+Fiecare grilă are o secțiune în `src/expl/*.md`, cu id-ul ei. Există două forme: cea veche (de mai jos) și forma nouă (mai jos, după reguli), recunoscută după câmpul `Problema:`. Explicațiile vechi rămân valide și se afișează neschimbat.
+
+Forma veche:
 
 ````markdown
 ### cel-04
@@ -142,6 +144,36 @@ Reguli:
 - `Pe scurt` și `Mecanism` sunt obligatorii, iar `Verificare` cere și `Răspuns verificare`. Un câmp `Context:` opțional înlocuiește contextul din `data_ctx.js`.
 - Pe telefon, rândurile lungi din blocurile de cod trec pe rândul următor, așa că diagramele text rămân sub ~36 de caractere pe rând.
 - `validate.mjs` semnalează erorile (id-uri necunoscute, litere greșite, blocuri de cod neînchise) și avertizează la câmpurile prea lungi.
+- `La interviu:` se numește acum „Cum o spui” și în aplicație (ecranul de după răspuns, review, Studiu › Formulări, întrebările deschise, „Întreabă”). În fișiere, parserul acceptă ambele nume pentru același câmp (cheia internă rămâne `intv`: `vIntv`, `askCtx` și testele o citesc); un item nu le poate avea pe amândouă. Explicațiile vechi nu se rescriu doar pentru nume.
+
+### Forma nouă a explicației (grile-zilnice, tichetul 02)
+
+Pentru un începător: răspunsul într-o frază, imediat de ce e greșită varianta aleasă, problema concretă, analogia cu maparea spusă, cuvintele de care depind pașii, pașii, apoi restul. Fără limite de lungime pe cuvinte („cât trebuie ca să se înțeleagă”). Prototipul și verdictul: ramura `prototype/explicatie-grile` (forma C, cu analogia din forma B). Câmpurile, în ordinea de pe ecran:
+
+````markdown
+### oop-04
+Pe scurt: răspunsul, o frază.
+Problema: povestea concretă de dinainte de concept.
+Analogie: cu maparea spusă (piesa analogiei = piesa reală) și unde se oprește. Opțional.
+Cuvinte:
+- termen: definiție, în cuvinte pe care le știe deja
+Cum merge:
+1. un pas, o idee, doar cu cuvintele de mai sus
+Exemplu: opțional; text, apoi cod cu rânduri ≤ 36 de caractere.
+Varianta greșită B: de ce nu B. (câte una pe variantă greșită; cea aleasă apare prima pe ecran)
+Legătură: corelații cu același mecanism și unde nu mai țin; lipsește dacă nu există. Opțional.
+Cum o spui: „o frază precisă, pentru un coleg, un review sau un interviu”
+Verificare: întrebarea de reamintire.
+Răspuns verificare: răspunsul ei.
+Citește:
+- [Titlu](https://sursa-primară)
+````
+
+- **Ecranul** (`vExplNew` în `src/app.js`; test: `tools/test_expl_new.py`; vizual: `python3 tools/shot_q.py <modul> <ID> [dark]`): răspunsul (`Pe scurt`) → de ce nu varianta aleasă (la un răspuns greșit) → Problema → Analogie → Cuvinte → Cum merge → Exemplu → celelalte variante → Legătură → Cum o spui → Verifică-te → Citește mai departe. Listele, analogia și sursa refolosesc componentele glosarului (`vVoc`, `vSteps`, `vRead`), fără cele trei benzi. „Cum o spui” și răspunsul de la Verifică-te sunt strânse până le atingi (butoanele `xp-intv` / `xp-ver`, cu starea în flagurile itemului, fiindcă `render()` rescrie tot ecranul); în review, „Cum o spui” e deschis și „Verifică-te” lipsește, ca la forma veche.
+- **Obligatorii** (`checkExplNew` în `lib.mjs`, din `buildExplanations`, deci din `validate.mjs` și `build.mjs`): `Pe scurt`, `Problema`, `Cum merge` (pași numerotați 1, 2, 3…), `Cum o spui`, `Verificare` + `Răspuns verificare`, `Citește` (cel puțin o sursă, link https), `Context` pe grilă (din date, din `data_ctx.js` sau din explicație) și câte o `Varianta greșită` pentru fiecare variantă greșită. `Analogie`, `Cuvinte`, `Exemplu` și `Legătură` sunt opționale. `Cuvinte` cer rânduri `- termen: definiție`.
+- **Fără** câmpurile formei vechi (`Scop`, `Mecanism`, `Pas cu pas`, `Aplicare`, `Limită`): n-ar avea unde să se afișeze, deci sunt eroare. Cheia pașilor e `steps`, nu `pas` (`pas` e diagrama „Pas cu pas” a formei vechi și lista pașilor glosarului). Limitele de lungime ale formei vechi (avertismentele din `validate.mjs`) nu se aplică; rândurile de cod rămân ≤ 36 de caractere (`EXPL_COLS`), iar indiciile de formă (`cues`) și variantele greșite lângă explicația lor (`xcheck`) se verifică la fel.
+- „Întreabă despre asta” primește și câmpurile noi (`Problema`, `Analogie`, `Cuvinte`, `Cum merge`, `Exemplu`), cu plafonul mărit la 7000 de caractere. Întrebările deschise (`ver` / `verR`) și Studiu › Formulări (`intv`) merg neschimbate.
+- Test de unitate: `tools/unit/expl_new.test.mjs` (ambele forme, aliasul, erorile clare, datele reale).
 
 Glosarul (`src/expl/glosar.md`) are câte o secțiune `### Termen`, cu câmpurile `Forme:` (formele flexionate după care termenul e găsit în texte; trebuie să fie unice), `Definiție:`, `Scop:`, `Exemplu:`, `Analogie:`, `Limită:` și `Vezi și:`.
 

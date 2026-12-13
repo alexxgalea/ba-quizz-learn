@@ -45,13 +45,17 @@ export function loadData(root) {
 //   Context: ...            (optional, replaces the pre-question context)
 //   Pe scurt: ...  Scop: ...  Mecanism: ...  Pas cu pas: ...  Aplicare: ...  Legătură: ...
 //   Limită: ...  La interviu: ...  Verificare: ...  Răspuns verificare: ...
+//   Forma nouă (spec grile-zilnice; recunoscută după `Problema`): Pe scurt, Problema, Analogie, Cuvinte (rânduri „- termen: definiție”),
+//   Cum merge („1. pas”), Exemplu, Legătură, Cum o spui (= La interviu, aceeași cheie `intv`), Verificare + Răspuns verificare, Citește („- [Titlu](https://…)”).
 //   Varianta greșită: „text exact al variantei” — explicația      (format Perplexity)
 //   Varianta greșită B: explicația                                 (B/C/D = indexul din sursă)
 // A field continues on the following lines (fenced code blocks included) until the next field.
 export const FIELDS = {
   "Context": "ctx", "Pe scurt": "scurt", "Scop": "scop", "Mecanism": "mec", "Pas cu pas": "pas",
   "Aplicare": "apl", "Legătură": "leg", "Limită": "lim", "La interviu": "intv",
-  "Verificare": "ver", "Răspuns verificare": "verR", "Varianta greșită": "gr"
+  "Verificare": "ver", "Răspuns verificare": "verR", "Varianta greșită": "gr",
+  // forma nouă; „Cum o spui” e același câmp cu „La interviu” (vIntv, askCtx și testele citesc `intv`); `steps`, nu `pas`: „Pas cu pas” (diagrama formei vechi) are deja `pas`
+  "Problema": "p", "Analogie": "an", "Cuvinte": "voc", "Cum merge": "steps", "Exemplu": "ex", "Cum o spui": "intv", "Citește": "read"
 };
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const CITE_RE = /\s*\[(?:file|web):\d+\](?:\[(?:file|web):\d+\])*/g;
@@ -91,6 +95,11 @@ export function parseFields(md, file, { fields, head, letters = false, multi = [
 export function parseExpl(md, file) {
   return parseFields(md, file, { fields: FIELDS, head: /^###\s+`?([a-z]+-\d+)`?\s*$/, letters: true, multi: ["gr"], init: (id, f) => ({ id, gr: [], file: f }) });
 }
+
+
+// Listele din câmpurile structurate (glosar și forma nouă a grilelor): rândurile care nu respectă forma merg în `bad`.
+const VOC_RE = /^-\s*([^:]+?)\s*:\s*(\S.*)$/, PAS_RE = /^(\d+)\.\s+(\S.*)$/, READ_RE = /^-\s*\[([^\]]+)\]\((\S+)\)$/;
+const takeLines = (lines, re, map, bad, key) => lines.map(l => { const m = l.match(re); if (!m) (bad[key] = bad[key] || []).push(l); return m ? map(m) : null; }).filter(Boolean);
 
 const norm = s => s.replace(/[`„”"'’«»]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -165,12 +174,12 @@ export function parseGloss(md) {
   }
   for (const g of out) {
     for (const k of GTEXT) g[k] = clean(g[k]);
-    const bad = {}, take = (k, re, map) => g.raw[k].map(l => { const m = l.match(re); if (!m) (bad[k] = bad[k] || []).push(l); return m ? map(m) : null; }).filter(Boolean);
-    g.voc = take("voc", /^-\s*([^:]+?)\s*:\s*(\S.*)$/, m => ({ t: m[1], d: m[2] }));
+    const bad = {}, take = (k, re, map) => takeLines(g.raw[k], re, map, bad, k);
+    g.voc = take("voc", VOC_RE, m => ({ t: m[1], d: m[2] }));
     const nums = [];
-    g.pas = take("pas", /^(\d+)\.\s+(\S.*)$/, m => { nums.push(+m[1]); return m[2]; });
+    g.pas = take("pas", PAS_RE, m => { nums.push(+m[1]); return m[2]; });
     g.conf = take("conf", /^-\s+(\S.*)$/, m => m[1]);
-    g.read = take("read", /^-\s*\[([^\]]+)\]\((\S+)\)$/, m => ({ t: m[1], u: m[2] }));
+    g.read = take("read", READ_RE, m => ({ t: m[1], u: m[2] }));
     if (nums.some((n, i) => n !== i + 1)) (bad.pasNum = true);
     delete g.raw;
     if (Object.keys(bad).length) Object.defineProperty(g, "bad", { value: bad, enumerable: false });
@@ -197,6 +206,39 @@ export function checkGloss(g) {
   return E;
 }
 
+// Forma nouă a explicației unei grile (spec grile-zilnice): fără limite de lungime pe cuvinte, dar codul încape pe telefon.
+export const EXPL_COLS = 36;
+// Câmpurile text ale formei nouă, trecute în `expl` (la care se adaugă listele voc, steps, read și `gr`).
+const NEW_TEXT = ["ctx", "scurt", "p", "an", "ex", "leg", "intv", "ver", "verR"];
+// Câmpurile formei vechi nu se amestecă în forma nouă: nu s-ar afișa.
+const OLD_ONLY = { scop: "Scop", mec: "Mecanism", pas: "Pas cu pas", apl: "Aplicare", lim: "Limită" };
+// Listele unui item din forma nouă: voc [{ t, d }], steps [text], read [{ t, u }]; rândurile necitibile în `bad` (cheie → rânduri), `pasNum` dacă pașii nu merg 1, 2, 3…
+export function parseExplLists(it) {
+  const lines = k => String(it[k] || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean), bad = {}, nums = [];
+  const voc = takeLines(lines("voc"), VOC_RE, m => ({ t: m[1], d: m[2] }), bad, "voc");
+  const steps = takeLines(lines("steps"), PAS_RE, m => { nums.push(+m[1]); return m[2]; }, bad, "steps");
+  const read = takeLines(lines("read"), READ_RE, m => ({ t: m[1], u: m[2] }), bad, "read");
+  if (nums.some((n, i) => n !== i + 1)) bad.pasNum = true;
+  return { voc, steps, read, bad };
+}
+// Regulile formei noi pentru un item (întoarce mesaje, fără prefix): câmpuri obligatorii, liste, https, coloanele codului.
+function checkExplNew(it, hasCtx, L) {
+  const E = [], bad = L.bad;
+  for (const [k, label] of [["scurt", "Pe scurt"], ["p", "Problema"], ["intv", "Cum o spui"]]) if (!it[k]) E.push("forma nouă: lipsește " + label);
+  if (!hasCtx) E.push("forma nouă: lipsește Context (nici pe grilă, nici în explicație)");
+  if (!L.steps.length && !bad.steps) E.push("forma nouă: lipsește Cum merge");
+  if (!it.ver) E.push("forma nouă: lipsește Verificare");
+  if (!it.read || (!L.read.length && !bad.read)) E.push("forma nouă: lipsește Citește (cel puțin o sursă)");
+  if (it.verR && !it.ver) E.push("Răspuns verificare fără Verificare");
+  for (const [k, label] of Object.entries(OLD_ONLY)) if (it[k] !== undefined) E.push("forma nouă nu folosește " + label + " (câmp al formei vechi)");
+  const labels = { voc: "Cuvinte (aștept „- termen: definiție”)", steps: "Cum merge (aștept „1. pas”)", read: "Citește (aștept „- [Titlu](https://…)”)" };
+  for (const k of Object.keys(labels)) for (const l of bad[k] || []) E.push(labels[k] + ": rând necitibil: " + l.slice(0, 50));
+  if (bad.pasNum) E.push("Cum merge: pașii se numerotează 1, 2, 3… în ordine");
+  for (const r of L.read) if (!/^https:\/\/\S+$/.test(r.u)) E.push("Citește: linkul trebuie să fie https: " + r.u.slice(0, 50));
+  for (const k of NEW_TEXT) for (const m of String(it[k] || "").matchAll(/```\w*[^\n]*\n([\s\S]*?)```/g)) m[1].replace(/\s+$/, "").split("\n").forEach(l => { if ([...l].length > EXPL_COLS) E.push("rând de cod cu " + [...l].length + " de caractere (maxim " + EXPL_COLS + ")"); });
+  return E;
+}
+
 // Reads every explanation file, resolves wrong variants, returns { expl, gloss, errors }.
 export function buildExplanations(root, P) {
   const dir = new URL("./src/expl/", root);
@@ -210,11 +252,18 @@ export function buildExplanations(root, P) {
       const q = QBY[id];
       if (!q) { errors.push(f + ": unknown question " + id); continue; }
       if (expl[id]) { errors.push(f + ": " + id + " already defined in " + expl[id].file); continue; }
-      for (const k of ["scurt", "mec"]) if (!it[k]) errors.push(f + ": " + id + " missing " + k);
+      const isNew = it.p !== undefined;               // forma nouă = are Problema
+      if (!isNew) for (const k of ["scurt", "mec"]) if (!it[k]) errors.push(f + ": " + id + " missing " + k);
       if (it.ver && !it.verR) errors.push(f + ": " + id + " has Verificare without Răspuns verificare");
       const { gr, errs } = resolveWrong(it, q);
       errs.forEach(e => errors.push(f + ": " + id + ": " + e));
       const out = { file: f, gr };
+      if (isNew) {
+        const L = parseExplLists(it);
+        checkExplNew(it, !!(it.ctx || q.ctx || ((P.qctx || {})[id] || [])[1]), L).forEach(e => errors.push(f + ": " + id + ": " + e));
+        for (const k of NEW_TEXT) if (it[k]) out[k] = it[k];
+        for (const k of ["voc", "steps", "read"]) if (L[k].length) out[k] = L[k];
+      } else
       for (const k of ["ctx", "scurt", "scop", "mec", "pas", "apl", "leg", "lim", "intv", "ver", "verR"]) if (it[k]) out[k] = it[k];
       for (const [k, v] of Object.entries(out)) if (typeof v === "string" && ((v.match(/```/g) || []).length % 2)) errors.push(f + ": " + id + " unbalanced code fence in " + k);
       expl[id] = out;

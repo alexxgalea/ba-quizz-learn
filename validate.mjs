@@ -118,7 +118,7 @@ console.log("desfășurări:", Object.entries(dz.desf).map(([m, d]) => m + " " +
 if (dz.warnings.length) console.log("desfășurări, în afara benzii (warning):\n  " + dz.warnings.join("\n  "));
 const long = [];
 const LIM = { scurt: 220, scop: 360, mec: 420, pas: 520, apl: 560, leg: 320, lim: 380, intv: 420, ver: 280, verR: 360 };
-for (const [id, x] of Object.entries(ex.expl)) for (const [k, n] of Object.entries(LIM)) if (x[k] && x[k].replace(/```[\s\S]*?```/g, "").length > n) long.push(id + "." + k + " (" + x[k].length + ")");
+for (const [id, x] of Object.entries(ex.expl)) if (!x.p) for (const [k, n] of Object.entries(LIM)) if (x[k] && x[k].replace(/```[\s\S]*?```/g, "").length > n) long.push(id + "." + k + " (" + x[k].length + ")");
 if (long.length) console.log("long fields (warning):", long.join(", "));
 // Legăturile item–punct (pt / kp; `.scratch/fundatie-concepte/`): indexuri valide, raportul pe modulele etichetate complet (PT_DONE).
 const pts = checkPoints(P, { done: PT_DONE });
