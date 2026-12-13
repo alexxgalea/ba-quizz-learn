@@ -1185,7 +1185,7 @@
   function vOralHome() {
     const counts = [0, 0, 0, 0, 0, 0];
     ORAL.forEach(c => { counts[boxOf(c.id)]++; });
-    const due = dueO().length, dX = dueX().length, xSeen = Object.keys(S.x).length;
+    const due = dueO().length, dX = dueX().length, xSeen = OPEN.filter(q => S.x[q.id]).length;
     let h = '<div class="stack-s"><h1>Răspunsuri cu voce tare</h1><p class="muted small">Regula din documentul tău: dacă nu poți răspunde în 3–4 propoziții, cu voce tare, mai ai de lucru. Spui răspunsul, apoi bifezi ce ai acoperit. Cardul urcă o cutie la cel puțin 80% și coboară în cutia 1 sub 50%.</p></div>';
     h += '<div class="boxes" style="grid-template-columns:repeat(6,1fr)">' + ["noi", "c. 1", "c. 2", "c. 3", "c. 4", "c. 5"].map((l, i) => '<div><div class="v">' + counts[i] + '</div><div class="l">' + l + "</div></div>").join("") + "</div>";
     h += '<div class="modes">' +
@@ -1525,6 +1525,15 @@
     save() { try { if (ui.cert) localStorage.setItem(CERT_KEY, JSON.stringify(ui.cert)); else localStorage.removeItem(CERT_KEY); } catch (e) { /* fără localStorage: certificarea ține până la reîncărcare */ } }
   };
   const certNew = () => ({ v: 1, step: "q", t0: now(), ids: pickCert(), res: { q: null, o: [], s: [] }, done: 0 });
+  // O certificare rămasă în localStorage poate purta id-uri care nu mai există (grilele unui lot retras): se scot din listele ei și din rezultatele secțiunilor în curs,
+  // ca numărătoarea „n/total” să țină și secțiunea grilelor să nu rămână fără grile. O certificare terminată își păstrează rezultatele. Întoarce dacă a schimbat ceva.
+  function certClean(c) {
+    const by = { q: QBY, o: OBY, s: SBY }; let ch = false;
+    for (const k of ["q", "o", "s"]) { const keep = c.ids[k].filter(id => by[k][id]); if (keep.length !== c.ids[k].length) { c.ids[k] = keep; ch = true; } }
+    if (c.step !== "done") for (const k of ["o", "s"]) { const keep = c.res[k].filter(x => by[k][x.id]); if (keep.length !== c.res[k].length) { c.res[k] = keep; ch = true; } }
+    if (c.step === "q" && !c.res.q && !c.ids.q.length) { c.ids.q = pickCert().q; ch = true; }
+    return ch;
+  }
   const certLeft = sec => { const c = ui.cert, by = sec === "o" ? OBY : SBY; return c ? c.ids[sec].filter(id => by[id] && !c.res[sec].some(x => x.id === id)) : []; };
   const certStarted = c => !!(c && (c.res.q || c.res.o.length || c.res.s.length));
   function certRecord(sec, x) {
@@ -3198,7 +3207,7 @@
   if (JOURNAL) { document.addEventListener("visibilitychange", () => { if (document.hidden) J.flush(); }); window.addEventListener("pagehide", () => { J.flush(); }); }
   function start(data) {
     if (!JOURNAL) { const local = loadLocal(); if (local) J.replaceState(local); }       // PWA: prima desenare vine din oglinda jurnalului, iar jurnalul se împacă cu IndexedDB mai jos
-    ui.cert = Cert.load();
+    ui.cert = Cert.load(); if (ui.cert && certClean(ui.cert)) Cert.save();
     if (data && data.ui && typeof data.ui === "object") {
       const u = data.ui;
       if (u.run && u.run.kind === "mcq" && !(u.run.items || []).every(it => QBY[it.id])) u.run = null;
