@@ -654,6 +654,14 @@ Valul 5 se face în bucăți, printre ele. Valul 6 pornește odată cu jurnalul.
 | Obișnuință | Doar „puncte care țin”, fără șir de zile. Amintire la 20:00, pe Android. |
 | Vocabular | Treaptă e doar a punctului. Mecanismul e un Pas cu pas pe care îl avansezi. Vânătoarea de bug e un laborator. |
 
+Adăugat după sesiunea de grilling din 1–13 decembrie 2026 (jobul zilnic de grile, `.scratch/grile-zilnice/`):
+
+| Tema | Hotărârea |
+|---|---|
+| Loturi zilnice | Un task programat scrie grile și rescrie explicații, câte un modul pe rând, în loturi de cel mult 8 itemi, îmbinate automat după poartă (ADR 0007). |
+| Întrebări generate | Rămân. Loturile sunt conținut verificat o dată, comun tuturor conturilor, care merge fără AI; întrebările generate în aplicație (transfer, `expected`) sunt probe de unică folosință. Cele două nu se înlocuiesc. |
+| Explicații | Formatul pentru începători, ca pionierul din glosar, ales printr-un prototip; câmpurile de care depind alte ecrane (`Context`, verificarea, `La interviu`, variantele greșite) rămân. |
+
 Rămân deschise, voit:
 
 - Simularea de design: merită sau nu costul, după proba pe ingestia de alerte.
