@@ -640,6 +640,7 @@
     les: {}, chk: {},
     prog: { exp: false, imp: false, reset: false, jmsg: "", jmsgBad: false, smsg: "", smsgBad: false, purge: false, pw: "", busy: false },
     srv: { url: "", secret: "" },
+    dlv: { key: "", st: null, err: "", busy: false },   // Progres › Livrarea zilnică: starea citită de pe server (doar în interfață, nu în S)
     jv: { module: "", laser: null, typing: false, draft: "", keyDraft: "", keyTest: "", mics: [], holding: false, rst: false },
     ask: {},
     dz: {},                                          // desfășurările deschise, pe modul: { map: bool, p: { <index punct>: true } } (doar în interfață, nu în S)
@@ -701,6 +702,7 @@
     main.innerHTML = h;
     paintTabs(); paintHeader();
     if (ui.tab === "jarvis") jvLaser();
+    if (ui.tab === "progress") dlvEnsure();
   }
   function softRender() { if (!ui.run) render(); else paintHeader(); }
   // Evenimente aduse de la server (alt dispozitiv): S s-a schimbat în jurnal. Ecranul se redesenează ca la vechea sincronizare (`softRender`: o sesiune în curs primește doar antetul),
@@ -1031,6 +1033,8 @@
   const Srv = ServerAi.create({ fetch: (u, i) => window.fetch(u, i), conn: Conn });
   // Contul legat de secret (ADR 0006): numele, adresarea și profilul din `GET /me`, în cache (`onapsis-account-v1`; nu în S, nu în export).
   const Acct = ServerAccount.create({ conn: Conn, storage: jvStorage(), fetch: (u, i) => window.fetch(u, i) });
+  // Comutatorul livrării zilnice de grile (grile-zilnice, tichetul 07; src/delivery.js): starea stă pe server, ecranul o citește de fiecare dată (nu în S).
+  const Dlv = ServerDelivery.create({ conn: Conn, fetch: (u, i) => window.fetch(u, i) });
   const AI_MSG = {
     nokey: "Adaugă mai întâi serverul (sau cheia DeepSeek), în Progres.",
     srv_auth: "Serverul a refuzat secretul. Verific-l în Progres.",
@@ -2212,6 +2216,7 @@
     if (ui.prog.imp) h += '<textarea class="io" id="imp-t" aria-label="Lipește progresul exportat" placeholder="Lipește aici textul exportat de pe alt dispozitiv"></textarea><button class="btn sm primary" data-a="do-imp">Importă (îmbină cu progresul de aici)</button>';
     h += "</section>";
     if (JSync) h += vSync();
+    h += vDelivery();
     h += vCfg();
     h += vServerSettings();
     h += vAiSettings();
@@ -2227,6 +2232,41 @@
         '<button class="btn sm danger" data-a="jpurge">' + (ui.prog.purge ? "Renunță la ștergere" : "Șterge jurnalul de pe server") + "</button></div>" : "") +
       (on && ui.prog.purge ? vPurgePanel() : "") +
       (ui.prog.smsg ? '<p class="small' + (ui.prog.smsgBad ? " bad" : "") + '" id="jsv-msg" role="status">' + esc(ui.prog.smsg) + "</p>" : "") + "</section>";
+  }
+  // Progres › Livrarea zilnică (grile-zilnice, tichetul 07): comutatorul de pe server. Apare doar cu serverul configurat și contul `alex` cunoscut
+  // (`Acct.get().id` e „alex” și fără server, deci nu ajunge); serverul refuză oricum alt cont (403), filtrul de aici e doar cosmetic. În artifact nu există server.
+  // Starea (`ui.dlv`) nu intră în S, în jurnal, în export sau în brief: se citește de la server când se deschide tabul sau se schimbă serverul.
+  const dlvVisible = () => !IN_ARTIFACT && !AI.sample && Conn.configured() && Acct.known() && Acct.get().id === "alex";
+  const dlvKey = () => { const c = Conn.valid(); return c ? c.url + "#" + c.secret.slice(-6) : ""; };
+  function dlvDate(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? +m[3] + " " + MONTHS_RO[+m[2] - 1] + " " + m[1] : ""; }
+  function vDelivery() {
+    if (!dlvVisible()) return "";
+    const d = ui.dlv, st = d.st;
+    return '<section class="card stack-s" id="dlv-card"><h3>Livrarea zilnică</h3>' +
+      '<p class="small">În fiecare zi, un job pregătește un lot de grile și explicații noi; îl primești pe Telegram și accepți ce vrei. Cât livrarea e oprită, jobul iese imediat. Același comutator merge din Telegram: /opreste, /porneste și /stare.</p>' +
+      '<p class="small" id="dlv-st" role="status">' + (st ? "<b>" + (st.on ? "Pornită" : "Oprită") + "</b>" : d.err ? "Starea nu s-a putut citi." : "Se citește starea…") + "</p>" +
+      (st ? '<p class="small">Ultimul lot: ' + (st.last_batch ? esc(dlvDate(st.last_batch)) : "încă niciunul") + ".</p>" : "") +
+      (d.err ? '<p class="small bad" id="dlv-err">' + esc(d.err) + "</p>" : "") +
+      '<div class="row">' + (st ? '<button class="btn sm' + (st.on ? " danger" : " primary") + '" data-a="dlv-toggle"' + (d.busy ? " disabled" : "") + ">" + (d.busy ? "Se schimbă…" : st.on ? "Oprește livrarea" : "Pornește livrarea") + "</button>"
+        : '<button class="btn sm" data-a="dlv-reload"' + (d.busy ? " disabled" : "") + ">Reîncearcă</button>") + "</div></section>";
+  }
+  // Pune cardul la loc fără să redesenezi pagina (un câmp în care scrie Alex rămâne neatins).
+  function dlvPaint() { const el = $("#dlv-card"); if (el && dlvVisible()) el.outerHTML = vDelivery(); else if (el) el.remove(); }
+  function dlvLoad() {
+    const d = ui.dlv; d.key = dlvKey(); d.busy = true; d.err = "";
+    const key = d.key;
+    Dlv.get().then(st => { if (ui.dlv.key === key) { ui.dlv.st = st; ui.dlv.err = ""; } }, e => { if (ui.dlv.key === key) { ui.dlv.st = null; ui.dlv.err = ServerDelivery.errorText(e && e.code); } })
+      .then(() => { if (ui.dlv.key === key) { ui.dlv.busy = false; dlvPaint(); } });
+    dlvPaint();
+  }
+  // La fiecare redesenare a tabului Progres: o citire nouă dacă cardul e vizibil și n-am citit încă pentru acest server (deschiderea tabului sau schimbarea serverului o reia).
+  function dlvEnsure() { if (dlvVisible() && ui.dlv.key !== dlvKey()) dlvLoad(); }
+  function dlvToggle() {
+    const d = ui.dlv; if (!d.st || d.busy) return;
+    const key = d.key, want = !d.st.on;
+    d.busy = true; d.err = ""; dlvPaint();
+    Dlv.set(want).then(st => { if (ui.dlv.key === key) ui.dlv.st = st; }, e => { if (ui.dlv.key === key) ui.dlv.err = ServerDelivery.errorText(e && e.code); })
+      .then(() => { if (ui.dlv.key === key) ui.dlv.busy = false; dlvPaint(); });
   }
   // Exportul și importul jurnalului (tichetul 09): fișier JSON cu tot jurnalul, inclusiv textul lui Alex; nu poartă adresa sau secretul serverului.
   const WIPED_NOTE = "Jurnalul de pe server a fost șters. Copia de pe acest dispozitiv a rămas întreagă și nu se retrimite singură; răspunsurile noi se trimit mai departe. Ca s-o trimiți din nou: „Retrimite jurnalul local”.";
@@ -2319,7 +2359,7 @@
     ui.srv = { url: "", secret: "" }; ui.jv.keyTest = ""; render(); toast("Server salvat"); srvChanged(); return true;
   }
   // Serverul s-a schimbat (salvat sau șters): sincronizarea jurnalului pornește din nou cu perechea nouă, sau se oprește dacă nu mai e nimic configurat.
-  function srvChanged() { if (JSync) JSync.syncNow(); if (Conn.configured()) acctRefresh(); else Acct.clear(); }
+  function srvChanged() { ui.dlv = { key: "", st: null, err: "", busy: false }; if (JSync) JSync.syncNow(); if (Conn.configured()) acctRefresh(); else Acct.clear(); }
   // Cine e contul legat de secret (ADR 0006): după salvare, la pornire (dacă nu e în cache) și la „Testează”. Un eșec lasă valorile de până acum.
   function acctRefresh() { return Acct.refresh().then(me => { softRender(); return me; }, () => null); }
   function vAiSettings() {
@@ -2456,7 +2496,7 @@
       case "listen": ui.tab = "jarvis"; render(); window.scrollTo(0, 0); jvAct("jv-lesson", b); break;
       case "ask-open": case "ask-close": case "ask-new": case "ask-send": case "ask-sug": askAct(a, b); break;
       case "dz": case "dz-map": case "dz-all": dzAct(a, b); break;
-      case "tab": ui.tab = b.dataset.tab; if (ui.tab === "study" && ui.study.seg === "katas") { /* păstrează kata deschis */ } render(); window.scrollTo(0, 0); break;
+      case "tab": ui.tab = b.dataset.tab; if (ui.tab === "progress") ui.dlv.key = ""; if (ui.tab === "study" && ui.study.seg === "katas") { /* păstrează kata deschis */ } render(); window.scrollTo(0, 0); break;
       case "go": goTask(b.dataset.id); break;
       case "plan-toggle": { const id = b.dataset.id; add({ type: "plan", item: id, done: !isDone(id) }); commit(); render(); break; }
       case "mcq": startMcq(b.dataset.mode); break;
@@ -2517,6 +2557,8 @@
         render(); toast("Cheie salvată"); break;
       }
       case "srv-sync": if (JSync) JSync.syncNow(); break;
+      case "dlv-toggle": dlvToggle(); break;
+      case "dlv-reload": ui.dlv.key = ""; dlvLoad(); break;
       case "jexp": if (JSync) jExport(); break;
       case "jimp": { const f = $("#jimp-f"); if (f) { f.value = ""; f.click(); } break; }
       case "jresend": if (JSync) JSync.resend().then(n => jSay("smsg", n + (n === 1 ? " eveniment pus" : " evenimente puse") + " în coada de trimis; serverul le păstrează pe cele care îi lipsesc.", false), () => jSay("smsg", "Nu s-a putut pune jurnalul în coadă.", true)); break;

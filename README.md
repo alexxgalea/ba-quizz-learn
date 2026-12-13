@@ -291,6 +291,15 @@ ADR 0006: un secret pe persoană, deci un cont pe secret (glosarul: `CONTEXT.md`
 - Prompturile: `ivProfile()` (`ServerAccount.profileLine`: profilul, gol = fără linie) și `addrNote()` (`addressLine`: la `f`, cere acordurile la feminin) intră în intervievator (`ivHead`, `ivTurnPrompt`, `ivVerdictPrompt`), goluri (`gapLessonPrompt`, `gapAskPrompt`) și „Întreabă” (`Ask.create({ note })`). Jarvis le primește prin `PrepApp.summary()` (`name`, `address`, `addressLine`, `profile`): `forName` înlocuiește „Alex” cu numele persoanei în instrucțiuni, în descrierile funcțiilor, în `instruction` / `message` din răspunsurile lor și în mesajele aplicației (`call.say` / `interrupt`), dar nu în conținut (punctele, desfășurările), unde „Alex” e chiar Alex.
 - Teste: `node --test tools/unit/account.test.mjs`, testele de cont din `tools/unit/jarvis.test.mjs`, `python3 tools/test_account.py` și `cd server && python3 -m pytest tests/test_accounts.py`.
 
+### Livrarea zilnică (comutatorul)
+
+Grile-zilnice, tichetul 07 (ADR 0007, spec în `.scratch/grile-zilnice/`): un job programat pregătește zilnic un lot de grile, iar Alex îl acceptă din Telegram. Comutatorul care oprește sau pornește livrarea stă pe server (taskul programat nu se poate opri din afara claude.ai), în partiția contului `alex`.
+
+- **Server** (`server/README.md` › „Livrarea zilnică”): `GET /delivery` → `{ "on": true, "last_batch": null }` (îl citesc contul `alex` și jobul, cu secretul livrării); `POST /delivery` cu `{ "on": false }` (doar contul `alex`; alt cont sau secretul livrării: 403); webhook-ul Telegram `/telegram/webhook` (secretul din antetul `X-Telegram-Bot-Api-Secret-Token`, chat-ul lui Alex) cu `/opreste`, `/porneste` și `/stare`. Starea nu se șterge la `POST /events/purge`.
+- **Aplicație** (`src/delivery.js`, `ServerDelivery.create({ conn, fetch })`, în `LIB_FILES`; în `app.js`: `Dlv`, `vDelivery`, `dlvEnsure`): Progres › Livrarea zilnică arată starea („Pornită” / „Oprită”), data ultimului lot (sau „încă niciunul”) și butonul „Oprește livrarea” / „Pornește livrarea”. Apare doar cu serverul configurat și contul `alex` cunoscut (`Conn.configured() && Acct.known() && Acct.get().id === "alex"`; nu în artifact). Starea se citește de la server la fiecare deschidere a tabului Progres (o schimbare din Telegram se vede acolo), stă în `ui.dlv` și nu intră în `S`, jurnal, export sau brief.
+- **Lansare**: `deploy.sh` cere `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_CHAT_ID` și `DELIVERY_SECRET` toate patru (sau niciuna) și înregistrează webhook-ul după lansare. Pașii pentru Alex (BotFather, id-ul chat-ului, cele două secrete) sunt în `server/README.md`.
+- Teste: `node --test tools/unit/delivery.test.mjs`, `python3 tools/test_delivery.py` și `cd server && python3 -m pytest tests/test_delivery.py`.
+
 ### Exportul și ștergerea jurnalului
 
 Tichetul 09 (povestea 7 a specului „platforma”): datele rămân ale lui Alex. Doar în PWA (cu IndexedDB); artifactul păstrează vechiul „Exportă progresul” / „Importă” (text `S`), care merge neschimbat.
