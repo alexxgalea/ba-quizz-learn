@@ -4,10 +4,14 @@
 
 **Blocked by:** 01 (progres pe grile necunoscute), 02 (forma nouă a explicației).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Teste de unitate pe loturi false: grila nouă apare cu explicația ei; rescrierea acoperă explicația veche; legarea pune `pt` și adaugă modulul la cele legate (validarea cere atunci `pt` pe fiecare grilă a modulului); fără dosar, conținutul e identic cu cel de bază.
-- [ ] Un id de grilă nouă care există deja, o rescriere pentru un id inexistent sau o legare cu indexuri invalide fac validarea să pice, cu mesaj clar.
-- [ ] `dumpmod`, `xcheck`, `cues`, `tagpoints`, brief-ul și build-ul văd același conținut ca aplicația.
-- [ ] Un test de ecran cu un lot de probă (în afara datelor reale) arată grila nouă și explicația rescrisă; după retragere, aplicația merge cu progresul rămas (tichetul 01).
-- [ ] README descrie lotul și retragerea; testele din `CLAUDE.md` › Reguli trec.
+- [x] Teste de unitate pe loturi false: grila nouă apare cu explicația ei; rescrierea acoperă explicația veche; legarea pune `pt` și adaugă modulul la cele legate (validarea cere atunci `pt` pe fiecare grilă a modulului); fără dosar, conținutul e identic cu cel de bază.
+- [x] Un id de grilă nouă care există deja, o rescriere pentru un id inexistent sau o legare cu indexuri invalide fac validarea să pice, cu mesaj clar.
+- [x] `dumpmod`, `xcheck`, `cues`, `tagpoints`, brief-ul și build-ul văd același conținut ca aplicația.
+- [x] Un test de ecran cu un lot de probă (în afara datelor reale) arată grila nouă și explicația rescrisă; după retragere, aplicația merge cu progresul rămas (tichetul 01).
+- [x] README descrie lotul și retragerea; testele din `CLAUDE.md` › Reguli trec.
+
+## Comments
+
+Făcut în worktree-ul agentului, fără push. Alegeri (README › Loturile): dosarul e `src/loturi/<AAAA-LL-ZZ>/`, un fișier `.md` pe item cu antet `---` (`fel: grila | rescriere | legare`, cheile necunoscute rămân în `extra`) și corp în formatul explicațiilor; `src/loturi/registru.json` ține id-urile date (`{ "<dată>": [id, …] }`) și nu se șterge la retragere, deci un id nu se refolosește (validarea cere id-ul notat la data lotului și nu-l lasă notat de două ori); `node tools/lotids.mjs <modul> [n]` dă următoarele id-uri libere. Pentru tichetele următoare: `P.lots` (ultimul = cel mai nou, `{ date, grile, rescrieri, legari }`) e în pagină; `P.lotInfo.items` (în Node) are pe fiecare item `kind`, `id`/`m`, `date`, `files`, `extra`, `it` (textul grilei, variantele, codul și explicația ca date) și `errors`; poarta mecanică (05) poate citi `extra` din antet pentru „rulabil”. Lotul de probă: `tools/lot_fixture.mjs` (nu se comite în `src/loturi`, care nu există).

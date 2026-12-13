@@ -40,6 +40,7 @@ src/
   expl/*.md        explicațiile grilelor, pe module (p1_*, p2_*, p3_*, perplexity.md)
   expl/glosar.md   glosarul
   desf/<modul>.md  harta modulului și desfășurarea fiecărui punct al fișei (un fișier pe modul; vezi „Desfășurări”)
+  loturi/<dată>/   loturile livrării zilnice: un fișier pe item (grilă nouă, rescriere, legare) + registru.json; dosarul nu există până la primul lot real (vezi „Loturile”)
 katas/             exercițiile de live coding și testele lor: katas.py + k13_api.py (pytest; k13 cere fastapi și httpx),
                    katas_js.mjs (node:test), k15_alerts.tsx + test (React 19, vitest);
                    skel_<modul>.py + test_skel_<modul>.py: referințele scheletelor și testele lor (pytest);
@@ -60,6 +61,8 @@ export/            generatorul brief-ului trimis la Perplexity
 node validate.mjs            # verifică tot; trebuie să se termine cu „OK”
 node build.mjs               # produce dist/pregatire-onapsis.html
 node --check dist/bundle-check.js
+node tools/lotids.mjs oop 3        # următoarele id-uri libere pentru grile noi dintr-un lot (vezi „Loturile”)
+python3 tools/test_lot.py          # un lot de probă pe ecran și retragerea lui (copie temporară a surselor; nu atinge src/loturi)
 node tools/tagpoints.mjs asyncio   # propune legăturile item–punct pentru un modul (doar propuneri; vezi „Legăturile cu punctele”)
 pip install -r katas/requirements-skel-ops.txt   # opțional: pachetele testelor de schelete (docker, ops, graphql, django)
 python3 -m pip install -r katas/requirements-dev.txt   # pytest, celery, PyJWT (doar pentru teste)
@@ -176,6 +179,29 @@ Citește:
 - Test de unitate: `tools/unit/expl_new.test.mjs` (ambele forme, aliasul, erorile clare, datele reale).
 
 Glosarul (`src/expl/glosar.md`) are câte o secțiune `### Termen`, cu câmpurile `Forme:` (formele flexionate după care termenul e găsit în texte; trebuie să fie unice), `Definiție:`, `Scop:`, `Exemplu:`, `Analogie:`, `Limită:` și `Vezi și:`.
+
+### Loturile (grile-zilnice, tichetul 04)
+
+Un **lot** e conținutul unei rulări a livrării zilnice (CONTEXT.md › Lot): un dosar datat, `src/loturi/<AAAA-LL-ZZ>/`, cu un fișier `.md` pe item. Dosarul real nu există până la primul lot acceptat; fără el, conținutul e cel de bază. Loturile nu se consolidează în `src/data_*.js` sau `src/expl/`: rămân dosare, ca să poată fi retrase.
+
+**Fișierul unui item** are un antet între două rânduri `---` (câte un `cheie: valoare`; valoarea e JSON dacă începe ca JSON, altfel text) și un corp cu câmpurile din „Formatul explicațiilor”. Cheile necunoscute din antet rămân neatinse în `extra` (poarta mecanică, tichetul 05, își va pune acolo marcarea „rulabilă”). `fel` alege tipul:
+
+- **`fel: grila`**, grilă nouă. Antet: `id`, `modul`, `nivel` (1–3), `puncte` (lista `pt`, poate fi `[]`). Corp: `### <id>`, apoi `Întrebare:`, `Cod:` (opțional, un singur bloc ```), `Variante:` (rânduri `- text`, 2–4, **prima e cea corectă**, adică indexul 0; `Varianta greșită B/C/D` urmează ordinea lor), `Context:` și explicația în forma nouă (`Pe scurt` devine `q.e`). Grila intră în `P.mcq` cu `a: 0`, `lvl`, `ctx`, `pt` și `lot` (data).
+- **`fel: rescriere`**, o explicație pentru o grilă care există. Antet: `id`. Corp: `### <id>` și explicația în forma nouă. Acoperă la build explicația veche (`src/expl` rămâne neatins) și poartă `lot` în `P.expl`. O rescriere poate viza o grilă din datele de bază sau dintr-un lot **mai vechi**; un lot mai nou rescrie peste unul mai vechi, iar retragerea celui nou readuce rescrierea veche.
+- **`fel: legare`**, legarea unui modul de punctele fișei. Antet: `modul`. Corp: `### legare <modul>` și listele `Grile:` (`- id: 1, 3`), `Orale:` (`- id: 1, -, 3`, paralel cu `k`; `-` = niciun punct) și `Schelete:` (`- id: 2`). Pune `pt` / `kp` pe itemii numiți și adaugă modulul la `P.ptLinked`: `ptDone(P)` = `PT_DONE` + modulele legate de loturi, iar `checkPoints` cere atunci câmpul pe **toate** grilele, cardurile orale și scheletele modulului. O legare nu poate atinge un item care are deja `pt` / `kp` și nu poate lega un modul legat deja.
+
+**Id-ul unei grile noi** are forma `<prefix>-<număr>` cu prefixul grilelor modulului (`oop-31`), unic în toate datele, și nu se refolosește niciodată, nici după retragere. Un dosar șters nu mai arată id-urile lui, deci ele se țin în `src/loturi/registru.json` (`{ "<dată>": ["oop-31", …] }`), care **nu se șterge** odată cu lotul. Validarea cere ca fiecare grilă nouă să fie notată în registru la data lotului ei și ca niciun id să apară de două ori în el. Ca să nu alegi greșit: `node tools/lotids.mjs <modul> [n]` dă următoarele id-uri libere (după datele de bază, loturi și registru).
+
+**Retragerea** = ștergerea dosarului `src/loturi/<dată>/` (registrul rămâne). Grilele lui dispar, explicațiile rescrise revin la cele vechi, un modul legat de lot se dezleagă. Progresul pe grilele retrase rămâne în stare ca intrare orfană și aplicația îl ignoră (spec › Lotul; test: `tools/test_orphans.py`).
+
+**Încărcarea** e într-un singur loc, `lib.mjs`: `loadData(root)` citește datele de bază și aplică loturile (`withLots`), iar `buildExplanations(root, P)` adaugă explicațiile din lot. De aceea `build.mjs`, `validate.mjs`, `dumpmod`, `xcheck`, `cues`, `tagpoints`, `fencew`, `lotids` și `export/make_brief.js` (care nu mai are o listă proprie de fișiere de date) văd același conținut ca aplicația. Piesele, pentru tichetele următoare:
+
+- `readLotFiles(root)` citește dosarul (`root` = rădăcina repo-ului, ca la celelalte; absent = nimic); `buildLots(P, files)` e pură și întoarce `items`, `errors`, `patch`, `ledger`, `lots`; `loadLots(root, P)` le leagă. Fiecare item are `kind`, `id` (grile, rescrieri) sau `m` (modulul), `date`, `file` și `files` (căi față de rădăcina repo-ului), `extra`, `it` (câmpurile corpului: textul grilei, variantele, codul, explicația, ca date), `errors` și `ok`. Doar itemii fără erori ajung în `patch`.
+- `applyLotPatch(P, patch)` aplică patch-ul: grilele noi, `pt` / `kp`, `P.ptLinked` și `P.lots`. E autonomă: `build.mjs` îi lipește textul în pagină, după fișierele de date, așa că aplicația și Node o rulează la fel.
+- **`P.lots`** e lista loturilor, în ordinea datelor (**ultimul = cel mai nou**): `{ date, grile: [id], rescrieri: [id], legari: [modul] }`. De aici își ia „Lotul de azi” itemii (tichetul 10).
+- Erorile (`P.lotInfo.errors` și cele din `buildExplanations`) poartă calea fișierului: id existent, id nenotat sau refolosit, rescriere pentru un id inexistent, legare cu indexuri invalide, antet lipsă, forma veche într-un lot. `validate.mjs` și `build.mjs` pică pe ele.
+
+Teste: `tools/unit/lots.test.mjs` (loturi false în directoare temporare, build-ul și utilitarele pe o copie a repo-ului) și `tools/test_lot.py` (ecranul, light și dark la 360 px, cu retragerea). Lotul de probă stă în `tools/lot_fixture.mjs` și nu se comite în `src/loturi`; `node tools/lot_fixture.mjs <dosar> --lot` face o copie a surselor cu el.
 
 ### Glosarul pentru începători (pionier: CI/CD)
 

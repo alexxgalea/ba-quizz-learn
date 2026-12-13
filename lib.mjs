@@ -32,11 +32,15 @@ export function loadCode(root) {
   return { kataCode: ordered, skelCode };
 }
 
-export function loadData(root) {
+// Datele de bază, apoi loturile (src/loturi, vezi „loturile” mai jos). Singurul loc prin care build-ul, validarea și utilitarele văd același conținut ca aplicația.
+// `lots: false` dă doar datele de bază (testele compară cu ele).
+export function loadData(root, { lots = true } = {}) {
   const ctx = { window: {} };
   vm.createContext(ctx);
   for (const f of DATA_FILES) vm.runInContext(fs.readFileSync(new URL("./src/" + f, root), "utf8"), ctx, { filename: f });
-  return ctx.window.PREP;
+  const P = ctx.window.PREP;
+  withLots(root, P, lots ? undefined : { dirs: {}, registry: null });
+  return P;
 }
 
 // ---- explanations ----
@@ -239,10 +243,33 @@ function checkExplNew(it, hasCtx, L) {
   return E;
 }
 
+// O explicație parsată (`it`) pentru grila `q` → obiectul din `expl`; erorile merg în `errors`, prefixate cu `f`. `onlyNew`: loturile cer forma nouă (Problema).
+function explOut(f, id, it, q, P, errors, onlyNew = false) {
+  const isNew = it.p !== undefined;               // forma nouă = are Problema
+  if (onlyNew && !isNew) { errors.push(f + ": " + id + ": loturile cer forma nouă a explicației (câmpul Problema)"); return null; }
+  if (!isNew) for (const k of ["scurt", "mec"]) if (!it[k]) errors.push(f + ": " + id + " missing " + k);
+  if (it.ver && !it.verR) errors.push(f + ": " + id + " has Verificare without Răspuns verificare");
+  const { gr, errs } = resolveWrong(it, q);
+  errs.forEach(e => errors.push(f + ": " + id + ": " + e));
+  const out = { file: f, gr };
+  if (isNew) {
+    const L = parseExplLists(it);
+    checkExplNew(it, !!(it.ctx || q.ctx || ((P.qctx || {})[id] || [])[1]), L).forEach(e => errors.push(f + ": " + id + ": " + e));
+    for (const k of NEW_TEXT) if (it[k]) out[k] = it[k];
+    for (const k of ["voc", "steps", "read"]) if (L[k].length) out[k] = L[k];
+  } else
+  for (const k of ["ctx", "scurt", "scop", "mec", "pas", "apl", "leg", "lim", "intv", "ver", "verR"]) if (it[k]) out[k] = it[k];
+  for (const [k, v] of Object.entries(out)) if (typeof v === "string" && ((v.match(/```/g) || []).length % 2)) errors.push(f + ": " + id + " unbalanced code fence in " + k);
+  return out;
+}
+
 // Reads every explanation file, resolves wrong variants, returns { expl, gloss, errors }.
+// Apoi loturile (P.lotInfo; dacă P n-a trecut prin loadData, le aplică aici): o grilă nouă își primește explicația, o rescriere o acoperă pe cea veche (aceleași reguli ca la src/expl, dar doar forma nouă).
 export function buildExplanations(root, P) {
   const dir = new URL("./src/expl/", root);
   const errors = [];
+  const hadLots = !!P.lotInfo, lotInfo = P.lotInfo || withLots(root, P);
+  if (!hadLots) lotInfo.errors.forEach(e => errors.push(e));
   const QBY = Object.fromEntries(P.mcq.map(q => [q.id, q]));
   const expl = {};
   const files = fs.readdirSync(dir).filter(f => f.endsWith(".md") && f !== "glosar.md").sort();
@@ -252,22 +279,15 @@ export function buildExplanations(root, P) {
       const q = QBY[id];
       if (!q) { errors.push(f + ": unknown question " + id); continue; }
       if (expl[id]) { errors.push(f + ": " + id + " already defined in " + expl[id].file); continue; }
-      const isNew = it.p !== undefined;               // forma nouă = are Problema
-      if (!isNew) for (const k of ["scurt", "mec"]) if (!it[k]) errors.push(f + ": " + id + " missing " + k);
-      if (it.ver && !it.verR) errors.push(f + ": " + id + " has Verificare without Răspuns verificare");
-      const { gr, errs } = resolveWrong(it, q);
-      errs.forEach(e => errors.push(f + ": " + id + ": " + e));
-      const out = { file: f, gr };
-      if (isNew) {
-        const L = parseExplLists(it);
-        checkExplNew(it, !!(it.ctx || q.ctx || ((P.qctx || {})[id] || [])[1]), L).forEach(e => errors.push(f + ": " + id + ": " + e));
-        for (const k of NEW_TEXT) if (it[k]) out[k] = it[k];
-        for (const k of ["voc", "steps", "read"]) if (L[k].length) out[k] = L[k];
-      } else
-      for (const k of ["ctx", "scurt", "scop", "mec", "pas", "apl", "leg", "lim", "intv", "ver", "verR"]) if (it[k]) out[k] = it[k];
-      for (const [k, v] of Object.entries(out)) if (typeof v === "string" && ((v.match(/```/g) || []).length % 2)) errors.push(f + ": " + id + " unbalanced code fence in " + k);
-      expl[id] = out;
+      expl[id] = explOut(f, id, it, q, P, errors);
     }
+  }
+  for (const item of lotInfo.items) {
+    if (!item.ok || item.kind === "legare") continue;
+    const { id, file } = item, q = QBY[id];
+    if (item.kind === "grila" && expl[id]) { errors.push(file + ": " + id + ": există deja o explicație (" + expl[id].file + ")"); continue; }
+    const out = q && explOut(file, id, item.it, q, P, errors, true);
+    if (out) expl[id] = Object.assign(out, { lot: item.date });
   }
   const gloss = parseGloss(fs.readFileSync(new URL("glosar.md", dir), "utf8"));
   const seenForm = new Map();
@@ -498,7 +518,7 @@ export function pointRank(text, points) {
 }
 // Regulile și raportul de acoperire. `done`: modulele etichetate complet. Întoarce { errors, warnings, missing: { modul: câți itemi fără câmp }, report: { modul: { points, noMcq, noProd } } }
 // (raportul doar pe modulele din `done`: punctele fără nicio grilă și punctele fără nicio formă de producție: card oral, schelet, kata).
-export function checkPoints(P, { done = PT_DONE } = {}) {
+export function checkPoints(P, { done = ptDone(P) } = {}) {
   const errors = [], warnings = [], missing = {}, report = {}, used = {};
   const npts = m => ((P.sheets[m] && P.sheets[m].points) || []).length;
   const okN = (m, n) => Number.isInteger(n) && n >= 1 && n <= npts(m);
@@ -586,4 +606,251 @@ export function checkCues(P) {
     if (pw * 100 > pc * 100 + CUE.absPp + 1e-9) errors.push(m + ": cuvinte absolute în " + (pw * 100).toFixed(0) + "% din variantele greșite față de " + (pc * 100).toFixed(0) + "% din cele corecte (cel mult +" + CUE.absPp + " puncte)");
   }
   return { errors, report };
+}
+
+// ---------- loturile (spec grile-zilnice › Lotul, ADR 0007, README › Loturile) ----------
+// Un lot e un dosar datat, `src/loturi/<AAAA-LL-ZZ>/`, cu un fișier `.md` pe item. Trei feluri de item, spuse în antetul fișierului (`fel`):
+//   grila      grilă nouă: antet `id`, `modul`, `nivel`, `puncte`; corp: `### <id>`, `Întrebare`, `Cod` (opțional), `Variante` (prima = corectă), `Context` și explicația în forma nouă
+//   rescriere  o explicație nouă pentru o grilă care există: antet `id`; corp: `### <id>` și explicația în forma nouă; o acoperă pe cea veche la build
+//   legare     legarea unui modul de punctele fișei: antet `modul`; corp: `### …` și listele `Grile` (`- id: 1, 3`), `Orale` (`- id: 1, -, 3`; `-` = niciun punct), `Schelete`
+// Antetul e între două rânduri `---`, câte un `cheie: valoare` pe rând (valoarea e JSON dacă începe ca JSON, altfel text). Cheile necunoscute rămân în `extra`, neatinse.
+// Retragerea = ștergerea dosarului. Id-urile grilelor noi se notează în `src/loturi/registru.json` ({ "<dată>": ["oop-31", …] }), care nu se șterge: un id dat nu se mai refolosește.
+export const LOTS_DIR = "src/loturi";
+export const LOT_REGISTRY = "registru.json";
+export const LOT_FIELDS = { ...FIELDS, "Întrebare": "q", "Cod": "code", "Variante": "opts" };
+export const LOT_LINK_FIELDS = { "Grile": "mcq", "Orale": "oral", "Schelete": "skel" };
+const LOT_KINDS = { grila: ["id", "modul", "nivel", "puncte"], rescriere: ["id"], legare: ["modul"] };
+const LOT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/, LOT_ID_RE = /^([a-z]+)-(\d+)$/;
+
+export const emptyLotPatch = () => ({ lots: [], mcq: [], pt: {}, kp: {}, spt: {}, linked: [] });
+
+// Aplică patch-ul unui lot pe P: grilele noi, `pt` / `kp` din legări, modulele legate de loturi (P.ptLinked) și lista loturilor (P.lots, în ordinea datelor: ultimul = cel mai nou;
+// { date, grile: [id], rescrieri: [id], legari: [modul] }). Autonomă (fără nimic din modul), fiindcă build.mjs îi lipește textul în pagină: aplicația și Node o rulează la fel.
+export function applyLotPatch(P, L) {
+  (L.mcq || []).forEach(function (q) { P.mcq.push(q); });
+  [["pt", "mcq"], ["kp", "oral"], ["spt", "skel"]].forEach(function (r) {
+    var by = {};
+    (P[r[1]] || []).forEach(function (x) { by[x.id] = x; });
+    Object.keys(L[r[0]] || {}).forEach(function (id) { if (by[id]) by[id][r[0] === "spt" ? "pt" : r[0]] = L[r[0]][id]; });
+  });
+  P.ptLinked = (L.linked || []).slice();
+  P.lots = (L.lots || []).slice();
+}
+
+// Modulele legate de puncte: lista de bază și cele legate de loturi.
+export const ptDone = P => [...PT_DONE, ...((P && P.ptLinked) || [])];
+
+// Citește dosarul de loturi: { dirs: { "<dată>": { "<fișier>.md": text } }, registry: text | null }. Dosar absent = nimic.
+export function readLotFiles(root) {
+  const dir = new URL("./" + LOTS_DIR + "/", root), out = { dirs: {}, registry: null };
+  if (!fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (e.isDirectory()) {
+      const d = new URL(e.name + "/", dir);
+      out.dirs[e.name] = {};
+      for (const f of fs.readdirSync(d).filter(f => f.endsWith(".md")).sort()) out.dirs[e.name][f] = fs.readFileSync(new URL(f, d), "utf8");
+    } else if (e.name === LOT_REGISTRY) out.registry = fs.readFileSync(new URL(e.name, dir), "utf8");
+  }
+  return out;
+}
+
+const headVal = raw => {
+  const v = raw.trim();
+  if (!/^([[{"]|-?\d+(\.\d+)?$|true$|false$|null$)/.test(v)) return v;
+  try { return JSON.parse(v); } catch { throw new Error("valoare invalidă în antet (aștept JSON): " + v.slice(0, 40)); }
+};
+// Un fișier de lot → { kind, id | m, date, name, file, files, extra, it, errors } (doar ce se poate vedea din fișier; restul îl verifică buildLots față de date).
+function parseLotItem(date, name, text) {
+  const file = LOTS_DIR + "/" + date + "/" + name;
+  const item = { kind: null, date, name, file, files: [file], extra: {}, it: null, errors: [], ok: false };
+  const bad = m => { item.errors.push(m); return item; };
+  const lines = String(text).replace(/^﻿/, "").split(/\r?\n/);
+  if (lines[0].trim() !== "---") return bad("lipsește antetul (primul rând al fișierului trebuie să fie ---)");
+  const end = lines.findIndex((l, i) => i > 0 && l.trim() === "---");
+  if (end < 0) return bad("antetul nu se închide (al doilea rând --- lipsește)");
+  const head = {};
+  for (const l of lines.slice(1, end)) {
+    if (!l.trim()) continue;
+    const m = l.match(/^([a-zăâîșț][a-zăâîșț0-9_-]*)\s*:\s*(.*)$/);
+    if (!m) { item.errors.push("rând necitibil în antet (aștept „cheie: valoare”): " + l.slice(0, 50)); continue; }
+    if (m[1] in head) { item.errors.push("cheia „" + m[1] + "” apare de două ori în antet"); continue; }
+    try { head[m[1]] = headVal(m[2]); } catch (e) { item.errors.push(m[1] + ": " + e.message); }
+  }
+  const kind = head.fel;
+  if (!LOT_KINDS[kind]) return bad("antetul cere `fel: grila`, `fel: rescriere` sau `fel: legare` (nu „" + String(kind) + "”)");
+  item.kind = kind;
+  for (const k of LOT_KINDS[kind]) if (head[k] === undefined) item.errors.push("antetul cere `" + k + "`");
+  for (const [k, v] of Object.entries(head)) if (k !== "fel" && !LOT_KINDS[kind].includes(k)) item.extra[k] = v;
+  if (kind === "legare") { if (head.modul !== undefined) item.m = String(head.modul); } else { if (head.id !== undefined) item.id = String(head.id); if (head.modul !== undefined) item.m = String(head.modul); }
+  item.head = head;
+  const body = lines.slice(end + 1).join("\n");
+  let items;
+  try {
+    items = kind === "legare"
+      ? parseFields(body, file, { fields: LOT_LINK_FIELDS, head: /^###\s+(.+?)\s*$/, init: (id, f) => ({ id, file: f }) })
+      : parseFields(body, file, { fields: LOT_FIELDS, head: /^###\s+`?([a-z]+-\d+)`?\s*$/, letters: true, multi: ["gr"], init: (id, f) => ({ id, gr: [], file: f }) });
+  } catch (e) { return bad(e.message.replace(file + ": ", "")); }
+  const ks = Object.keys(items);
+  if (ks.length !== 1) return bad(ks.length ? "un singur item pe fișier (găsite: " + ks.join(", ") + ")" : "lipsește titlul `### " + (kind === "legare" ? "legare <modul>" : "<id>") + "` în corp");
+  if (kind !== "legare" && item.id !== undefined && ks[0] !== item.id) item.errors.push("titlul `### " + ks[0] + "` nu se potrivește cu `id: " + item.id + "` din antet");
+  item.it = items[ks[0]];
+  return item;
+}
+
+// Lista unei legări: rânduri „- id: 1, 3”. `nullable`: „-” înseamnă niciun punct (la `kp`). Întoarce { map, errs }.
+function parseLinkList(raw, nullable) {
+  const map = {}, errs = [];
+  for (const l of String(raw || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean)) {
+    const m = l.match(/^-\s*([a-z][a-z0-9-]*)\s*:\s*(.*)$/);
+    if (!m) { errs.push("rând necitibil (aștept „- id: 1, 3”): " + l.slice(0, 50)); continue; }
+    if (m[1] in map) { errs.push(m[1] + ": apare de două ori"); continue; }
+    const toks = m[2].trim() === "[]" ? [] : m[2].split(",").map(t => t.trim());
+    const vals = toks.map(t => /^\d+$/.test(t) ? +t : (nullable && (t === "-" || t === "null")) ? null : undefined);
+    if (vals.some(v => v === undefined)) { errs.push(m[1] + ": aștept numere de la 1" + (nullable ? " sau „-”" : "") + ", nu „" + m[2].slice(0, 30) + "”"); continue; }
+    map[m[1]] = vals;
+  }
+  return { map, errs };
+}
+
+// Loturile din fișiere (`files` = rezultatul lui readLotFiles) verificate față de P (datele de bază). Pură: nu citește disc și nu schimbă P.
+// Întoarce { items, errors, patch, ledger, lots }: `items` = toți itemii, în ordinea (dată, fișier), fiecare cu `kind`, `id` / `m`, `date`, `file`, `files` (căi față de rădăcina repo-ului), `extra` (cheile necunoscute din antet, neatinse),
+// `it` (câmpurile corpului), `errors` și `ok`; `patch` = ce aplică applyLotPatch (doar itemii fără erori); `ledger` = registrul id-urilor; `lots` = lista publică (cum ajunge în P.lots).
+export function buildLots(P, files) {
+  const patch = emptyLotPatch(), items = [], errors = [], res = { items, errors, patch, ledger: {}, lots: patch.lots };
+  const dates = Object.keys((files && files.dirs) || {}).sort(), registry = files && files.registry != null ? files.registry : null;
+  if (!dates.length && registry === null) return res;
+  const mcq = P.mcq || [], oral = P.oral || [], skel = P.skel || [];
+  const mods = new Map((P.modules || []).map(m => [m.id, m]));
+  const npts = m => ((P.sheets && P.sheets[m] && P.sheets[m].points) || []).length;
+  const baseIds = new Set([...mcq, ...oral, ...skel].map(x => x.id));
+  const baseQ = new Map(mcq.map(q => [q.id, q]));
+  const E = (it, m) => { it.errors.push(m); };
+  // registrul id-urilor date (nu se șterge odată cu un lot retras)
+  const ledgerAt = new Map();   // id → data lotului în registru
+  if (registry !== null) {
+    const rf = LOTS_DIR + "/" + LOT_REGISTRY;
+    let r = null;
+    try { r = JSON.parse(registry); } catch (e) { errors.push(rf + ": JSON invalid (" + e.message + ")"); }
+    if (r !== null && (typeof r !== "object" || Array.isArray(r))) { errors.push(rf + ": aștept un obiect { \"<dată>\": [\"id\", …] }"); r = null; }
+    for (const [d, ids] of Object.entries(r || {})) {
+      if (!LOT_DATE_RE.test(d)) errors.push(rf + ": cheia „" + d + "” nu e o dată AAAA-LL-ZZ");
+      if (!Array.isArray(ids) || ids.some(i => typeof i !== "string" || !LOT_ID_RE.test(i))) { errors.push(rf + ": " + d + ": aștept o listă de id-uri (ca „oop-31”)"); continue; }
+      res.ledger[d] = ids.slice();
+      for (const id of ids) {
+        if (ledgerAt.has(id)) errors.push(rf + ": " + id + " e notat de două ori (la " + ledgerAt.get(id) + " și la " + d + "): un id dat nu se mai refolosește");
+        else ledgerAt.set(id, d);
+        if (baseIds.has(id)) errors.push(rf + ": " + id + " (" + d + ") e deja în datele de bază");
+      }
+    }
+  }
+  // fișierele
+  for (const date of dates) {
+    if (!LOT_DATE_RE.test(date) || isNaN(Date.parse(date))) { errors.push(LOTS_DIR + "/" + date + ": numele dosarului de lot trebuie să fie o dată AAAA-LL-ZZ"); continue; }
+    for (const [name, text] of Object.entries(files.dirs[date])) items.push(parseLotItem(date, name, text));
+  }
+  const live = kind => items.filter(i => i.kind === kind && !i.errors.length);
+  const prefixes = {};
+  for (const q of mcq) { const m = LOT_ID_RE.exec(q.id); if (m) (prefixes[q.m] = prefixes[q.m] || new Set()).add(m[1]); }
+  const checkPts = (it, label, m, pts) => {
+    if (!Array.isArray(pts) || pts.some(n => !Number.isInteger(n))) return E(it, label + ": aștept o listă de numere");
+    for (const n of pts) if (n < 1 || n > npts(m)) E(it, label + ": punctul " + n + " nu există în fișa " + m + " (1–" + npts(m) + ")");
+  };
+  // 1. grilele noi
+  const newQ = new Map();
+  for (const it of live("grila")) {
+    const { id, m, head, it: f } = it;
+    if (!LOT_ID_RE.test(id)) E(it, "id invalid „" + id + "” (aștept prefixul modulului și un număr, ca oop-31)");
+    else if (baseIds.has(id)) E(it, "id existent: " + id + " e deja o grilă, un card oral sau un schelet din datele de bază");
+    else if (newQ.has(id)) E(it, "id dat de două ori în loturi: " + id + " (și în " + newQ.get(id).file + ")");
+    if (!mods.has(m)) E(it, "modul necunoscut „" + m + "” (un lot nu adaugă module)");
+    else {
+      const pre = (LOT_ID_RE.exec(id) || [])[1];
+      if (pre && prefixes[m] && !prefixes[m].has(pre)) E(it, "id " + id + ": modulul " + m + " folosește prefixul " + [...prefixes[m]].join("/") + "-");
+      if (!P.sheets || !P.sheets[m]) E(it, "modulul " + m + " nu are fișă (puncte)");
+      else checkPts(it, "puncte", m, head.puncte);
+    }
+    if (![1, 2, 3].includes(head.nivel)) E(it, "nivel: aștept 1, 2 sau 3");
+    if (!f.q) E(it, "lipsește Întrebare");
+    if (!f.scurt) E(it, "lipsește Pe scurt");
+    if (!f.ctx) E(it, "lipsește Context");
+    const opts = String(f.opts || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.replace(/^-\s*/, ""));
+    if (opts.length < 2 || opts.length > 4) E(it, "Variante: aștept 2–4 rânduri „- text” (prima e corectă), găsite " + opts.length);
+    let code;
+    if (f.code !== undefined) {
+      const bl = codeBlocks(f.code);
+      if (bl.length !== 1 || f.code.replace(FENCE_RE, "").trim() || !bl[0].code.trim()) E(it, "Cod: aștept un singur bloc ``` cu cod");
+      else code = bl[0].code;
+    }
+    if (ledgerAt.get(id) === undefined) E(it, "id nenotat în " + LOTS_DIR + "/" + LOT_REGISTRY + " (la " + it.date + "); notează-l acolo ca să nu fie refolosit");
+    else if (ledgerAt.get(id) !== it.date) E(it, "id notat în registru la lotul " + ledgerAt.get(id) + ", nu la " + it.date);
+    if (it.errors.length) continue;
+    newQ.set(id, it);
+    patch.mcq.push(Object.assign({ m, id, q: f.q, o: opts, a: 0, e: f.scurt, lvl: head.nivel, ctx: f.ctx, pt: head.puncte.slice(), lot: it.date }, code !== undefined ? { code } : {}));
+  }
+  // 2. rescrierile
+  const rewrote = new Set();
+  for (const it of live("rescriere")) {
+    const { id } = it, nq = newQ.get(id);
+    if (!baseQ.has(id) && !(nq && nq.date < it.date)) E(it, nq && nq.date === it.date ? "rescriere pentru o grilă nouă din același lot (" + id + "): scrie explicația în fișierul grilei" : "rescriere pentru un id inexistent: " + id);
+    if (rewrote.has(it.date + "/" + id)) E(it, "două rescrieri pentru " + id + " în același lot");
+    rewrote.add(it.date + "/" + id);
+  }
+  // 3. legările
+  const linkedBy = new Map();
+  for (const it of live("legare")) {
+    const m = it.m, f = it.it;
+    if (!mods.has(m)) { E(it, "modul necunoscut „" + m + "”"); continue; }
+    if (!P.sheets || !P.sheets[m]) { E(it, "modulul " + m + " nu are fișă (puncte)"); continue; }
+    if (PT_DONE.includes(m)) E(it, "modulul " + m + " e deja legat de puncte în datele de bază");
+    if (linkedBy.has(m)) E(it, "modulul " + m + " e legat și de " + linkedBy.get(m));
+    const pick = (key, label, pool, nullable) => {
+      const { map, errs } = parseLinkList(f[key], nullable);
+      errs.forEach(e => E(it, label + ": " + e));
+      const byId = new Map(pool.map(x => [x.id, x]));
+      for (const [id, vals] of Object.entries(map)) {
+        const x = byId.get(id);
+        if (!x) { E(it, label + ": " + id + " nu există" + (pool === mcq ? " (grilă)" : "")); continue; }
+        if (x.m !== m) { E(it, label + ": " + id + " ține de modulul " + x.m + ", nu de " + m); continue; }
+        if (x[key === "oral" ? "kp" : "pt"] !== undefined) E(it, label + ": " + id + " are deja " + (key === "oral" ? "kp" : "pt"));
+        if (key === "oral" && vals.length !== (x.k || []).length) E(it, label + ": " + id + " are " + (x.k || []).length + " puncte cheie, nu " + vals.length);
+        for (const n of vals) if (n !== null && (n < 1 || n > npts(m))) E(it, label + ": " + id + ": punctul " + n + " nu există în fișa " + m + " (1–" + npts(m) + ")");
+      }
+      return map;
+    };
+    const allQ = [...mcq, ...patch.mcq];
+    const pt = pick("mcq", "Grile", allQ, false), kp = pick("oral", "Orale", oral, true), spt = pick("skel", "Schelete", skel, false);
+    if (it.errors.length) continue;
+    linkedBy.set(m, it.file);
+    Object.assign(patch.pt, pt); Object.assign(patch.kp, kp); Object.assign(patch.spt, spt);
+    patch.linked.push(m);
+  }
+  // rezultat: erorile pe item, lista publică a loturilor
+  for (const it of items) { it.ok = !it.errors.length; it.errors.forEach(e => errors.push(it.file + ": " + e)); }
+  for (const date of dates) {
+    const ok = items.filter(i => i.date === date && i.ok);
+    if (ok.length) patch.lots.push({ date, grile: ok.filter(i => i.kind === "grila").map(i => i.id), rescrieri: ok.filter(i => i.kind === "rescriere").map(i => i.id), legari: ok.filter(i => i.kind === "legare").map(i => i.m) });
+  }
+  return res;
+}
+
+// loadLots(root, P): citește dosarul și îl verifică față de P. withLots(root, P): îl și aplică pe P și îl lasă la `P.lotInfo` (nenumărabil; îl citesc buildExplanations, validate și build).
+// `files`: în loc de dosar (teste).
+export const loadLots = (root, P) => buildLots(P, readLotFiles(root));
+export function withLots(root, P, files = readLotFiles(root)) {
+  const info = buildLots(P, files);
+  applyLotPatch(P, info.patch);
+  Object.defineProperty(P, "lotInfo", { value: info, enumerable: false, configurable: true, writable: true });
+  return info;
+}
+
+// Id-urile următoare pentru un modul (ca să nu se refolosească unul dat vreodată): după cel mai mare număr din datele de bază, din loturi și din registru. Prefixul vine de la grilele modulului.
+export function nextLotIds(P, m, n = 1) {
+  const pre = (P.mcq.find(q => q.m === m) || {}).id;
+  if (!pre) throw new Error("modulul " + m + " n-are grile: prefixul id-urilor nu se poate deduce");
+  const prefix = LOT_ID_RE.exec(pre)[1], width = LOT_ID_RE.exec(pre)[2].length;
+  let max = 0;
+  const seen = id => { const r = LOT_ID_RE.exec(id); if (r && r[1] === prefix) max = Math.max(max, +r[2]); };
+  P.mcq.forEach(q => seen(q.id));
+  Object.values((P.lotInfo && P.lotInfo.ledger) || {}).forEach(ids => ids.forEach(seen));
+  return Array.from({ length: n }, (_, i) => prefix + "-" + String(max + i + 1).padStart(width, "0"));
 }

@@ -1,7 +1,7 @@
 // Inlines CSS, data, explanations, glossary, tested kata solutions and app code into one self-contained page.
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { DATA_FILES, LIB_FILES, loadData, loadCode, buildExplanations, buildDesf, readDesfFiles } from "./lib.mjs";
+import { DATA_FILES, LIB_FILES, loadData, applyLotPatch, loadCode, buildExplanations, buildDesf, readDesfFiles } from "./lib.mjs";
 
 const root = new URL("./", import.meta.url);
 const read = p => fs.readFileSync(new URL(p, root), "utf8");
@@ -9,6 +9,7 @@ const { kataCode, skelCode } = loadCode(root);
 
 // explanations (src/expl/*.md) and glossary (src/expl/glosar.md), checked against the questions
 const P = loadData(root);
+if (P.lotInfo.errors.length) throw new Error("loturi:\n" + P.lotInfo.errors.join("\n"));
 const { expl, gloss, errors } = buildExplanations(root, P);
 if (errors.length) throw new Error("explanations:\n" + errors.join("\n"));
 const dz = buildDesf(P, readDesfFiles(root));
@@ -16,7 +17,9 @@ if (dz.errors.length) throw new Error("desfășurări:\n" + dz.errors.join("\n")
 const cap = s => s.replace(/^\p{Ll}/u, c => c.toUpperCase());
 for (const x of Object.values(expl)) for (const k of Object.keys(x.gr)) x.gr[k] = cap(x.gr[k]);
 
+// Loturile (src/loturi) nu sunt în fișierele de date: build-ul lipsește după ele aceeași funcție pe care o rulează Node (applyLotPatch), cu patch-ul calculat din dosar.
 const data = DATA_FILES.map(f => read("./src/" + f)).join("\n") +
+  "\n(" + applyLotPatch.toString() + ")(window.PREP, " + JSON.stringify(P.lotInfo.patch) + ");\n" +
   "\nwindow.PREP.kataCode = " + JSON.stringify(kataCode) + ";\n" +
   "window.PREP.skelCode = " + JSON.stringify(skelCode) + ";\n" +
   "window.PREP.expl = " + JSON.stringify(expl) + ";\n" +
@@ -54,5 +57,5 @@ for (const n of [192, 512]) fs.copyFileSync(new URL("./src/pwa/icon-" + n + ".pn
 fs.mkdirSync(new URL("./dist/", root), { recursive: true });
 fs.writeFileSync(new URL("./dist/pregatire-onapsis.html", root), html);
 fs.writeFileSync(new URL("./dist/bundle-check.js", root), data + "\n" + app);
-console.log("katas:", Object.keys(kataCode).join(","), "| schelete:", Object.keys(skelCode).length, "| explanations:", Object.keys(expl).length + "/" + P.mcq.length, "| terms:", gloss.length, "| desfășurări:", Object.keys(dz.desf).join(",") || "-",
+console.log("katas:", Object.keys(kataCode).join(","), "| schelete:", Object.keys(skelCode).length, "| explanations:", Object.keys(expl).length + "/" + P.mcq.length, "| terms:", gloss.length, "| desfășurări:", Object.keys(dz.desf).join(",") || "-", "| loturi:", P.lots.map(l => l.date).join(",") || "-",
   "| bytes:", Buffer.byteLength(html), "| title in first 8KB:", html.slice(0, 8192).includes("<title>"));
