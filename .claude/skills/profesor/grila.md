@@ -48,3 +48,36 @@ Citește:
 - Citește variantele ca un cititor care nu știe ideea. Dacă varianta corectă e mai lungă decât celelalte sau doar cele greșite au un cuvânt absolut („mereu”, „niciodată”), nu repari variantele: raportezi grila (`node tools/cues.mjs <modul> --viol`).
 - La rescrierea unei explicații vechi păstrezi faptele, nu doar le reformulezi: le verifici din nou. Ce pierzi din vechiul `Limită` sau `Mecanism` și e un fapt care ajută, intră în `Cuvinte`, `Cum merge` sau `Legătură`.
 - La o explicație veche pe care o editezi fără s-o rescrii în forma nouă, diagramele din `Pas cu pas` au rânduri de cel mult ~36 de caractere și nu se bazează pe aliniere cu spații.
+
+## Grila dintr-un lot: antetul și marcarea „rulabil”
+
+O grilă nouă din livrarea zilnică stă într-un fișier de lot (`src/loturi/<dată>/<id>.md`, formatul în `README.md` › Loturile): antet între două rânduri `---`, apoi corpul cu `### <id>`, `Întrebare`, `Cod` (opțional), `Variante` (prima e cea corectă), `Context` și câmpurile de mai sus. Dacă răspunsul corect al grilei e **ce afișează codul** sau **tipul excepției** cu care se oprește, marchezi grila în antet, ca poarta mecanică (`node tools/gate.mjs <dată>`) s-o ruleze:
+
+````markdown
+---
+fel: grila
+id: py-81
+modul: python
+nivel: 2
+puncte: [3]
+rulabil: python
+---
+### py-81
+Întrebare: Ce afișează codul?
+Cod:
+```python
+x = [1, 2]
+y = x
+y.append(3)
+print(x)
+```
+Variante:
+- `[1, 2, 3]`
+- `[1, 2]`
+…
+````
+
+- `rulabil: python`, `js` sau `ts`. Fără cheie, grila nu se rulează (întrebările de concept, codul cu bibliotecă, rețea sau timp).
+- Codul își spune rezultatul prin `print` / `console.log`; nu pui comentarii `# →` (le-ar vedea Alex). O expresie goală la final nu se afișează.
+- Varianta 0 e ieșirea scrisă ca în terminal (`[1, 2, 3]`, backtick-urile și spațiile în plus nu contează; mai multe rânduri afișate = valorile unite cu un spațiu) sau numele excepției (`ValueError`, începutul variantei, fără alt tip după el). La `ts`, o eroare de compilare e răspunsul: varianta 0 începe cu codul ei (`TS2322`).
+- Codul rulează `python3 -I`, ca modul ESM (JavaScript) sau prin `tsc --strict` (TypeScript), cu timeout de 10 s. O grilă marcată pe care poarta nu o poate rula pică poarta.
