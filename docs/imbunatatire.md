@@ -660,7 +660,9 @@ Adăugat după sesiunea de grilling din 1–13 decembrie 2026 (jobul zilnic de g
 |---|---|
 | Loturi zilnice | Un task programat scrie grile și rescrie explicații, câte un modul pe rând, în loturi de cel mult 8 itemi. Un lot trece printr-o poartă automată, apoi Alex îl acceptă sau nu din Telegram; livrarea se oprește dintr-un buton în aplicație (ADR 0007). |
 | Întrebări generate | Rămân. Loturile sunt conținut verificat o dată, comun tuturor conturilor, care merge fără AI; întrebările generate în aplicație (transfer, `expected`) sunt probe de unică folosință. Cele două nu se înlocuiesc. |
-| Explicații | Formatul pentru începători, ca pionierul din glosar, ales printr-un prototip; câmpurile de care depind alte ecrane (`Context`, verificarea, `La interviu`, variantele greșite) rămân. |
+| Explicații | Forma C a prototipului (`prototype/explicatie-grile`): varianta aleasă explicată imediat, apoi problema, cuvintele, pașii și celelalte variante, cu analogia din forma B (maparea spusă). Fără limite de lungime: contează să se înțeleagă. Câmpurile de care depind alte ecrane (`Context`, verificarea, variantele greșite) rămân; `La interviu` devine „Cum o spui”, o frază pentru un coleg, un review sau un interviu. |
+| Profesor | O skill de proiect, `profesor`, neinteractivă, cu ce face `/teach` să explice bine (misiunea, surse înaintea memoriei modelului, fără termeni nedefiniți, zona proximă, confuziile ca semnal, reamintirea). Acoperă grilele, glosarul și desfășurările; `CLAUDE.md` › „Stilul explicațiilor” va trimite la ea. Pornește de la `docs/misiune.md` și `docs/profil-cunostinte.md`. |
+| Corelații | Același mecanism, nu aceeași temă; spun unde nu mai țin; dacă nu există una reală, lipsesc. Ordinea: experiența lui Alex, munca de la Onapsis (doar surse publice), alte grile și puncte, C++. |
 
 Rămân deschise, voit:
 
