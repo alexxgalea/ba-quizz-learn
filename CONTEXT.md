@@ -22,8 +22,12 @@ _Avoid_: întrebare (e și orală, și deschisă), quiz, MCQ (doar în cod)
 Textul de sub o grilă, care te învață ideea pe care o testează grila: de ce e corectă varianta corectă și de ce greșește fiecare variantă greșită. Se scrie pentru cineva care n-a întâlnit încă ideea: pornește de la problemă și nu folosește cuvinte pe care nu le-a definit.
 _Avoid_: desfășurare (e a punctului), feedback, soluție
 
+**Livrarea zilnică**:
+Procesul prin care, în fiecare zi, un modul primește explicații rescrise și grile noi: rularea, lotul, acceptarea lui de către Alex pe Telegram și publicarea. Alex o pornește și o oprește din aplicație.
+_Avoid_: taskuri zilnice (sarcinile sunt ale planului), job (e doar rularea), generare
+
 **Lot**:
-Grilele noi și explicațiile rescrise de o singură rulare a jobului zilnic, marcate cu data rulării. Un lot trece întâi printr-o poartă automată, iar în aplicație intră doar ce acceptă Alex; un lot acceptat se poate retrage întreg.
+Grilele noi și explicațiile rescrise de o singură rulare a livrării zilnice, marcate cu data rulării. Trece întâi printr-o poartă automată, iar Alex acceptă sau respinge fiecare item; în aplicație intră doar ce a acceptat. Cel mult un lot așteaptă răspuns la un moment dat, iar un lot acceptat se poate retrage întreg.
 _Avoid_: batch, generare, grile AI
 
 **Indiciu de formă**:
