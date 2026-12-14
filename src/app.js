@@ -490,6 +490,7 @@
   // Lotul de azi (spec grile-zilnice): cel mai nou lot din date (P.lots, ordonat după dată) are „de lucrat” itemii (grile noi + grile cu explicația rescrisă)
   // la care nu s-a răspuns de la data lotului: ultimul răspuns (S.q[id].t) mai vechi decât miezul nopții datei lui. Un răspuns greșit sau „Nu știu” tot e lucrat.
   // Itemii care nu mai există în date (lot retras) nu se numără. Nu depinde de server.
+  // Limitare: datele lotului n-au ora publicării, deci o rescriere răspunsă în ziua lotului, dar înainte de publicare (cu explicația veche), iese din „Lotul de azi” (README › Planul).
   const newestLot = () => (P.lots && P.lots.length ? P.lots[P.lots.length - 1] : null);
   const lotItems = lot => [...new Set([...(lot.grile || []), ...(lot.rescrieri || [])])].filter(id => QBY[id]);
   const lotPending = lot => { const [y, m, d] = lot.date.split("-").map(Number), t0 = new Date(y, m - 1, d).getTime(); return lotItems(lot).filter(id => !(S.q[id] && S.q[id].t >= t0)); };
