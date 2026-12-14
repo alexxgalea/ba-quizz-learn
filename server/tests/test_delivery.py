@@ -382,3 +382,24 @@ def test_check_names_the_bad_variables_without_printing_their_values(capsys):
     assert check({**good, "DELIVERY_SECRET": SECRET})  # trei secrete diferite
     assert check({**good, "DELIVERY_SECRET": HOOK_SECRET + "x" * 20}) == []  # lungimea nu e egalitate
     assert check({**good, "TELEGRAM_WEBHOOK_SECRET": "x" * 65})  # peste MaxLength din șablon
+
+
+def test_check_refuses_a_delivery_secret_that_is_an_accounts_file_secret(tmp_path, capsys):
+    """DELIVERY_SECRET = secretul unui cont din .accounts.json: la runtime e doar golit (jobul ar rămâne fără acces), deci lansarea trebuie să pice."""
+    from ba_server.telegram import check, main
+
+    good = {"TELEGRAM_BOT_TOKEN": BOT_TOKEN, "TELEGRAM_WEBHOOK_SECRET": HOOK_SECRET, "TELEGRAM_CHAT_ID": CHAT, "DELIVERY_SECRET": JOB_SECRET, "DELIVERY_GITHUB_TOKEN": "github_pat_FAKE_for_tests_only_0123456789", "BA_SECRET": SECRET}
+    accounts = tmp_path / "accounts.json"
+    accounts.write_text(ACCOUNTS)
+    env = {**good, "ACCOUNTS_FILE": str(accounts)}
+    assert check(env) == []
+    for name in ("DELIVERY_SECRET", "TELEGRAM_WEBHOOK_SECRET"):
+        clash = {**env, name: IOANA_SECRET}
+        problems = check(clash)
+        assert problems and all(IOANA_SECRET not in p for p in problems)
+        assert main(["telegram", "check"], clash) == 1
+        assert IOANA_SECRET not in capsys.readouterr().err
+    # un fișier lipsă sau stricat nu e treaba acestui pas (îl prinde `ba_server.accounts`, înaintea lui, în deploy.sh)
+    assert check({**good, "ACCOUNTS_FILE": str(tmp_path / "nu-exista.json")}) == []
+    accounts.write_text("nu e json")
+    assert check({**good, "ACCOUNTS_FILE": str(accounts)}) == []

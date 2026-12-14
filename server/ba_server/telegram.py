@@ -13,6 +13,7 @@ La lansare, `deploy.sh` cheamă:
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sys
@@ -104,12 +105,27 @@ CHECKS = {
 }
 
 
+def _account_secrets(path: str) -> list[str]:
+    """Secretele din fișierul de conturi (`ACCOUNTS_FILE`, implicit `.accounts.json`). Fișier lipsă sau stricat: listă goală,
+    fiindcă `ba_server.accounts` (rulat înaintea acestui pas, în `deploy.sh`) îl validează și spune ce nu e bine."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [a["secret"].strip() for a in data if isinstance(a, dict) and isinstance(a.get("secret"), str)] if isinstance(data, list) else []
+
+
 def check(env: dict[str, str]) -> list[str]:
     """Problemele celor cinci variabile (cele lipsă sau cu altă formă), fără valori. Gol = toate bune."""
     problems = [f"{name}: {why}" for name, (pattern, why) in CHECKS.items() if not pattern.match(env.get(name, "").strip())]
     secrets = [env.get(n, "").strip() for n in ("TELEGRAM_WEBHOOK_SECRET", "DELIVERY_SECRET", "BA_SECRET")]
     if len({s for s in secrets if s}) < len([s for s in secrets if s]):
         problems.append("secretul webhook-ului, secretul livrării și BA_SECRET trebuie să fie trei secrete diferite")
+    # Un secret de livrare egal cu al unui cont nu pică la runtime, ci e golit în tăcere (`Settings.from_env`): jobul rămâne fără acces.
+    accounts = set(_account_secrets(env.get("ACCOUNTS_FILE") or ".accounts.json"))
+    if any(s and s in accounts for s in secrets[:2]):
+        problems.append("secretul webhook-ului și secretul livrării nu pot fi secretul unui cont din fișierul de conturi")
     return problems
 
 

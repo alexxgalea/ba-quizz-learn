@@ -33,7 +33,7 @@ for v in TELEGRAM_BOT_TOKEN TELEGRAM_WEBHOOK_SECRET TELEGRAM_CHAT_ID DELIVERY_SE
   if [ -n "${!v:-}" ]; then DLV_SET=$((DLV_SET + 1)); fi
 done
 if [ "$DLV_SET" -eq 5 ]; then
-  BA_SECRET="$BA_SECRET" python3 -m ba_server.telegram check || exit 1
+  BA_SECRET="$BA_SECRET" ACCOUNTS_FILE="$ACCOUNTS_FILE" python3 -m ba_server.telegram check || exit 1
 elif [ "$DLV_SET" -eq 0 ]; then
   echo "Atenție: fără TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID, DELIVERY_SECRET și DELIVERY_GITHUB_TOKEN, livrarea zilnică de grile rămâne oprită (fără bot)." >&2
 else
