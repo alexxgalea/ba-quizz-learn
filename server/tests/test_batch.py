@@ -38,6 +38,7 @@ class World:
         self.pr_state = {"state": "open", "merged": False}
         self.prs: dict[int, str] = {}  # alte PR-uri deschise (număr -> ramură), pentru un al doilea lot
         self.contents_get_fail = 0  # cod HTTP la citirea unui fișier (0 = merge)
+        self.on_delete = None  # un apel care rulează (o singură dată) în mijlocul primei ștergeri: a doua apăsare, simultană
 
     # -- Telegram
     def post_json(self, url, headers, payload, timeout):
@@ -75,8 +76,11 @@ class World:
                 assert f"ref={urllib.parse.quote(BRANCH, safe='')}" in path
                 return HttpResponse(200, {"sha": self.files[file]}) if file in self.files else HttpResponse(404, {})
             if method == "DELETE":
-                assert payload["sha"] == self.files[file] and payload["branch"] == BRANCH and payload["message"]
-                del self.files[file]
+                if self.on_delete:
+                    hook_, self.on_delete = self.on_delete, None
+                    hook_()
+                assert payload["sha"] in ("sha-a", "sha-b", "sha-c", "sha-x") and payload["branch"] == BRANCH and payload["message"]
+                self.files.pop(file, None)
                 return HttpResponse(200, {"commit": {}})
         if method == "PUT" and path == f"/pulls/{PR}/merge":
             self.pr_state = {"state": "closed", "merged": True}
@@ -342,6 +346,58 @@ def test_rejecting_an_item_deletes_exactly_its_files_and_asks_why(client, world,
     assert redo == [{"id": "oop-31", "fel": "grila", "date": DATE, "reason": None, "ask": 100 + len(world.sent())}]
     assert store.doc_get("batch")[1]["items"][0]["state"] == "rejected"
     assert world.edits()[-1]["reply_markup"]["inline_keyboard"][0][0]["text"] == "✗ Respins"
+
+
+def test_two_simultaneous_taps_on_reject_ask_why_once_and_keep_the_question_attached(client, world, store):
+    """A doua apăsare pe ✗ ajunge între ștergerea fișierelor și hotărâre: doar cea care hotărăște pune întrebarea și scrie lista."""
+    send_lot(client)
+    world.on_delete = lambda: hook(client, cb(f"x:{PR}:0", cid="second"))
+    assert hook(client, cb(f"x:{PR}:0", cid="first")).status_code == 200
+    questions = [t for t in world.texts() if t.startswith("De ce ai respins")]
+    assert len(questions) == 1
+    _, redo = store.doc_get("redo")
+    assert len(redo) == 1 and redo[0]["ask"] == 100 + len(world.sent())  # întrebarea unică e cea atașată
+    assert hook(client, reply("motivul", redo[0]["ask"])).status_code == 200
+    assert client.get("/delivery/redo", headers=JOB).json()["items"][0]["reason"] == "motivul"
+
+
+def test_accept_all_on_a_batch_that_finished_in_the_meantime_says_it_is_no_longer_active(world, store):
+    """Între citirea lotului și scrierea hotărârii, altcineva a încheiat lotul: nu mai spunem „Am acceptat”."""
+
+    class Racy(MemoryStore):
+        def doc_cas(self, name, version, data):
+            if name == "batch" and data is not None and not getattr(self, "raced", False):
+                self.raced = True
+                super().doc_cas(name, version, None)  # lotul a fost încheiat și golit de altă cerere
+                return False
+            return super().doc_cas(name, version, data)
+
+    racy = Racy()
+    send_lot(make_client(world, racy))
+    ctx = batches.Ctx(make_settings(**{"DELIVERY_GITHUB_TOKEN": GH_TOKEN}), racy, world)
+    batches._accept_rest(ctx, "cid-r", PR)
+    assert world.answers()[-1]["text"] == "Lotul acesta nu mai e activ."
+    assert not world.calls("PUT")
+    # fără niciun lot (None): nu cade
+    empty = batches.Ctx(make_settings(**{"DELIVERY_GITHUB_TOKEN": GH_TOKEN}), MemoryStore(), world)
+    batches._accept_rest(empty, "cid-e", PR)
+    assert world.answers()[-1]["text"] == "Lotul acesta nu mai e activ."
+
+
+def test_a_failure_inside_a_button_handler_answers_try_again_and_still_returns_200(client, world, monkeypatch):
+    send_lot(client)
+
+    def boom(ctx, cq):
+        raise RuntimeError("doc_cas: too many conflicts")
+
+    monkeypatch.setattr(batches, "on_callback", boom)
+    assert hook(client, cb(f"a:{PR}:0", cid="oops")).status_code == 200
+    last = world.answers()[-1]
+    assert last["callback_query_id"] == "oops" and "Încearcă din nou" in last["text"]
+    assert "RuntimeError" not in str(last) and "conflicts" not in str(last)
+    # dacă nici răspunsul nu poate pleca, tot 200
+    world.tg_down = True
+    assert hook(client, cb(f"a:{PR}:0", cid="oops2")).status_code == 200
 
 
 def test_the_reply_to_the_question_becomes_the_reason_on_the_redo_list(client, world, store):

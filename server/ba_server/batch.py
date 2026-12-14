@@ -353,9 +353,10 @@ def _set_markup(ctx: Ctx, mid: int | None, markup: dict[str, Any]) -> None:
         log.warning("buttons not updated: %s", err)
 
 
-def _decide(ctx: Ctx, pr: int, changes: dict[int, str]) -> tuple[dict[str, Any] | None, bool]:
+def _decide(ctx: Ctx, pr: int, changes: dict[int, str]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Pune stările din `changes` (indice → stare) pe itemii încă nehotărâți (sau, la respingere, și peste unul acceptat: fișierele
-    lui au plecat deja din PR). Întoarce `(lotul nou, True dacă scrierea asta a hotărât ultimul item)`."""
+    lui au plecat deja din PR). Întoarce `(lotul de dinainte, lotul nou)`; `(x, x)` dacă n-a schimbat nimic (lot încheiat sau
+    itemi deja hotărâți de altă cerere). Cine vrea să știe dacă a hotărât el, nu altcineva: `_won`; cine a hotărât ultimul item: `_finishing`."""
 
     def apply(b: Any) -> Any:
         if b is None or b["pr"] != pr or b.get("done"):
@@ -372,31 +373,47 @@ def _decide(ctx: Ctx, pr: int, changes: dict[int, str]) -> tuple[dict[str, Any] 
             b["done"] = True
         return b
 
-    old, new = mutate(ctx.store, "batch", apply)
-    finishing = new is not None and new.get("done") and not (old or {}).get("done")
-    return new, bool(finishing)
+    return mutate(ctx.store, "batch", apply)
+
+
+def _won(old: dict[str, Any] | None, new: dict[str, Any] | None) -> list[int]:
+    """Indicii itemilor pe care scrierea asta i-a hotărât (nu altă cerere, nici o scriere sărită)."""
+    if old is None or new is None or old is new:
+        return []
+    return [i for i, (a, b) in enumerate(zip(old["items"], new["items"])) if a["state"] != b["state"]]
+
+
+def _finishing(old: dict[str, Any] | None, new: dict[str, Any] | None) -> bool:
+    return new is not None and bool(new.get("done")) and not (old or {}).get("done")
 
 
 def _accept(ctx: Ctx, cid: str, pr: int, idx: int) -> None:
-    batch, finishing = _decide(ctx, pr, {idx: "accepted"})
-    _answer(ctx, cid, "Acceptat.")
-    if batch is None:
+    old, batch = _decide(ctx, pr, {idx: "accepted"})
+    won = bool(_won(old, batch))
+    _answer(ctx, cid, "Acceptat." if won else "Itemul e deja hotărât.")
+    if batch is None or not won:
         return
     _set_markup(ctx, batch["items"][idx]["msg"], decided_keyboard("✓ Acceptat"))
-    if finishing:
+    if _finishing(old, batch):
         finish(ctx, batch)
 
 
 def _accept_rest(ctx: Ctx, cid: str, pr: int) -> None:
     _, batch = ctx.store.doc_get("batch")
-    pending = [i for i, it in enumerate(batch["items"]) if it["state"] == "pending"]
-    new, finishing = _decide(ctx, pr, {i: "accepted" for i in pending})
-    _answer(ctx, cid, "Am acceptat ce a rămas." if pending else "Nu mai e nimic nehotărât.")
-    if new is None:
+    if batch is None or batch["pr"] != pr or batch.get("done"):
+        _answer(ctx, cid, "Lotul acesta nu mai e activ.")
         return
-    for i in pending:
+    pending = [i for i, it in enumerate(batch["items"]) if it["state"] == "pending"]
+    old, new = _decide(ctx, pr, {i: "accepted" for i in pending})
+    won = _won(old, new)
+    if not won:
+        # Nimic de hotărât (deja hotărât) sau lotul s-a încheiat între timp: nu spunem „Am acceptat”.
+        _answer(ctx, cid, "Nu mai e nimic nehotărât." if not pending and new is not None else "Lotul acesta nu mai e activ.")
+        return
+    _answer(ctx, cid, "Am acceptat ce a rămas.")
+    for i in won:
         _set_markup(ctx, new["items"][i]["msg"], decided_keyboard("✓ Acceptat"))
-    if finishing:
+    if _finishing(old, new):
         finish(ctx, new)
 
 
@@ -410,9 +427,14 @@ def _reject(ctx: Ctx, cid: str, pr: int, idx: int, batch: dict[str, Any]) -> Non
         log.warning("reject failed: %s", err)
         _answer(ctx, cid, "N-am putut șterge fișierele itemului din PR. Încearcă din nou.", alert=True)
         return
+    # Doar cererea care hotărăște itemul (revendicarea e scrierea condiționată de versiune) scrie lista „de refăcut” și pune întrebarea:
+    # două apăsări simultane pe ✗ n-au voie să trimită întrebarea de două ori, nici să-i șteargă a doua scriere legătura primei.
+    old, new = _decide(ctx, pr, {idx: "rejected"})
+    if idx not in _won(old, new):
+        _answer(ctx, cid, "Itemul e deja hotărât.")
+        return
     entry = {"id": item["id"], "fel": item["fel"], "date": batch["date"], "reason": None, "ask": None}
     mutate(ctx.store, "redo", lambda r: [e for e in (r or []) if e["id"] != item["id"]] + [entry])
-    new, finishing = _decide(ctx, pr, {idx: "rejected"})
     _answer(ctx, cid, "Respins.")
     _set_markup(ctx, item["msg"], decided_keyboard("✗ Respins"))
     try:
@@ -425,7 +447,7 @@ def _reject(ctx: Ctx, cid: str, pr: int, idx: int, batch: dict[str, Any]) -> Non
         ask = None
     if ask is not None:
         mutate(ctx.store, "redo", lambda r: [dict(e, ask=ask) if e["id"] == item["id"] else e for e in (r or [])])
-    if finishing and new is not None:
+    if _finishing(old, new):
         finish(ctx, new)
 
 

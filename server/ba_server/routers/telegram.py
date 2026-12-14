@@ -28,7 +28,7 @@ from ..delivery import HELP, STARTED, STOPPED, full_state, main_store, set_on, s
 from ..deps import get_settings
 from ..http_client import HttpClient, get_http
 from ..store import EventStore
-from ..telegram import TelegramError, send_message
+from ..telegram import TelegramError, answer_callback, send_message
 
 PUBLIC = True
 
@@ -64,6 +64,13 @@ def _callback(ctx: Ctx, cq: dict[str, Any]) -> None:
         batches.on_callback(ctx, cq)
     except Exception as err:  # noqa: BLE001
         log.warning("callback failed: %s", type(err).__name__)
+        # Fără răspuns, butonul rămâne cu rotița; Alex trebuie să știe că poate apăsa din nou.
+        cid = cq.get("id")
+        if isinstance(cid, str):
+            try:
+                answer_callback(ctx.http, ctx.settings.telegram_bot_token, cid, "Încearcă din nou.", alert=True)
+            except Exception as err2:  # noqa: BLE001
+                log.warning("callback not answered: %s", type(err2).__name__)
 
 
 @router.post("/telegram/webhook", dependencies=[Depends(verify_webhook_secret)])
