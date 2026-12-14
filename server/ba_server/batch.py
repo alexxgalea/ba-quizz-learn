@@ -153,6 +153,10 @@ def all_keyboard(pr: int) -> dict[str, Any]:
     return _kb([[("Acceptă tot ce a rămas", f"all:{pr}")]])
 
 
+def retry_keyboard(pr: int) -> dict[str, Any]:
+    return _kb([[("Reîncearcă publicarea", f"r:{pr}")]])
+
+
 def decided_keyboard(label: str) -> dict[str, Any]:
     return _kb([[(label, "n:0")]])
 
@@ -223,6 +227,12 @@ def receive(ctx: Ctx, date: str, pr: int, items: list[dict[str, Any]]) -> dict[s
     if not (s.telegram_bot_token and s.telegram_chat_id and s.github_token):
         raise BatchError(503, "delivery_not_configured")
     version, current = ctx.store.doc_get("batch")
+    if current is not None and current.get("done") and decided(current):
+        # Un lot rămas hotărât și „terminat” înseamnă că a căzut procesul între hotărâre și merge (altfel `finish` l-ar fi golit):
+        # PR-ul lui e încă deschis. Îl publicăm întâi; dacă nici acum nu merge, lotul rămâne (redeschis) și cel nou așteaptă.
+        if not finish(ctx, current):
+            raise BatchError(409, "batch_pending")
+        version, current = ctx.store.doc_get("batch")
     if current is not None and not current.get("done"):
         raise BatchError(409, "batch_pending")
     gh = ctx.github()
@@ -305,7 +315,7 @@ def on_callback(ctx: Ctx, cq: dict[str, Any]) -> None:
         idx = int(parts[1]) if len(parts) > 1 else -1
     except ValueError:
         kind, pr, idx = "", 0, -1
-    if kind not in ("a", "x", "all"):
+    if kind not in ("a", "x", "all", "r"):
         _answer(ctx, cid, "")
         return
     version, batch = ctx.store.doc_get("batch")
@@ -314,6 +324,9 @@ def on_callback(ctx: Ctx, cq: dict[str, Any]) -> None:
         return
     if kind == "all":
         _accept_rest(ctx, cid, pr)
+        return
+    if kind == "r":
+        _retry(ctx, cid, pr, cq.get("message"))
         return
     if not 0 <= idx < len(batch["items"]) or batch["items"][idx]["state"] != "pending":
         _answer(ctx, cid, "Itemul e deja hotărât.")
@@ -419,15 +432,24 @@ def _reject(ctx: Ctx, cid: str, pr: int, idx: int, batch: dict[str, Any]) -> Non
 # ---- sfârșitul lotului ---------------------------------------------------------------------------------------
 
 
-def finish(ctx: Ctx, batch: dict[str, Any]) -> None:
-    """Toți itemii hotărâți: merge (commit de merge) dacă a rămas vreun item acceptat, altfel închide PR-ul; apoi spune lui Alex."""
+def finish(ctx: Ctx, batch: dict[str, Any]) -> bool:
+    """Toți itemii hotărâți (`done` e pus): merge (commit de merge) dacă a rămas vreun item acceptat, altfel închide PR-ul; apoi
+    golește lotul și spune lui Alex. Dacă GitHub refuză, lotul NU se golește: se redeschide (`done` False, toți itemii hotărâți) și
+    mesajul de eroare poartă butonul „Reîncearcă publicarea” (`r:<pr>`, `_retry`); la fel îl reia `receive` al lotului următor.
+    Întoarce True dacă lotul s-a încheiat."""
     accepted = sum(1 for i in batch["items"] if i["state"] == "accepted")
     rejected = len(batch["items"]) - accepted
     pr, date = batch["pr"], batch["date"]
     _set_markup(ctx, batch.get("all_msg"), NO_KEYBOARD)
+    keyboard = None
+    ok = True
     try:
         gh = ctx.github()
-        if accepted:
+        pull = gh.pr(pr)
+        if pull["state"] != "open" or pull["merged"]:
+            # Reluare după o cădere: PR-ul a fost îmbinat sau închis între timp, deci nu mai facem nimic pe el.
+            text = f"Lotul {date}: PR-ul #{pr} nu mai e deschis ({'îmbinat' if pull['merged'] else 'închis'}), deci nu mai fac nimic pe el."
+        elif accepted:
             gh.merge(pr, f"Lot {date}: {accepted} acceptate din Telegram")
             text = f"Lotul {date} se publică în câteva minute ({accepted} acceptate, {rejected} respinse)."
         else:
@@ -435,12 +457,55 @@ def finish(ctx: Ctx, batch: dict[str, Any]) -> None:
             text = f"Lotul {date} a fost respins în întregime: am închis PR-ul #{pr}."
     except GitHubError as err:
         log.warning("finish failed: %s", err)
-        text = f"N-am putut {'îmbina' if accepted else 'închide'} PR-ul #{pr} ({err.status or 'rețea'}). Fă-o de mână; hotărârile tale sunt salvate."
-    _drop(ctx.store, pr)
+        ok, keyboard = False, retry_keyboard(pr)
+        text = (
+            f"N-am putut {'îmbina' if accepted else 'închide'} PR-ul #{pr} ({err.status or 'rețea'}). Hotărârile tale sunt salvate: "
+            "apasă butonul ca să reîncerc, sau fă-o de mână."
+        )
+    if ok:
+        _drop(ctx.store, pr)
+    else:
+        _reopen(ctx.store, pr)
     try:
-        ctx.say(text)
+        ctx.say(text, reply_markup=keyboard)
     except TelegramError as err:
         log.warning("closing message not sent: %s", err)
+    return ok
+
+
+def _reopen(store: EventStore, pr: int) -> None:
+    """Publicarea a eșuat: lotul (toți itemii hotărâți) rămâne, nepublicat, ca să se poată reîncerca."""
+
+    def back(b: Any) -> Any:
+        if b is None or b.get("pr") != pr or not b.get("done"):
+            raise Skip
+        b["done"] = False
+        return b
+
+    mutate(store, "batch", back)
+
+
+def _retry(ctx: Ctx, cid: str, pr: int, message: Any) -> None:
+    """„Reîncearcă publicarea”: doar pe un lot cu toți itemii hotărâți și nepublicat; revendică încheierea la fel ca ultima hotărâre
+    (două apăsări nu fac două merge-uri)."""
+    claimed: list[bool] = []
+
+    def claim(b: Any) -> Any:
+        claimed.clear()
+        if b is None or b["pr"] != pr or b.get("done") or not decided(b):
+            raise Skip
+        b["done"] = True
+        claimed.append(True)
+        return b
+
+    _, new = mutate(ctx.store, "batch", claim)
+    if not claimed or new is None:
+        _answer(ctx, cid, "Mai sunt itemi nehotărâți." if new is not None and not new.get("done") else "Lotul acesta nu mai e activ.")
+        return
+    _answer(ctx, cid, "Reîncerc.")
+    mid = message.get("message_id") if isinstance(message, dict) else None
+    _set_markup(ctx, mid if isinstance(mid, int) and not isinstance(mid, bool) else None, NO_KEYBOARD)
+    finish(ctx, new)
 
 
 # ---- motivul respingerii -------------------------------------------------------------------------------------
@@ -515,6 +580,11 @@ def reset_reminders(store: EventStore) -> None:
 
 def _reminder_text(b: dict[str, Any], n: int) -> str:
     left = sum(1 for i in b["items"] if i["state"] == "pending")
+    if not left:  # hotărât, dar PR-ul nepublicat (GitHub a refuzat): se reîncearcă din buton
+        head = f"Lotul {b['date']} (PR #{b['pr']}) e hotărât, dar nu s-a publicat încă."
+        if n >= REMIND_STOP_AT:
+            return f"{head}\nAceasta e a {n}-a amintire, deci am oprit livrarea zilnică. Apasă „Reîncearcă publicarea” (sau fă-o de mână), apoi o pornești cu /porneste."
+        return f"{head}\nAmintirea {n} din {REMIND_STOP_AT}. Apasă „Reîncearcă publicarea” sau fă-o de mână; cât așteaptă, nu fac alt lot."
     head = f"Lotul {b['date']} (PR #{b['pr']}) așteaptă răspunsul tău: {left} din {len(b['items'])} itemi nehotărâți."
     if n >= REMIND_STOP_AT:
         return (
@@ -558,7 +628,9 @@ def remind(ctx: Ctx) -> dict[str, Any]:
     n = b["reminders"]
     stop = n >= REMIND_STOP_AT
     try:
-        ctx.say(_reminder_text(b, n), reply_markup=None if stop else all_keyboard(b["pr"]))
+        undecided = any(i["state"] == "pending" for i in b["items"])
+        keyboard = None if stop and undecided else (all_keyboard(b["pr"]) if undecided else retry_keyboard(b["pr"]))
+        ctx.say(_reminder_text(b, n), reply_markup=keyboard)
     except TelegramError:
         _unclaim(ctx.store, claim["pr"], n, claim["prev"])
         raise BatchError(502, "telegram_unreachable") from None

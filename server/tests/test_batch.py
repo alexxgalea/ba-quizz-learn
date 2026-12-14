@@ -36,6 +36,7 @@ class World:
         self.gh_fail: dict[str, int] = {}  # "DELETE" -> cod
         self.files = {f"{DIR}/oop-31.md": "sha-a", f"{DIR}/oop-13.md": "sha-b", f"{DIR}/legare-oop.md": "sha-c"}
         self.pr_state = {"state": "open", "merged": False}
+        self.prs: dict[int, str] = {}  # alte PR-uri deschise (număr -> ramură), pentru un al doilea lot
         self.contents_get_fail = 0  # cod HTTP la citirea unui fișier (0 = merge)
 
     # -- Telegram
@@ -61,6 +62,8 @@ class World:
             return HttpResponse(self.gh_fail[method], {"message": f"nope {GH_TOKEN}"})
         if method == "GET" and path == f"/pulls/{PR}":
             return HttpResponse(200, {**self.pr_state, "head": {"ref": BRANCH}})
+        if method == "GET" and re.fullmatch(r"/pulls/(\d+)", path) and int(path.rsplit("/", 1)[1]) in self.prs:
+            return HttpResponse(200, {"state": "open", "merged": False, "head": {"ref": self.prs[int(path.rsplit("/", 1)[1])]}})
         if method == "GET" and path.startswith("/pulls/"):
             return HttpResponse(404, {"message": "Not Found"})
         cm = re.match(r"/contents/([^?]+)", path)
@@ -496,13 +499,92 @@ def test_a_file_already_gone_from_the_branch_does_not_block_the_rejection(client
     assert not world.calls("DELETE")
 
 
-def test_when_the_merge_fails_alex_is_told_and_the_batch_closes(client, world, store):
+def test_when_the_merge_fails_alex_is_told_and_the_batch_stays_for_a_retry(client, world, store):
     send_lot(client)
     world.gh_fail["PUT"] = 405
     hook(client, cb(f"all:{PR}"))
     assert "N-am putut îmbina" in world.texts()[-1] and "405" in world.texts()[-1] and f"#{PR}" in world.texts()[-1]
-    assert store.doc_get("batch")[1] is None
     assert BOT_TOKEN not in world.texts()[-1] and GH_TOKEN not in world.texts()[-1]
+    # lotul nu dispare: toți itemii hotărâți, dar PR-ul încă nepublicat, cu buton de reîncercare pe mesajul de eroare
+    _, batch = store.doc_get("batch")
+    assert batch is not None and not batch["done"] and all(i["state"] == "accepted" for i in batch["items"])
+    assert world.sent()[-1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == f"r:{PR}"
+    assert client.get("/delivery", headers=AUTH).json()["pending"] == {"date": DATE, "pr": PR, "left": 0, "total": 3, "reminders": 0}
+    world.gh_fail.clear()
+    mid = 777
+    hook(client, cb(f"r:{PR}", mid, cid="retry"))
+    assert len(world.calls("PUT")) == 2 and world.pr_state["merged"]
+    assert "se publică în câteva minute" in world.texts()[-1] and "3 acceptate" in world.texts()[-1]
+    assert store.doc_get("batch")[1] is None
+    assert {"chat_id": int(CHAT), "message_id": mid, "reply_markup": {"inline_keyboard": []}} in world.edits()  # butonul de reîncercare a dispărut
+
+
+def test_when_closing_the_pr_fails_the_retry_closes_it(client, world, store):
+    send_lot(client)
+    world.gh_fail["PATCH"] = 500
+    for i in range(3):
+        hook(client, cb(f"x:{PR}:{i}", cid=f"c{i}"))
+    assert "N-am putut închide" in world.texts()[-1]
+    assert store.doc_get("batch")[1] is not None
+    world.gh_fail.clear()
+    hook(client, cb(f"r:{PR}", cid="retry"))
+    assert world.pr_state == {"state": "closed", "merged": False} and "respins în întregime" in world.texts()[-1]
+    assert store.doc_get("batch")[1] is None
+
+
+def test_retry_does_nothing_while_items_are_undecided_or_after_the_batch_finished(client, world, store):
+    send_lot(client)
+    hook(client, cb(f"r:{PR}"))
+    assert not world.calls("PUT") and not world.calls("PATCH") and [i["state"] for i in store.doc_get("batch")[1]["items"]] == ["pending"] * 3
+    hook(client, cb(f"all:{PR}"))
+    puts = len(world.calls("PUT"))
+    hook(client, cb(f"r:{PR}", cid="late"))
+    assert len(world.calls("PUT")) == puts and "nu mai e activ" in world.answers()[-1]["text"]
+
+
+def test_a_batch_left_decided_by_a_crash_is_published_before_the_next_one_is_accepted(client, world, store):
+    """Căderea dintre „hotărât” (done) și merge: PR-ul ar rămâne deschis și lotul orfan. Următorul lot îl publică întâi."""
+    send_lot(client)
+    version, doc = store.doc_get("batch")
+    for it in doc["items"]:
+        it["state"] = "accepted"
+    assert store.doc_cas("batch", version, {**doc, "done": True})
+    assert client.get("/delivery", headers=AUTH).json()["pending"] is None
+    world.prs[43] = BRANCH
+    world.files[f"{DIR}/oop-40.md"] = "sha-d"
+    r = send_lot(client, lot(item("oop-40"), pr=43))
+    assert r.status_code == 200
+    (merge,) = world.calls("PUT")
+    assert merge["path"] == f"/pulls/{PR}/merge" and world.pr_state["merged"]
+    assert store.doc_get("batch")[1]["pr"] == 43 and store.doc_get("batch")[1]["items"][0]["id"] == "oop-40"
+
+
+def test_a_crashed_batch_whose_merge_still_fails_blocks_the_next_one_until_it_is_published(client, world, store):
+    send_lot(client)
+    version, doc = store.doc_get("batch")
+    for it in doc["items"]:
+        it["state"] = "accepted"
+    store.doc_cas("batch", version, {**doc, "done": True})
+    world.gh_fail["PUT"] = 405
+    world.prs[43] = BRANCH
+    world.files[f"{DIR}/oop-40.md"] = "sha-d"
+    r = send_lot(client, lot(item("oop-40"), pr=43))
+    assert r.status_code == 409 and r.json()["detail"] == "batch_pending"
+    assert store.doc_get("batch")[1]["pr"] == PR and not store.doc_get("batch")[1]["done"]
+
+
+def test_a_finish_for_a_pr_that_is_no_longer_open_just_clears_the_batch(client, world, store):
+    """Merge-ul a reușit, dar `_drop` n-a apucat: la reîncercare PR-ul e deja îmbinat, deci nu mai merge a doua oară."""
+    send_lot(client)
+    hook(client, cb(f"all:{PR}"))
+    assert len(world.calls("PUT")) == 1
+    version, doc = store.doc_get("batch")  # ar fi rămas, dacă `_drop` ar fi picat
+    assert doc is None
+    store.doc_cas("batch", version, {"date": DATE, "pr": PR, "items": [{"id": "x", "fel": "grila", "files": [], "msg": None, "state": "accepted"}], "all_msg": None, "done": True, "reminders": 0, "reminded": DATE})
+    world.prs[43] = BRANCH
+    world.files[f"{DIR}/oop-40.md"] = "sha-d"
+    assert send_lot(client, lot(item("oop-40"), pr=43)).status_code == 200
+    assert len(world.calls("PUT")) == 1  # al doilea merge nu s-a cerut
 
 
 def test_a_new_batch_is_accepted_after_the_previous_one_finished(client, world):

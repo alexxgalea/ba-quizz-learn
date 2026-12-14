@@ -323,3 +323,19 @@ def test_only_the_job_says_nothing_to_do(client, world):
 def test_nothing_to_do_rejects_a_stray_field(client, world):
     assert client.post("/delivery/nothing", json={"reason": "x", "extra": 1}, headers=JOB).status_code == 422
     assert world.tg == []
+
+
+def test_a_decided_batch_whose_merge_failed_is_reminded_with_the_retry_button(client, world, store, clock):
+    send_lot(client)
+    world.gh_fail["PUT"] = 405
+    hook(client, cb(f"all:{PR}"))
+    world.gh_fail.clear()
+    s = state(client)
+    assert s["pending"]["left"] == 0
+    new_day(clock, "2026-12-15")
+    assert remind(client).json() == {"ok": True, "sent": True, "reminders": 1, "stopped": False}
+    last = world.sent()[-1]
+    assert "e hotărât" in last["text"] and "0 din" not in last["text"]
+    assert last["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == f"r:{PR}"
+    hook(client, cb(f"r:{PR}", cid="retry"))
+    assert world.pr_state["merged"] and state(client)["pending"] is None

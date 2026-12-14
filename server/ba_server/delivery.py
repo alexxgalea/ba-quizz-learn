@@ -80,7 +80,9 @@ def state_text(state: dict[str, Any]) -> str:
     last = state.get("last_batch") or "încă niciunul"
     text = f"Livrarea zilnică: {on}.\nUltimul lot: {last}."
     p = state.get("pending")
-    if p:
+    if p and not p["left"]:
+        text += f"\nLotul {p['date']} e hotărât, dar PR-ul #{p['pr']} nu s-a publicat încă (în Telegram: „Reîncearcă publicarea”)."
+    elif p:
         text += f"\nLotul {p['date']} așteaptă răspuns: {p['left']} din {p['total']} itemi nehotărâți, {p['reminders']} amintiri."
     return text
 
