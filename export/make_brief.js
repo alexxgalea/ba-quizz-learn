@@ -1,15 +1,14 @@
 // Builds the Perplexity brief: hand-written template + content exported from the app data.
 // Usage: node export/make_brief.js <progress.json | jurnal.json> <output.md>
 // Intrarea e fie exportul vechi al stării `S` (progress.json), fie exportul jurnalului din Progres (`format: "ba-journal"`, tichetul 09), din care starea se calculează cu aceeași proiecție ca în aplicație.
-const fs = require("fs"), vm = require("vm"), path = require("path");
+const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 const [progressPath, outPath] = process.argv.slice(2);
 
-const ctx = { window: {} };
-vm.createContext(ctx);
-for (const f of ["data_core.js", "data_tech.js", "data_diagrams.js", "data_mcq1.js", "data_mcq2.js", "data_mcq3.js", "data_mcq4.js", "data_mcq5.js", "data_mcq6.js", "data_ctx.js", "data_oral.js", "data_oral2.js", "data_fe.js", "data_katas.js", "data_skel.js", "data_patterns.js"])
-  vm.runInContext(fs.readFileSync(path.join(root, "src", f), "utf8"), ctx, { filename: f });
-const P = ctx.window.PREP;
+// Datele vin din același loc ca la build și validare (lib.mjs › loadData: fișierele de bază și loturile din src/loturi), nu dintr-o listă proprie.
+async function main() {
+const { loadData } = await import("../lib.mjs");
+const P = loadData(require("url").pathToFileURL(root + path.sep));
 P.mcq.forEach(q => { const c = (P.qctx || {})[q.id]; if (c) { q.lvl = q.lvl || c[0]; q.ctx = q.ctx || c[1]; } q.lvl = q.lvl || 2; });
 
 const Journal = require(path.join(root, "src", "journal.js"));
@@ -172,3 +171,5 @@ for (const [k, v] of Object.entries(parts)) {
 if (/\{\{[A-Z]+\}\}/.test(md)) throw new Error("unfilled placeholder");
 fs.writeFileSync(outPath, md);
 console.log("written", outPath, Buffer.byteLength(md), "bytes,", md.split("\n").length, "lines");
+}
+main().catch(e => { console.error(e); process.exit(1); });

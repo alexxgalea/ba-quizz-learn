@@ -1,5 +1,5 @@
 // Loads the data files the way the page does and checks the schema.
-import { loadData, loadCode, buildExplanations, buildDesf, readDesfFiles, DESF_FE_MODULES, checkPoints, PT_DONE, checkCues } from "./lib.mjs";
+import { loadData, loadCode, buildExplanations, buildDesf, readDesfFiles, DESF_FE_MODULES, checkPoints, ptDone, checkCues } from "./lib.mjs";
 
 const root = new URL("./", import.meta.url);
 const P = loadData(root);
@@ -19,6 +19,8 @@ for (const q of P.mcq) {
   if (/\b(varianta|opțiunea) (a )?(1|2|3|4|întâi|doua|treia|patra)\b|ultima variantă|prima variantă|variantele de sus|de mai sus/i.test(q.e)) errors.push(q.id + ": explanation refers to option position");
   for (const s of [q.q, q.e, ...q.o]) if ((s.match(/`/g) || []).length % 2) errors.push(q.id + ": unbalanced backticks in: " + s.slice(0, 50));
 }
+// loturile (src/loturi): erorile de încărcare (id-uri, rescrieri, legări) vin de la lib.mjs; grilele noi sunt deja în P.mcq și trec prin toate regulile de mai jos
+P.lotInfo.errors.forEach(e => errors.push(e));
 // level + context: every question needs both (inline or from data_ctx.js)
 const qctx = P.qctx || {};
 for (const id of Object.keys(qctx)) if (!P.mcq.some(q => q.id === id)) errors.push("qctx for unknown id " + id);
@@ -103,6 +105,7 @@ for (const s of P.skel || []) {
   else code.split("\n").forEach((l, i) => { if ([...l].length > SKEL_COLS) errors.push(s.id + ": reference line " + (i + 1) + " longer than " + SKEL_COLS + " chars"); });
 }
 for (const id of Object.keys(skelCode)) if (!skelIds.has(id)) errors.push("reference " + id + " in katas/ has no skeleton in data");
+console.log("loturi:", P.lots.map(l => l.date + " (" + l.grile.length + " grile, " + l.rescrieri.length + " rescrieri, " + l.legari.length + " legări)").join(", ") || "niciunul", "| legate de loturi:", P.ptLinked.join(", ") || "–");
 console.log("MCQ:", P.mcq.length, "oral:", P.oral.length, "katas:", P.katas.length, "schelete:", (P.skel || []).length, "interview:", P.cfg.interview, "| morning tasks:", taskIds.size);
 // position of correct answers in source (all 0 is expected: the app shuffles)
 // new-format explanations + glossary
@@ -118,10 +121,10 @@ console.log("desfășurări:", Object.entries(dz.desf).map(([m, d]) => m + " " +
 if (dz.warnings.length) console.log("desfășurări, în afara benzii (warning):\n  " + dz.warnings.join("\n  "));
 const long = [];
 const LIM = { scurt: 220, scop: 360, mec: 420, pas: 520, apl: 560, leg: 320, lim: 380, intv: 420, ver: 280, verR: 360 };
-for (const [id, x] of Object.entries(ex.expl)) for (const [k, n] of Object.entries(LIM)) if (x[k] && x[k].replace(/```[\s\S]*?```/g, "").length > n) long.push(id + "." + k + " (" + x[k].length + ")");
+for (const [id, x] of Object.entries(ex.expl)) if (!x.p) for (const [k, n] of Object.entries(LIM)) if (x[k] && x[k].replace(/```[\s\S]*?```/g, "").length > n) long.push(id + "." + k + " (" + x[k].length + ")");
 if (long.length) console.log("long fields (warning):", long.join(", "));
 // Legăturile item–punct (pt / kp; `.scratch/fundatie-concepte/`): indexuri valide, raportul pe modulele etichetate complet (PT_DONE).
-const pts = checkPoints(P, { done: PT_DONE });
+const pts = checkPoints(P, { done: ptDone(P) });
 pts.errors.forEach(e => errors.push(e));
 if (pts.warnings.length) console.log(pts.warnings.map(w => w + " (warning)").join("\n"));
 for (const [m, r] of Object.entries(pts.report)) console.log("puncte " + m + " (" + r.points + "): fără grilă " + (r.noMcq.join(", ") || "–") + " · fără formă de producție " + (r.noProd.join(", ") || "–"));

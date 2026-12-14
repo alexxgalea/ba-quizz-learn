@@ -119,6 +119,9 @@ def test_iam_covers_every_operation_the_store_uses():
         '"Put"': "dynamodb:PutItem",
         '"Update"': "dynamodb:UpdateItem",
         ".get_item(": "dynamodb:GetItem",
+        ".put_item(": "dynamodb:PutItem",
+        ".update_item(": "dynamodb:UpdateItem",
+        ".delete_item(": "dynamodb:DeleteItem",
         ".query(": "dynamodb:Query",
         ".batch_writer(": "dynamodb:BatchWriteItem",
         ".batch_write_item(": "dynamodb:BatchWriteItem",
@@ -142,3 +145,46 @@ def test_deploy_reads_and_validates_the_accounts_file():
     assert "Accounts=" in deploy
     gitignore = (ROOT.parent / ".gitignore").read_text(encoding="utf-8")
     assert "server/.accounts.json" in gitignore.splitlines()
+
+
+DELIVERY_PARAMS = {
+    "TelegramBotToken": "TELEGRAM_BOT_TOKEN",
+    "TelegramWebhookSecret": "TELEGRAM_WEBHOOK_SECRET",
+    "TelegramChatId": "TELEGRAM_CHAT_ID",
+    "DeliverySecret": "DELIVERY_SECRET",
+    "DeliveryGithubToken": "DELIVERY_GITHUB_TOKEN",  # tichetul 08
+}
+
+
+def test_delivery_secrets_are_noecho_parameters_with_empty_defaults_and_bounded_length():
+    # Livrarea zilnică de grile (tichetul 07): tokenul botului, secretul webhook-ului, id-ul chat-ului, secretul livrării.
+    env = FN["Environment"]["Variables"]
+    for param, var in DELIVERY_PARAMS.items():
+        p = T["Parameters"][param]
+        assert p["NoEcho"] is True and p["Default"] == "" and p["MaxLength"] <= 100
+        assert env[var] == {"Ref": param}
+        assert re.compile(p["AllowedPattern"]).match("")  # golul e permis (livrare oprită)
+
+
+def test_delivery_parameters_fit_the_4kb_environment_limit_next_to_the_accounts():
+    # Limita Lambda: toate variabilele de mediu la un loc, 4 KB. Conturile pot lua 3000; cele cinci noi au MaxLength,
+    # iar restul (secretul lui Alex, cheile AI, numele variabilelor) sunt de câteva sute de caractere.
+    new = sum(T["Parameters"][p]["MaxLength"] for p in DELIVERY_PARAMS)
+    assert new <= 300
+    names = sum(len(k) for k in FN["Environment"]["Variables"])
+    typical_others = 64 + 64 + 64 + 40  # APP_SECRET, cele două chei AI, valorile scurte (tabel, cifre, căi)
+    assert T["Parameters"]["Accounts"]["MaxLength"] + new + names + typical_others <= 4096
+
+
+def test_cors_stays_get_and_post_because_the_switch_is_a_post():
+    assert set(FN["FunctionUrlConfig"]["Cors"]["AllowMethods"]) == {"GET", "POST"}
+
+
+def test_deploy_asks_for_the_delivery_variables_all_or_none_and_registers_the_webhook():
+    deploy = (ROOT / "deploy.sh").read_text(encoding="utf-8")
+    for param, var in DELIVERY_PARAMS.items():
+        assert f'"{param}=${var}"' in deploy, param
+    assert "python3 -m ba_server.telegram check" in deploy
+    assert "python3 -m ba_server.telegram register" in deploy
+    # webhook-ul se înregistrează după lansare, cu adresa funcției, nu înainte
+    assert deploy.index("sam deploy") < deploy.index("ba_server.telegram register")

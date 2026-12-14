@@ -5,14 +5,14 @@ Aplicație de pregătire pentru interviul tehnic de la Onapsis (Software Enginee
 ## Ce conține
 
 - **329 de grile** în 30 de module, pe trei niveluri (bază, practic, avansat). Fiecare are context înainte de întrebare, butonul „Nu știu încă” și „Am ghicit”, care trimite grila înapoi la repetat.
-- **Explicații pe două niveluri.** Imediat după răspuns: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă. La cerere („Arată-mi concret”): pas cu pas, aplicare, legătura cu ce știi deja, limite, formularea pentru interviu, o întrebare de verificare și celelalte variante.
+- **Explicații pe două niveluri.** Imediat după răspuns: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă. La cerere („Arată-mi concret”): pas cu pas, aplicare, legătura cu ce știi deja, limite, „Cum o spui”, o întrebare de verificare și celelalte variante.
 - **Glosar** de 87 de termeni, legați automat în texte: atingi termenul subliniat și se deschide definiția.
 - **106 carduri orale** (dintre care 24 de snippet-uri de cod și 6 scenarii de design), **16 exerciții de live coding** cu soluții testate cu pytest și fișe pe module.
 - **Întrebări deschise**: cele 310 întrebări „Verificare” din explicații (fără modulul bonus), fără variante. Răspunzi cu voce tare, dezvălui răspunsul, te notezi (știu / parțial / nu); intră în aceleași cutii Leitner.
 - **Schelete** (Studiu › Schelete): forma minimă a fiecărui concept, scrisă din memorie în 2–5 minute (o coadă sigură între thread-uri, un proces pornit corect, un fixture cu `yield`). Scrii codul, te notezi pe 3–5 puncte esențiale, iar scheletul intră în cutiile Leitner. Vezi „Schelete”.
-- **Formulări pentru interviu** (Studiu › Formulări): liniile „La interviu” din toate explicațiile, pe o pagină, filtrate P1 / greșite / toate.
+- **Formulări** (Studiu › Formulări): liniile „Cum o spui” (fostul „La interviu”) din toate explicațiile, pe o pagină, filtrate P1 / greșite / toate.
 - **Diagnostic adaptiv** și **repetiție spațiată** cu scadențe reale: cutiile 1–8 (`Journal.BOX_MAX`): cutia 1 revine după 20 de minute, cutia 2 după 4 ore, iar cutiile 3–8 după 1, 3, 7, 16, 35 și 75 de zile calendaristice (`BOX_IV`; cutia de sus revine și ea). În modul interviu, cu mai puțin de 14 zile rămase, intervalele în zile sunt cel mult jumătate din zilele rămase (`ivWindowDays`). „De repetat acum” adună grilele, cardurile și întrebările deschise scadente; „Mix inteligent” ia întâi scadentele.
-- **Plan generat din progres**, în două moduri (`planMode`; `.scratch/fundatie-concepte/`). **Interviu** (o dată de azi încolo): planul pe zile până la interviu; data și orele pe seară se setează în Progres › Planul. Fiecare seară are aceeași rețetă (scadențe → fișă + grile pe modulele cu cea mai mare nevoie → oral → kata → greșeli), ultima seară se încheie cu formulările, iar dimineața interviului are doar încălzire. Sarcinile bifate azi rămân în listă; restul se recalculează din timpul rămas. **Întreținere** (fără dată, cu data trecută sau după „Fără dată”): doar ziua de azi, în minutele pe zi alese (implicit 45, `cfg().m`): scadențele, fișa și grilele modulului cu nevoia cea mai mare (sau mixul inteligent), o sarcină de cod (schelete, altfel un kata) și golurile (`genMaint`). În ambele moduri, **plafonul zilnic de repetat** (implicit 25 de minute, `cfg().r`, `dueToday`) lasă să intre din restanță (scadentele cu ultimul răspuns dinainte de azi) doar cât încape, în ordinea prioritate × întârziere relativă (grilă 0,7 min, întrebare deschisă 1,5, card oral 3); ce ai greșit azi revine peste plafon, iar restul rămâne scadent pe zilele următoare. Consumul de azi se citește din proiecție: `rd` pe intrare = ziua în care itemul a fost repetat din restanță. Setările trec prin evenimentul `cfg` (`{ d, h, m, r }`; `d: ""` = fără dată).
+- **Plan generat din progres**, în două moduri (`planMode`; `.scratch/fundatie-concepte/`). **Interviu** (o dată de azi încolo): planul pe zile până la interviu; data și orele pe seară se setează în Progres › Planul. Fiecare seară are aceeași rețetă (scadențe → fișă + grile pe modulele cu cea mai mare nevoie → oral → kata → greșeli), ultima seară se încheie cu formulările, iar dimineața interviului are doar încălzire. Sarcinile bifate azi rămân în listă; restul se recalculează din timpul rămas. **Întreținere** (fără dată, cu data trecută sau după „Fără dată”): doar ziua de azi, în minutele pe zi alese (implicit 45, `cfg().m`): scadențele, fișa și grilele modulului cu nevoia cea mai mare (sau mixul inteligent), o sarcină de cod (schelete, altfel un kata) și golurile (`genMaint`). Tot în întreținere, după „Scadențe”: **„Lotul de azi”** (`lot-<dată>`, grile-zilnice, tichetul 10): apare doar când cel mai nou lot din `P.lots` are itemi (grile noi sau cu explicația rescrisă) la care nu s-a răspuns de la data lotului (`S.q[id].t` ≥ miezul nopții datei lui; un răspuns greșit sau „Nu știu” tot e lucrat, iar răspunsurile dinaintea lotului nu contează, deci o rescriere se reface). Limitare cunoscută: lotul se publică după hotărârea din Telegram (de la 11:40 încolo), dar datele lui nu poartă ora publicării, așa că pragul e miezul nopții datei lotului; o rescriere răspunsă în aceeași zi, înainte de publicare (cu explicația veche), nu mai apare în „Lotul de azi”. O corecție ar cere un timestamp de publicare în `P.lots`, pe care build-ul nu-l are; costul nu merită pentru o grilă răspunsă o dată în plus. Start pornește un quiz „Lotul de azi” (`startMcq("ids")`, amestecat) doar cu itemii rămași (toți, cât timp nu ai lucrat niciunul); 5–15 minute (1,5 min pe item). Când toți sunt lucrați, sarcina dispare, afară de cazul în care ai bifat-o azi (rămâne ca orice sarcină bifată). Nu apare în modul interviu (interviul a trecut) și nu depinde de serverul de livrare; fără lot sau cu lotul lucrat lipsește. Sesiunea intră în istoric ca orice quiz (`kind: "mcq"`, `dur`), deci o numără `spentMin`. În ambele moduri, **plafonul zilnic de repetat** (implicit 25 de minute, `cfg().r`, `dueToday`) lasă să intre din restanță (scadentele cu ultimul răspuns dinainte de azi) doar cât încape, în ordinea prioritate × întârziere relativă (grilă 0,7 min, întrebare deschisă 1,5, card oral 3); ce ai greșit azi revine peste plafon, iar restul rămâne scadent pe zilele următoare. Consumul de azi se citește din proiecție: `rd` pe intrare = ziua în care itemul a fost repetat din restanță. Setările trec prin evenimentul `cfg` (`{ d, h, m, r }`; `d: ""` = fără dată).
 - **Verificare AI la cardurile orale** (opțională): scrii sau dictezi răspunsul, iar Claude (în artifact) sau DeepSeek (în afara lui, cu cheie) îl compară cu punctele cheie și pre-bifează ce ai acoperit, cu feedback scurt. Vezi secțiunea „Verificare AI”.
 - **Intervievator** (în artifact): la un card oral, „Răspunde intervievatorului” transformă cardul într-un dialog scris. Claude pune cel mult 2 întrebări de continuare, apoi dă verdictul pe tot dialogul. Vezi „Intervievator”.
 
@@ -40,6 +40,7 @@ src/
   expl/*.md        explicațiile grilelor, pe module (p1_*, p2_*, p3_*, perplexity.md)
   expl/glosar.md   glosarul
   desf/<modul>.md  harta modulului și desfășurarea fiecărui punct al fișei (un fișier pe modul; vezi „Desfășurări”)
+  loturi/<dată>/   loturile livrării zilnice: un fișier pe item (grilă nouă, rescriere, legare) + registru.json; dosarul nu există până la primul lot real (vezi „Loturile”)
 katas/             exercițiile de live coding și testele lor: katas.py + k13_api.py (pytest; k13 cere fastapi și httpx),
                    katas_js.mjs (node:test), k15_alerts.tsx + test (React 19, vitest);
                    skel_<modul>.py + test_skel_<modul>.py: referințele scheletelor și testele lor (pytest);
@@ -60,6 +61,11 @@ export/            generatorul brief-ului trimis la Perplexity
 node validate.mjs            # verifică tot; trebuie să se termine cu „OK”
 node build.mjs               # produce dist/pregatire-onapsis.html
 node --check dist/bundle-check.js
+node tools/lotids.mjs oop 3        # următoarele id-uri libere pentru grile noi dintr-un lot (vezi „Loturile”)
+node tools/livrare.mjs --toate     # modulul și planul rulării zilnice de azi (vezi „Loturile › Livrarea zilnică, rulată de mână”)
+node tools/orb.mjs 2026-12-14      # promptul rezolvitorului orb și cheia, pe grilele noi ale unui lot
+python3 tools/test_lot.py          # un lot de probă pe ecran și retragerea lui (copie temporară a surselor; nu atinge src/loturi)
+python3 tools/test_lot_plan.py     # „Lotul de azi” în planul de întreținere, cu „azi” fixat (același lot de probă, copie temporară)
 node tools/tagpoints.mjs asyncio   # propune legăturile item–punct pentru un modul (doar propuneri; vezi „Legăturile cu punctele”)
 pip install -r katas/requirements-skel-ops.txt   # opțional: pachetele testelor de schelete (docker, ops, graphql, django)
 python3 -m pip install -r katas/requirements-dev.txt   # pytest, celery, PyJWT (doar pentru teste)
@@ -114,7 +120,9 @@ O grilă trebuie să măsoare ce știi, nu cât de bine citești forma variantel
 
 ## Formatul explicațiilor
 
-Fiecare grilă are o secțiune în `src/expl/*.md`, cu id-ul ei:
+Fiecare grilă are o secțiune în `src/expl/*.md`, cu id-ul ei. Există două forme: cea veche (de mai jos) și forma nouă (mai jos, după reguli), recunoscută după câmpul `Problema:`. Explicațiile vechi rămân valide și se afișează neschimbat.
+
+Forma veche:
 
 ````markdown
 ### cel-04
@@ -142,8 +150,139 @@ Reguli:
 - `Pe scurt` și `Mecanism` sunt obligatorii, iar `Verificare` cere și `Răspuns verificare`. Un câmp `Context:` opțional înlocuiește contextul din `data_ctx.js`.
 - Pe telefon, rândurile lungi din blocurile de cod trec pe rândul următor, așa că diagramele text rămân sub ~36 de caractere pe rând.
 - `validate.mjs` semnalează erorile (id-uri necunoscute, litere greșite, blocuri de cod neînchise) și avertizează la câmpurile prea lungi.
+- `La interviu:` se numește acum „Cum o spui” și în aplicație (ecranul de după răspuns, review, Studiu › Formulări, întrebările deschise, „Întreabă”). În fișiere, parserul acceptă ambele nume pentru același câmp (cheia internă rămâne `intv`: `vIntv`, `askCtx` și testele o citesc); un item nu le poate avea pe amândouă. Explicațiile vechi nu se rescriu doar pentru nume.
+
+### Forma nouă a explicației (grile-zilnice, tichetul 02)
+
+Pentru un începător: răspunsul într-o frază, imediat de ce e greșită varianta aleasă, problema concretă, analogia cu maparea spusă, cuvintele de care depind pașii, pașii, apoi restul. Fără limite de lungime pe cuvinte („cât trebuie ca să se înțeleagă”). Prototipul și verdictul: ramura `prototype/explicatie-grile` (forma C, cu analogia din forma B). Câmpurile, în ordinea de pe ecran:
+
+````markdown
+### oop-04
+Pe scurt: răspunsul, o frază.
+Problema: povestea concretă de dinainte de concept.
+Analogie: cu maparea spusă (piesa analogiei = piesa reală) și unde se oprește. Opțional.
+Cuvinte:
+- termen: definiție, în cuvinte pe care le știe deja
+Cum merge:
+1. un pas, o idee, doar cu cuvintele de mai sus
+Exemplu: opțional; text, apoi cod cu rânduri ≤ 36 de caractere.
+Varianta greșită B: de ce nu B. (câte una pe variantă greșită; cea aleasă apare prima pe ecran)
+Legătură: corelații cu același mecanism și unde nu mai țin; lipsește dacă nu există. Opțional.
+Cum o spui: „o frază precisă, pentru un coleg, un review sau un interviu”
+Verificare: întrebarea de reamintire.
+Răspuns verificare: răspunsul ei.
+Citește:
+- [Titlu](https://sursa-primară)
+````
+
+- **Ecranul** (`vExplNew` în `src/app.js`; test: `tools/test_expl_new.py`; vizual: `python3 tools/shot_q.py <modul> <ID> [dark]`): răspunsul (`Pe scurt`) → de ce nu varianta aleasă (la un răspuns greșit) → Problema → Analogie → Cuvinte → Cum merge → Exemplu → celelalte variante → Legătură → Cum o spui → Verifică-te → Citește mai departe. Listele, analogia și sursa refolosesc componentele glosarului (`vVoc`, `vSteps`, `vRead`), fără cele trei benzi. „Cum o spui” și răspunsul de la Verifică-te sunt strânse până le atingi (butoanele `xp-intv` / `xp-ver`, cu starea în flagurile itemului, fiindcă `render()` rescrie tot ecranul); în review, „Cum o spui” e deschis și „Verifică-te” lipsește, ca la forma veche.
+- **Obligatorii** (`checkExplNew` în `lib.mjs`, din `buildExplanations`, deci din `validate.mjs` și `build.mjs`): `Pe scurt`, `Problema`, `Cum merge` (pași numerotați 1, 2, 3…), `Cum o spui`, `Verificare` + `Răspuns verificare`, `Citește` (cel puțin o sursă, link https), `Context` pe grilă (din date, din `data_ctx.js` sau din explicație) și câte o `Varianta greșită` pentru fiecare variantă greșită. `Analogie`, `Cuvinte`, `Exemplu` și `Legătură` sunt opționale. `Cuvinte` cer rânduri `- termen: definiție`.
+- **Fără** câmpurile formei vechi (`Scop`, `Mecanism`, `Pas cu pas`, `Aplicare`, `Limită`): n-ar avea unde să se afișeze, deci sunt eroare. Cheia pașilor e `steps`, nu `pas` (`pas` e diagrama „Pas cu pas” a formei vechi și lista pașilor glosarului). Limitele de lungime ale formei vechi (avertismentele din `validate.mjs`) nu se aplică; rândurile de cod rămân ≤ 36 de caractere (`EXPL_COLS`), iar indiciile de formă (`cues`) și variantele greșite lângă explicația lor (`xcheck`) se verifică la fel.
+- „Întreabă despre asta” primește și câmpurile noi (`Problema`, `Analogie`, `Cuvinte`, `Cum merge`, `Exemplu`), cu plafonul mărit la 7000 de caractere. Întrebările deschise (`ver` / `verR`) și Studiu › Formulări (`intv`) merg neschimbate.
+- Test de unitate: `tools/unit/expl_new.test.mjs` (ambele forme, aliasul, erorile clare, datele reale).
 
 Glosarul (`src/expl/glosar.md`) are câte o secțiune `### Termen`, cu câmpurile `Forme:` (formele flexionate după care termenul e găsit în texte; trebuie să fie unice), `Definiție:`, `Scop:`, `Exemplu:`, `Analogie:`, `Limită:` și `Vezi și:`.
+
+### Loturile (grile-zilnice, tichetul 04)
+
+Un **lot** e conținutul unei rulări a livrării zilnice (CONTEXT.md › Lot): un dosar datat, `src/loturi/<AAAA-LL-ZZ>/`, cu un fișier `.md` pe item. Dosarul real nu există până la primul lot acceptat; fără el, conținutul e cel de bază. Loturile nu se consolidează în `src/data_*.js` sau `src/expl/`: rămân dosare, ca să poată fi retrase.
+
+**Fișierul unui item** are un antet între două rânduri `---` (câte un `cheie: valoare`; valoarea e JSON dacă începe ca JSON, altfel text) și un corp cu câmpurile din „Formatul explicațiilor”. Cheile necunoscute din antet rămân neatinse în `extra`; poarta mecanică își citește de acolo marcarea `rulabil` (vezi „Poarta mecanică”). `fel` alege tipul:
+
+- **`fel: grila`**, grilă nouă. Antet: `id`, `modul`, `nivel` (1–3), `puncte` (lista `pt`, poate fi `[]`). Corp: `### <id>`, apoi `Întrebare:`, `Cod:` (opțional, un singur bloc ```), `Variante:` (rânduri `- text`, 2–4, **prima e cea corectă**, adică indexul 0; `Varianta greșită B/C/D` urmează ordinea lor), `Context:` și explicația în forma nouă (`Pe scurt` devine `q.e`). Grila intră în `P.mcq` cu `a: 0`, `lvl`, `ctx`, `pt` și `lot` (data).
+- **`fel: rescriere`**, o explicație pentru o grilă care există. Antet: `id`. Corp: `### <id>` și explicația în forma nouă. Acoperă la build explicația veche (`src/expl` rămâne neatins) și poartă `lot` în `P.expl`. O rescriere poate viza o grilă din datele de bază sau dintr-un lot **mai vechi**; un lot mai nou rescrie peste unul mai vechi, iar retragerea celui nou readuce rescrierea veche.
+- **`fel: legare`**, legarea unui modul de punctele fișei. Antet: `modul`. Corp: `### legare <modul>` și listele `Grile:` (`- id: 1, 3`), `Orale:` (`- id: 1, -, 3`, paralel cu `k`; `-` = niciun punct) și `Schelete:` (`- id: 2`). Pune `pt` / `kp` pe itemii numiți și adaugă modulul la `P.ptLinked`: `ptDone(P)` = `PT_DONE` + modulele legate de loturi, iar `checkPoints` cere atunci câmpul pe **toate** grilele, cardurile orale și scheletele modulului. O legare nu poate atinge un item care are deja `pt` / `kp` și nu poate lega un modul legat deja.
+
+**Id-ul unei grile noi** are forma `<prefix>-<număr>` cu prefixul grilelor modulului (`oop-31`), unic în toate datele, și nu se refolosește niciodată, nici după retragere. Un dosar șters nu mai arată id-urile lui, deci ele se țin în `src/loturi/registru.json` (`{ "<dată>": ["oop-31", …] }`), care **nu se șterge** odată cu lotul. Validarea cere ca fiecare grilă nouă să fie notată în registru la data lotului ei și ca niciun id să apară de două ori în el. Ca să nu alegi greșit: `node tools/lotids.mjs <modul> [n]` dă următoarele id-uri libere (după datele de bază, loturi și registru).
+
+**Retragerea** = ștergerea dosarului `src/loturi/<dată>/` (registrul rămâne). Grilele lui dispar, explicațiile rescrise revin la cele vechi, un modul legat de lot se dezleagă. Progresul pe grilele retrase rămâne în stare ca intrare orfană și aplicația îl ignoră (spec › Lotul; test: `tools/test_orphans.py`).
+
+**Încărcarea** e într-un singur loc, `lib.mjs`: `loadData(root)` citește datele de bază și aplică loturile (`withLots`), iar `buildExplanations(root, P)` adaugă explicațiile din lot. De aceea `build.mjs`, `validate.mjs`, `dumpmod`, `xcheck`, `cues`, `tagpoints`, `fencew`, `lotids` și `export/make_brief.js` (care nu mai are o listă proprie de fișiere de date) văd același conținut ca aplicația. Piesele, pentru tichetele următoare:
+
+- `readLotFiles(root)` citește dosarul (`root` = rădăcina repo-ului, ca la celelalte; absent = nimic); `buildLots(P, files)` e pură și întoarce `items`, `errors`, `patch`, `ledger`, `lots`; `loadLots(root, P)` le leagă. Fiecare item are `kind`, `id` (grile, rescrieri) sau `m` (modulul), `date`, `file` și `files` (căi față de rădăcina repo-ului), `extra`, `it` (câmpurile corpului: textul grilei, variantele, codul, explicația, ca date), `errors` și `ok`. Doar itemii fără erori ajung în `patch`.
+- `applyLotPatch(P, patch)` aplică patch-ul: grilele noi, `pt` / `kp`, `P.ptLinked` și `P.lots`. E autonomă: `build.mjs` îi lipește textul în pagină, după fișierele de date, așa că aplicația și Node o rulează la fel.
+- **`P.lots`** e lista loturilor, în ordinea datelor (**ultimul = cel mai nou**): `{ date, grile: [id], rescrieri: [id], legari: [modul] }`. De aici își ia „Lotul de azi” itemii (tichetul 10).
+- Erorile (`P.lotInfo.errors` și cele din `buildExplanations`) poartă calea fișierului: id existent, id nenotat sau refolosit, rescriere pentru un id inexistent, legare cu indexuri invalide, antet lipsă, forma veche într-un lot. `validate.mjs` și `build.mjs` pică pe ele.
+
+Teste: `tools/unit/lots.test.mjs` (loturi false în directoare temporare, build-ul și utilitarele pe o copie a repo-ului) și `tools/test_lot.py` (ecranul, light și dark la 360 px, cu retragerea). Lotul de probă stă în `tools/lot_fixture.mjs` și nu se comite în `src/loturi`; `node tools/lot_fixture.mjs <dosar> --lot` face o copie a surselor cu el.
+
+**Poarta mecanică** (grile-zilnice, tichetul 05; `tools/gate.mjs`, teste în `tools/unit/gate.test.mjs`): o singură comandă care rulează tot ce se poate verifica fără judecată pe un lot. Poarta de judecată (rezolvitorul orb, sursele) nu e aici, ci în skill-ul livrării.
+
+```text
+node tools/gate.mjs <AAAA-LL-ZZ | src/loturi/AAAA-LL-ZZ> [--json] [--root <dir>] [--timeout <ms>]
+```
+
+Lotul se dă ca dată sau ca dosar. `--root` e rădăcina unei alte copii a repo-ului (testele o folosesc), `--timeout` limitează o rulare de cod (implicit 10 000 ms), `--json` dă raportul ca date (`{ lot, ok, counts, items: [{ kind, id, file, ok, rulabil, reasons: [{ step, text }] }], project: { ok, validate, reasons } }`). Ieșire 0 = trece, 1 = un item sau proiectul pică, 2 = lotul nu există sau argumentele sunt greșite. Pașii, în ordine, pe fiecare item:
+
+1. **format**: fișierul se citește (antet, câmpuri, id-uri, puncte, registru), adică erorile din `P.lotInfo`.
+2. **rulabil**: doar pe grilele marcate (vezi mai jos).
+3. **validare**: `node validate.mjs` pe întregul proiect, cu lotul inclus. Liniile care numesc fișierul sau id-ul unui item îi aparțin; cele care nu numesc niciun item sunt ale proiectului (`PROIECT` în raport) și pică poarta. Ce spun deja pașii următori nu se repetă aici.
+4. **indicii**: indiciile de formă (`tools/cues.mjs`, regula pe grilă) pe grilele noi.
+5. **variante**: fiecare variantă greșită are explicația ei (`tools/xcheck.mjs`), pe grile și pe rescrieri.
+6. **cod**: rândurile de cod din explicații, cel mult 36 de caractere (`tools/fencew.mjs`).
+
+Raportul are un rând pe item, `trecut` sau `ARUNCAT`, cu primul motiv pe același rând (`<pas>: <motiv>`) și câte un rând `+ <pas>: <motiv>` pentru fiecare alt motiv; apoi rândul proiectului și rezultatul. Un item aruncat nu se repară în aceeași rulare (spec › Poarta de judecată).
+
+**Marcarea „rulabil”** e cheia `rulabil` din antetul unei grile noi (`rulabil: python`, `js` sau `ts`; și `py`, `javascript`, `typescript`). Fără cheie (sau `rulabil: false`) grila nu se rulează. O grilă e rulabilă când are `Cod:` și răspunsul ei corect (varianta de la indexul 0) e **ce afișează codul** sau **tipul excepției** cu care se oprește. Codul grilei nu poartă comentarii `# →`: ieșirea vine din `print` / `console.log`, deci o expresie goală la final nu se numără. Rularea e cea a exemplelor din desfășurări (`tools/desf_examples.mjs`): Python într-un proces `python3 -I` în director gol, JavaScript ca modul ESM (`await` la nivel de modul merge), TypeScript prin `tsc --strict`.
+
+- **Ieșirea**: rândurile afișate, unite cu un spațiu, se compară cu varianta 0 fără backtick-uri și cu spațiile strânse (`[1, 2, 3]` pentru `print([1, 2, 3])`; `1 2` pentru două rânduri `1` și `2`).
+- **Excepția**: dacă codul se oprește cu o excepție, varianta 0 trebuie să înceapă cu numele tipului întreg (`ValueError`, `TypeError`) și să nu numească alt tip (`TypeError sau ValueError` pică). Ce afișează codul înainte de excepție nu contează.
+- **TypeScript**: dacă `tsc --strict` dă o eroare, ea e răspunsul: varianta 0 începe cu codul ei (`TS2322`), iar codul trebuie să dea un singur cod de eroare. Dacă se compilează curat, JavaScript-ul scos de `tsc` se rulează ca la JS și se compară ieșirea sau excepția.
+- **O grilă rulabilă pe care poarta nu o poate rula pică**: limbaj necunoscut sau `rulabil: true` fără limbaj, grilă fără `Cod:`, eroare de sintaxă, depășirea timpului, `python3` sau `tsc` care nu pornesc (`npm install --prefix katas`), `rulabil` pe o rescriere sau o legare. Ce nu se poate verifica prin rulare (un cod cu bibliotecă, cu rețea, cu timp) nu se marchează rulabil.
+
+
+### Livrarea zilnică, rulată de mână (grile-zilnice, tichetul 06)
+
+Skill-ul `livrare-zilnica` (`.claude/skills/livrare-zilnica/`) face o rulare: alege un modul, îl leagă de puncte, rescrie explicații cu `profesor` (un apel pe explicație), scrie până la 3 grile noi, trece lotul prin poarta de judecată și cea mecanică, rulează testele și deschide PR-ul în `main`. Alex îl cheamă și de mână (`livrarea zilnică`, `lotul de azi`); taskul programat (tichetul 11) îl cheamă singur. Pașii care cer serverul sunt marcați în skill „doar cu serverul” și se sar cât serverul nu e configurat.
+
+Partea mecanică stă în două comenzi, ca skill-ul să nu recalculeze nimic:
+
+```text
+node tools/livrare.mjs [--json] [--toate] [--root <dir>] [--data AAAA-LL-ZZ] [--teme <fișier>] [--refacut id,id]
+node tools/orb.mjs <AAAA-LL-ZZ> [id...] [--root <dir>] [--seed <text>]
+```
+
+**Alegerea modulului** (`tools/livrare.mjs`, teste: `tools/unit/livrare.test.mjs`). Un modul e **gata** când e legat de puncte, toate explicațiile lui sunt în forma nouă (au `Problema`) și fiecare punct are cel puțin 2 grile, dintre care una de nivel 2 sau 3 (`MIN_GRILE`; nivelul lipsă vine din `P.qctx`, ca în aplicație). Se aleg doar modulele P1–P3 cu grile și cu fișă cu puncte (fără Bonus, P4). Ordinea:
+
+1. **`refacut`**: modulul primului id din `--refacut` (itemii respinși cu motiv; lista vine de la server, tichetul 08).
+2. **`continuare`**: modulul lotului cel mai nou (`P.lots`), cât nu e gata, ca un modul să se termine înainte să treacă livrarea mai departe (și ca după ce legarea e scrisă în dosar, rularea următoare a comenzii să rămână pe același modul).
+3. **`modul`**: primul modul care nu e gata după prioritate (P1, apoi P2, apoi P3), apoi după nevoie (cât mai e de făcut: explicații vechi plus puncte sub prag; un modul nelegat are toate punctele de acoperit), apoi după ordinea din date. Livrarea nu vede progresul lui Alex, deci „nevoia” e a conținutului, nu a lui.
+4. **`tema`**: lista lui Alex, `.scratch/grile-zilnice/teme.md` (rânduri `- <modul>` sau `- <modul>:<punct>`; doar teme cu fișă și puncte, restul se raportează ca ignorate; un rând cu ` [lot AAAA-LL-ZZ]` e servit).
+5. **`nimic`**: „Nimic de făcut”.
+
+**Planul** al modulului ales (`plan` în `--json`): `legare` (modulul n-are `pt`; `nelegate` numără itemii fără `pt` / `kp`), `rescrieri` (explicațiile vechi, întâi cele de refăcut), `noi` (punctele cu cele mai puține grile, cu unghiul care lipsește: cod față de concept, nivelul 2 sau 3) și `idNoi` (de la `nextLotIds`). Bugetul: cel mult 8 itemi (`LOT_MAX`: rescrieri plus grile noi; legarea nu se numără) și cel mult 3 grile noi (`NEW_MAX`), rescrierile primele. Ce a scris deja rularea de azi (dosarul `src/loturi/<data>` din `--root`) se scade din buget, deci comanda se poate rula din nou după fiecare pas.
+
+**Poarta de judecată** (rezolvitorul orb, sursele) e în skill (`poarta-de-judecata.md`), nu în cod. `tools/orb.mjs` pregătește doar rezolvitorul: pe fiecare grilă nouă, promptul (întrebarea, codul și variantele amestecate cu litere, fără explicație, context sau modul) și cheia (litera corectă); promptul se dă unui subagent fără acces la depozit, iar cheia rămâne la cine rulează poarta.
+
+**Publicarea.** Un PR de lot nu atinge `docs/app`: după merge, PWA-ul se reconstruiește și se publică de un workflow GitHub Actions (README › Publicarea automată a PWA-ului), nu de server (Lambda nu rulează node).
+
+**Acceptarea în Telegram** (tichetul 08; `server/README.md` › Lotul în Telegram). După poarta mecanică și PR, jobul trimite lotul la server (`POST /delivery/batch`: numărul PR-ului și, pe item, felul, textul pentru Telegram și fișierele lui; contractul pe câmpuri în `.claude/skills/livrare-zilnica/server.md`). Alex primește un mesaj pe item, cu ✓ / ✗, și la final „Acceptă tot ce a rămas”. Un ✗ șterge fișierele itemului de pe ramura PR-ului (GitHub) și întreabă motivul (răspuns la mesaj; fără răspuns, respingerea rămâne fără motiv); itemul intră pe lista „de refăcut” (`GET /delivery/redo`), pe care rularea următoare o citește și o golește pentru itemii refăcuți. Când toți itemii sunt hotărâți, serverul face merge la PR cu commit de merge, sau închide PR-ul dacă n-a rămas niciun item, și spune „lotul se publică în câteva minute”. Dacă GitHub refuză merge-ul sau închiderea, lotul rămâne cu butonul „Reîncearcă publicarea” (și amintirea zilnică îl cere), nu dispare. Doar chat-ul lui Alex poate hotărî; eșecurile rulării ajung tot pe Telegram, într-un rând (`POST /delivery/failure`).
+
+**Un singur lot în așteptare** (tichetul 09). Cât un lot n-a primit răspuns, rularea zilnică nu face altul: cere amintirea (`POST /delivery/reminder`) și iese. Serverul trimite cel mult un mesaj pe zi calendaristică a României despre lotul deschis (lotul însuși e mesajul zilei lui, deci prima amintire vine a doua zi), cu „Acceptă tot ce a rămas”; **a treia** amintire e mesajul de oprire și pune livrarea pe `on: false`. Repornirea (butonul din aplicație sau `/porneste`) resetează numărul de amintiri; un lot hotărât între timp nu mai primește. Fără modul și fără temă, rularea trimite „Nimic de făcut” (`POST /delivery/nothing`) și livrarea se oprește singură. Progres › Livrarea zilnică arată „Lot în așteptare: data, n din m itemi nehotărâți, amintiri x din 3” (`GET /delivery` › `pending`), iar `/stare` îl spune și el.
+
+### Livrarea zilnică: taskul programat (grile-zilnice, tichetul 11)
+
+Taskul programat e ce face livrarea să pornească singură; restul lanțului (skill-ul, serverul, Telegram, amintirea, „Nimic de făcut”, publicarea) e descris mai sus și în `server/README.md`. Taskul nu e în repo: se creează pe claude.ai și se creează **ultimul**, după ce lanțul a mers de mână. Aici sunt doar ce trebuie știut despre el.
+
+- **Unde e**: un task programat pe claude.ai (în claude.ai: taskuri programate, „routines”), cu **sesiune nouă la fiecare rulare**, în **mediul cloud al acestui repo** (același mediu în care ai rulat proba de mână). Rulează zilnic la 11:40, ora României: cron `CRON_TZ=Europe/Bucharest 40 11 * * *` (fusul orar în expresie, deci ora de vară și de iarnă se schimbă singure). Alex îl poate crea din interfața claude.ai sau cerându-l unei sesiuni Claude Code din acest repo, care îl creează doar cu aprobarea lui.
+- **Promptul** (scurt; adresa serverului o scrie Alex în locul marcajului și **nu intră în repo**, la fel ca în aplicație):
+
+  ```text
+  Rulează livrarea zilnică de grile: cheamă skill-ul `livrare-zilnica` și urmează-l pas cu pas.
+  Serverul livrării e la <adresa serverului>.
+  Secretul livrării nu e în acest prompt: mediul îl adaugă singur cererilor către adresa de mai sus.
+  ```
+
+  Skill-ul face restul: citește comutatorul (`GET /delivery`), iese dacă livrarea e oprită sau dacă un lot așteaptă răspuns, altfel face lotul, deschide PR-ul și îl trimite la server (`.claude/skills/livrare-zilnica/server.md`).
+- **Secretul livrării** (`DELIVERY_SECRET`, cel dat lui `deploy.sh`) ajunge în mediul cloud ca **credențial de rețea** pentru adresa serverului: nu în prompt, nu în repo, nu într-o variabilă de mediu. Pașii lui Alex (doar el îi poate face): în claude.ai, meniul mediului cloud din bara de titlu a unei sesiuni › Edit › **Network secrets** (în aplicațiile neactualizate: „API credentials”) › adaugă un secret cu **host** = numele de gazdă al serverului (fără `https://` și fără cale), **antet** `Authorization`, **prefix** `Bearer` și **valoarea** = `DELIVERY_SECRET`. Proxy-ul mediului îl pune apoi în cererile către acel host; nu adăuga hostul și la „allowed hosts” (credențialul îl permite singur). O sesiune nouă îl preia, iar proxy-ul poate avea nevoie de un minut. Nu pune secretul în chat. Dacă primul apel spre server dă `401`, secretul nu e (încă) acolo sau nu e cel bun; rularea e atunci eșec, nu cere secretul.
+- **Cum se oprește**: din aplicație (Progres › Livrarea zilnică › „Oprește livrarea”) sau cu `/opreste` în Telegram; `/porneste` și `/stare` merg la fel. **Nu** din interfața claude.ai: taskul nu are API de pauză (ADR 0007), iar oprirea lui de acolo nu e calea hotărâtă. Cu livrarea oprită, rularea face doar `GET /delivery`, vede `on: false` și iese în câteva secunde, fără ramură, commit, PR sau mesaj. Livrarea se oprește singură și la a treia amintire fără răspuns sau la „Nimic de făcut”.
+- **Cum se retrage un lot**: ștergi dosarul `src/loturi/<dată>/` într-un PR (README › Loturile); `src/loturi/registru.json` rămâne, ca id-urile grilelor retrase să nu se refolosească. Progresul pe grilele retrase rămâne în stare ca intrare orfană, ignorată de aplicație (tichetul 01; `tools/test_orphans.py`). Taskul nu se schimbă la o retragere.
+- **Ordinea de pornire** (Alex):
+  1. **Proba de mână**: într-o sesiune din mediul cloud al repo-ului, `/livrare-zilnica`. Fără credențial rularea merge „fără server” (pașii serverului se sar): verifică alegerea modulului, porțile, testele și PR-ul.
+  2. **Credențialul** (pașii de mai sus), apoi o a doua probă de mână, acum cu serverul: lotul trebuie să ajungă pe Telegram. Aici se confirmă și că proxy-ul pune antetul pe cererile către server.
+  3. **Crearea taskului**, cu promptul și cron-ul de mai sus (ultima, după ce 1 și 2 au mers).
+  4. **Prima rulare programată**, urmărită de la cap la coadă (sesiunea ei, PR-ul, Telegram).
+- **Ce vezi când a mers**: pe Telegram vine câte un mesaj pe item, cu ✓ / ✗, și „Acceptă tot ce a rămas”, iar un PR nou din `livrare/<dată>` (sau ramura sesiunii) în `main` listează itemii; după ce hotărăști ultimul, serverul face merge și lotul apare în aplicație („Lotul de azi”) în câteva minute, după build-ul automat. Cu livrarea oprită nu vine nimic (sesiunea a ieșit la primul pas). Cu un lot în așteptare vine, cel mult o dată pe zi, amintirea. Un eșec vine ca un singur rând `⚠ Livrarea <data> a căzut la pasul …`; „Nimic de făcut: <motiv>” oprește livrarea până adaugi teme.
 
 ### Glosarul pentru începători (pionier: CI/CD)
 
@@ -291,6 +430,15 @@ ADR 0006: un secret pe persoană, deci un cont pe secret (glosarul: `CONTEXT.md`
 - Prompturile: `ivProfile()` (`ServerAccount.profileLine`: profilul, gol = fără linie) și `addrNote()` (`addressLine`: la `f`, cere acordurile la feminin) intră în intervievator (`ivHead`, `ivTurnPrompt`, `ivVerdictPrompt`), goluri (`gapLessonPrompt`, `gapAskPrompt`) și „Întreabă” (`Ask.create({ note })`). Jarvis le primește prin `PrepApp.summary()` (`name`, `address`, `addressLine`, `profile`): `forName` înlocuiește „Alex” cu numele persoanei în instrucțiuni, în descrierile funcțiilor, în `instruction` / `message` din răspunsurile lor și în mesajele aplicației (`call.say` / `interrupt`), dar nu în conținut (punctele, desfășurările), unde „Alex” e chiar Alex.
 - Teste: `node --test tools/unit/account.test.mjs`, testele de cont din `tools/unit/jarvis.test.mjs`, `python3 tools/test_account.py` și `cd server && python3 -m pytest tests/test_accounts.py`.
 
+### Livrarea zilnică (comutatorul)
+
+Grile-zilnice, tichetul 07 (ADR 0007, spec în `.scratch/grile-zilnice/`): un job programat pregătește zilnic un lot de grile, iar Alex îl acceptă din Telegram. Comutatorul care oprește sau pornește livrarea stă pe server (taskul programat nu se poate opri din afara claude.ai), în partiția contului `alex`.
+
+- **Server** (`server/README.md` › „Livrarea zilnică”): `GET /delivery` → `{ "on": true, "last_batch": null }` (îl citesc contul `alex` și jobul, cu secretul livrării); `POST /delivery` cu `{ "on": false }` (doar contul `alex`; alt cont sau secretul livrării: 403); webhook-ul Telegram `/telegram/webhook` (secretul din antetul `X-Telegram-Bot-Api-Secret-Token`, chat-ul lui Alex) cu `/opreste`, `/porneste` și `/stare`. Starea nu se șterge la `POST /events/purge`.
+- **Aplicație** (`src/delivery.js`, `ServerDelivery.create({ conn, fetch })`, în `LIB_FILES`; în `app.js`: `Dlv`, `vDelivery`, `dlvEnsure`): Progres › Livrarea zilnică arată starea („Pornită” / „Oprită”), data ultimului lot (sau „încă niciunul”) și butonul „Oprește livrarea” / „Pornește livrarea”. Apare doar cu serverul configurat și contul `alex` cunoscut (`Conn.configured() && Acct.known() && Acct.get().id === "alex"`; nu în artifact). Starea se citește de la server la fiecare deschidere a tabului Progres (o schimbare din Telegram se vede acolo), stă în `ui.dlv` și nu intră în `S`, jurnal, export sau brief.
+- **Lansare**: `deploy.sh` cere `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_CHAT_ID` și `DELIVERY_SECRET` toate patru (sau niciuna) și înregistrează webhook-ul după lansare. Pașii pentru Alex (BotFather, id-ul chat-ului, cele două secrete) sunt în `server/README.md`.
+- Teste: `node --test tools/unit/delivery.test.mjs`, `python3 tools/test_delivery.py` și `cd server && python3 -m pytest tests/test_delivery.py`.
+
 ### Exportul și ștergerea jurnalului
 
 Tichetul 09 (povestea 7 a specului „platforma”): datele rămân ale lui Alex. Doar în PWA (cu IndexedDB); artifactul păstrează vechiul „Exportă progresul” / „Importă” (text `S`), care merge neschimbat.
@@ -304,6 +452,10 @@ Tichetul 09 (povestea 7 a specului „platforma”): datele rămân ale lui Alex
 - **Brief**: `node export/make_brief.js <jurnal.json | progress.json> <out.md>` citește exportul de jurnal (`S` se calculează cu aceeași proiecție) sau exportul vechi `S`; același progres dă același brief pe amândouă.
 - Teste: `node --test tools/unit/export.test.mjs` (formatul, textul și lipsa secretului, validarea, importul fără dubluri și offline, export → ștergere → import = aceeași proiecție, epoca pe două dispozitive, „Retrimite”, brief), `python3 tools/test_export.py` (butoanele, fișierul descărcat, confirmarea în doi pași, al doilea dispozitiv), `cd server && python3 -m pytest` (`tests/test_purge.py`, pe memorie și moto).
 - **Neverificat pe serverul real (AWS)**: `POST /events/purge` pe DynamoDB real (testat doar pe moto), permisiunea IAM `dynamodb:BatchWriteItem` adăugată în `template.yaml` (nu s-a lansat), CORS pentru POST către `/events/purge` din browser (metodele GET și POST sunt deja permise) și o ștergere pe un jurnal mare (timpul funcției). Ștergerea nu e atomică (evenimentele și marcajele, apoi contorul, apoi epoca); în uz obișnuit, cu un singur utilizator, nu contează.
+
+## Publicarea automată a PWA-ului
+
+`docs/app` e un build comis (`npm run pages`), servit de GitHub Pages din `main`. Un lot acceptat din Telegram schimbă doar `src/loturi/` pe `main` (merge făcut de server), iar serverul nu poate construi PWA-ul, așa că workflow-ul `.github/workflows/pages.yml` face pasul care lipsea: la push în `main` cu modificări în `src/**`, `lib.mjs`, `build.mjs` sau `katas/**` (nu `docs/app/**`) rulează `node validate.mjs`, `node build.mjs`, `node --check dist/bundle-check.js` și `npm run pages`, iar dacă `docs/app` s-a schimbat face un commit cu `github-actions[bot]` direct în `main` (`"Publică PWA-ul (build automat)"`, fără trailer; permisiuni `contents: write`; un singur build o dată, prin `concurrency`). Nu se buclează: un commit făcut cu `GITHUB_TOKEN` nu pornește alte workflow-uri, iar `paths` nu cuprinde `docs/app/**`. Se poate porni și de mână (`workflow_dispatch`). Dacă `main` are protecție de ramură care interzice push direct, botul nu poate scrie: permite-i push-ul (sau lasă `npm run pages` manual). **Decizie nouă, de confirmat de Alex la îmbinarea PR-ului care adaugă workflow-ul** (e primul fișier din `.github/`).
 
 ## Publicare
 
@@ -321,7 +473,7 @@ Designul, deciziile și rezultatele probei de pe telefon: `docs/superpowers/spec
 - **Jetonul de la server** (platforma, tichetul 08; `server/README.md` are contractul `POST /live-token`). Cu serverul configurat (adresă + secret, introduse în Progres › Serverul (același card apare și în Jarvis) și păstrate în `localStorage`, cheia `onapsis-server-v1`, JSON `{url, secret}`), Jarvis nu mai are câmp pentru cheia Gemini: la pornire cere un jeton (`LiveToken`, înainte de microfon, deci fără semnal vezi „Fără conexiune la server” și nu apare nicio cerere de permisiune), iar `GeminiLive` deschide `BidiGenerateContentConstrained?access_token=` pe v1beta. `cfg.getToken()` se cheamă la pornire, la reconectare când jetonul ține mai puțin de `renewMs` (12 minute: o conexiune ține ~10 minute, deci cu un prag de 5 jetonul ar putea expira între două reconectări) și o singură dată când Gemini refuză jetonul curent. Reconectările la `goAway` merg cu același jeton și cu handle-ul de reluare. Cu un jeton NOU handle-ul vechi nu e documentat: dacă e refuzat, sesiunea repornește curat și anunță `restarted`; Jarvis retrimite contextul (lecția: următoarea bucată vine cu `recap` de la ultima bucată auzită, cu `continuare: true`; antrenamentul: modelul e trimis la `next_card`). La fel după o redeschidere (`reopened`). Proba pe API-ul real: `docs/probe-jeton-live.html`. Fără server configurat rămâne, ca rezervă veche, câmpul pentru cheia Gemini (`onapsis-gemini-v1`); după prima sesiune pornită cu serverul cheia veche se șterge din browser.
 - **PrepApp** (`window.PrepApp`, în `app.js`): `next`, `record` (aceeași logică ca `oralSave`, prin `recordOral`), `theory`, `summary`, `log`, iar pentru Lecție `sheet`, `lessonHeard`, `lessonDone`, `lessonRec`. Rândurile din istoric au `kind: "jarvis"`; cele de lecție au și `lesson: true`.
 - **Teste**: `tools/unit` (Node, câte un fișier pe modul), `tools/test_audio.py`, `tools/test_prepapp.py`, `tools/test_jarvis.py` (înlocuitorii din `tools/jarvis_fakes.js` se injectează prin `window.__jarvisFakes`).
-- **Publicare PWA**: `npm run build && npm run pages`, apoi commit și push. GitHub Pages servește `docs/app` din ramură (Settings › Pages › Deploy from a branch › `/docs`).
+- **Publicare PWA**: `npm run build && npm run pages`, apoi commit și push (sau, pentru un merge în `main` care atinge sursele, automat: README › Publicarea automată a PWA-ului). GitHub Pages servește `docs/app` din ramură (Settings › Pages › Deploy from a branch › `/docs`).
 
 ## Lecție (Jarvis explică o fișă)
 

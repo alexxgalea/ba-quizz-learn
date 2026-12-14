@@ -14,6 +14,34 @@ _Avoid_: utilizator (se confundă cu `user` din capabilitățile artifactului), 
 O temă a interviului (asyncio, OOP, pytest, frontend...), cu prioritatea ei, fișa, grilele și cardurile orale.
 _Avoid_: temă (în cod), capitol
 
+**Grilă**:
+O întrebare cu patru variante, dintre care una corectă, legată de unul sau mai multe puncte ale unui modul, cu explicația ei. E forma cu care Alex lucrează cel mai des și cea care pornește cel mai ușor.
+_Avoid_: întrebare (e și orală, și deschisă), quiz, MCQ (doar în cod)
+
+**Explicație**:
+Textul de sub o grilă, care te învață ideea pe care o testează grila: de ce e corectă varianta corectă și de ce greșește fiecare variantă greșită. Se scrie pentru cineva care n-a întâlnit încă ideea: pornește de la problemă și nu folosește cuvinte pe care nu le-a definit.
+_Avoid_: desfășurare (e a punctului), feedback, soluție
+
+**Corelație**:
+Legătura dintre o idee nouă și ceva pe care Alex îl știe deja, cu același mecanism, nu doar cu aceeași temă („`items = []` în corpul clasei e aceeași capcană ca valoarea implicită mutabilă”). Spune și unde nu mai ține. Dacă nu există una reală, nu se scrie niciuna.
+_Avoid_: legătură vagă, asociere, „seamănă cu”
+
+**Misiunea**:
+Motivul concret pentru care Alex învață acum. Fiecare explicație și fiecare corelație se raportează la ea. Se schimbă când se schimbă viața lui Alex, nu de la o lecție la alta.
+_Avoid_: scop (e câmpul unei explicații), obiectiv, țintă
+
+**Profil de cunoștințe**:
+Ce știe Alex solid, ce e nou pentru el și ce confuzii i-au fost corectate. Din el, o explicație știe de unde să pornească și cu ce să lege ideea nouă.
+_Avoid_: CV, nivel, istoric
+
+**Livrarea zilnică**:
+Procesul prin care, în fiecare zi, un modul primește explicații rescrise și grile noi: rularea, lotul, acceptarea lui de către Alex pe Telegram și publicarea. Alex o pornește și o oprește din aplicație.
+_Avoid_: taskuri zilnice (sarcinile sunt ale planului), job (e doar rularea), generare
+
+**Lot**:
+Grilele noi și explicațiile rescrise de o singură rulare a livrării zilnice, marcate cu data rulării. Trece întâi printr-o poartă automată, iar Alex acceptă sau respinge fiecare item; în aplicație intră doar ce a acceptat. Cel mult un lot așteaptă răspuns la un moment dat, iar un lot acceptat se poate retrage întreg.
+_Avoid_: batch, generare, grile AI
+
 **Indiciu de formă**:
 Ceva din forma variantelor unei grile care trădează răspunsul fără cunoștințe: varianta corectă mai lungă decât celelalte, un cuvânt absolut („mereu”, „niciodată”) doar în cele greșite. O grilă bună măsoară ce știe Alex, nu cât de bine citește forma variantelor.
 _Avoid_: tipar, pattern de răspuns

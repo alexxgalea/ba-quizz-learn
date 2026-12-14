@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import secrets
 import threading
 from dataclasses import dataclass, field
@@ -25,6 +26,38 @@ INITIAL_EPOCH = "0"
 
 def new_epoch() -> str:
     return secrets.token_hex(8)
+
+
+# Starea livrării zilnice de grile (grile-zilnice, tichetul 07), în partiția contului principal. Un articol cu `sk = "DLV"`:
+# `on` (comutatorul, pornit implicit) și `last_batch` (data ultimului lot, AAAA-LL-ZZ, sau None). Nu e jurnal: `purge` o lasă în pace.
+DELIVERY_DEFAULT: dict[str, Any] = {"on": True, "last_batch": None}
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def delivery_check(changes: dict[str, Any]) -> dict[str, Any]:
+    """Validează o schimbare a stării livrării (ridică ValueError) și o întoarce neschimbată."""
+    for key, value in changes.items():
+        if key == "on":
+            ok = isinstance(value, bool)
+        elif key == "last_batch":
+            ok = value is None or (isinstance(value, str) and bool(_DATE_RE.match(value)))
+        else:
+            ok = False
+        if not ok:
+            raise ValueError(f"starea livrării: {key} invalid")
+    return changes
+
+
+# Documentele livrării (tichetul 08), în aceeași partiție: `batch` (lotul în așteptare: PR-ul, itemii, hotărârile) și `redo`
+# (lista „de refăcut”: itemii respinși, cu motivul). Fiecare e un JSON cu o versiune: `doc_cas` scrie doar dacă versiunea
+# citită e încă cea de pe server, deci două apăsări de buton simultane nu se strivesc (cine pierde reia de la citire).
+DELIVERY_DOCS = ("batch", "redo")
+
+
+def doc_name_check(name: str) -> str:
+    if name not in DELIVERY_DOCS:
+        raise ValueError(f"documentul livrării necunoscut: {name!r}")
+    return name
 
 
 # Un răspuns Lambda sincron are cel mult 6 MB; rămânem mult sub.
@@ -74,6 +107,14 @@ class EventStore(Protocol):
         fără să crească. `cap <= 0` refuză mereu (comutator de urgență pentru AI)."""
         ...
 
+    def delivery_get(self) -> dict[str, Any]:
+        """Starea livrării zilnice: `{"on": bool, "last_batch": str | None}` (implicit pornită, fără lot)."""
+        ...
+
+    def delivery_update(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """Îmbină `changes` (doar `on` și `last_batch`; ValueError la altceva) și întoarce starea nouă. Nu se șterge la `purge`."""
+        ...
+
 
 def dump(event: dict[str, Any]) -> str:
     """Forma stocată: JSON compact. Evită tipurile DynamoDB (float devine Decimal)."""
@@ -120,6 +161,8 @@ class MemoryStore:
         self._ids: set[str] = set()
         self._ai_days: dict[str, int] = {}
         self._epoch = INITIAL_EPOCH
+        self._delivery: dict[str, Any] = dict(DELIVERY_DEFAULT)
+        self._docs: dict[str, tuple[int, str | None]] = {}
 
     def for_pk(self, pk: str) -> "MemoryStore":
         return MemoryStore()
@@ -135,6 +178,30 @@ class MemoryStore:
             self._ids = set()
             self._epoch = new_epoch()
             return PurgeResult(deleted, self._epoch)
+
+    def delivery_get(self) -> dict[str, Any]:
+        with self._lock:
+            return dict(self._delivery)
+
+    def delivery_update(self, changes: dict[str, Any]) -> dict[str, Any]:
+        delivery_check(changes)
+        with self._lock:
+            self._delivery.update(changes)
+            return dict(self._delivery)
+
+    def doc_get(self, name: str) -> tuple[int, Any]:
+        doc_name_check(name)
+        with self._lock:
+            version, raw = self._docs.get(name, (0, None))
+            return version, (None if raw is None else json.loads(raw))
+
+    def doc_cas(self, name: str, version: int, data: Any) -> bool:
+        doc_name_check(name)
+        with self._lock:
+            if self._docs.get(name, (0, None))[0] != version:
+                return False
+            self._docs[name] = (version + 1, None if data is None else dump(data))
+            return True
 
     def take_ai_slot(self, day: str, cap: int) -> bool:
         with self._lock:

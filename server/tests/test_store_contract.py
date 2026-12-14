@@ -111,3 +111,89 @@ def test_concurrent_distinct_submits_get_a_gapless_sequence(store):
     for b in batches:
         pos = [order.index(e["id"]) for e in b]
         assert pos == list(range(pos[0], pos[0] + 5))
+
+
+# ---- starea livrării zilnice (grile-zilnice, tichetul 07) ----------------------------------------------------
+
+
+def test_delivery_state_starts_on_with_no_batch(store):
+    assert store.delivery_get() == {"on": True, "last_batch": None}
+
+
+def test_delivery_update_merges_and_returns_the_new_state(store):
+    assert store.delivery_update({"on": False}) == {"on": False, "last_batch": None}
+    assert store.delivery_update({"last_batch": "2026-12-14"}) == {"on": False, "last_batch": "2026-12-14"}
+    assert store.delivery_get() == {"on": False, "last_batch": "2026-12-14"}
+    assert store.delivery_update({"last_batch": None}) == {"on": False, "last_batch": None}
+    assert store.delivery_update({"on": True})["on"] is True
+
+
+def test_delivery_update_refuses_what_it_does_not_know(store):
+    import pytest
+
+    for bad in ({"on": "yes"}, {"on": 1}, {"last_batch": "mâine"}, {"last_batch": 5}, {"other": 1}):
+        with pytest.raises(ValueError):
+            store.delivery_update(bad)
+    assert store.delivery_get() == {"on": True, "last_batch": None}
+
+
+def test_delivery_state_survives_a_purge_of_the_journal(store):
+    store.append([ev(1)])
+    store.delivery_update({"on": False, "last_batch": "2026-12-14"})
+    store.purge()
+    assert store.delivery_get() == {"on": False, "last_batch": "2026-12-14"}
+    store.append([ev(2)])
+    assert [e["id"] for e in store.read(0, 10).events] == ["e2"]  # starea nu intră în cursor
+
+
+def test_delivery_state_is_per_partition(store):
+    other = store.for_pk("u#ioana")
+    store.delivery_update({"on": False})
+    assert other.delivery_get()["on"] is True
+
+
+# ---- documentele livrării: lotul în așteptare și lista „de refăcut” (tichetul 08) -----------------------------
+
+
+def test_delivery_docs_start_empty_at_version_zero(store):
+    assert store.doc_get("batch") == (0, None)
+    assert store.doc_get("redo") == (0, None)
+
+
+def test_doc_cas_writes_only_when_the_version_is_still_current(store):
+    assert store.doc_cas("batch", 0, {"pr": 7, "items": [{"id": "oop-31", "n": "ț"}]}) is True
+    assert store.doc_get("batch") == (1, {"pr": 7, "items": [{"id": "oop-31", "n": "ț"}]})
+    assert store.doc_cas("batch", 0, {"pr": 8}) is False  # versiune veche: nimic nu se schimbă
+    assert store.doc_get("batch")[1]["pr"] == 7
+    assert store.doc_cas("batch", 1, {"pr": 9}) is True
+    assert store.doc_get("batch") == (2, {"pr": 9})
+    assert store.doc_cas("batch", 5, {"pr": 1}) is False
+    assert store.doc_get("redo") == (0, None)  # documentele sunt separate
+
+
+def test_doc_cas_with_none_empties_the_document_but_keeps_counting_versions(store):
+    store.doc_cas("redo", 0, [{"id": "a"}])
+    assert store.doc_cas("redo", 1, None) is True
+    assert store.doc_get("redo") == (2, None)
+    assert store.doc_cas("redo", 0, [{"id": "b"}]) is False
+    assert store.doc_cas("redo", 2, [{"id": "b"}]) is True
+    assert store.doc_get("redo") == (3, [{"id": "b"}])
+
+
+def test_doc_names_are_a_closed_list(store):
+    import pytest
+
+    for bad in ("DLB", "other", ""):
+        with pytest.raises(ValueError):
+            store.doc_get(bad)
+        with pytest.raises(ValueError):
+            store.doc_cas(bad, 0, {})
+
+
+def test_delivery_docs_survive_a_purge_and_are_per_partition(store):
+    store.doc_cas("batch", 0, {"pr": 7})
+    store.append([ev(1)])
+    store.purge()
+    assert store.doc_get("batch") == (1, {"pr": 7})
+    assert store.for_pk("u#ioana").doc_get("batch") == (0, None)
+    assert [e["id"] for e in store.read(0, 10).events] == []  # nu intră în jurnal

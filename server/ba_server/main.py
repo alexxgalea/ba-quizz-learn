@@ -18,7 +18,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import routers
-from .auth import require_secret
+from .auth import bearer, require_secret, same
+from .clock import ro_today
 from .config import Settings
 from .store import EventStore, PurgeInProgress
 
@@ -80,6 +81,8 @@ def create_app(
     app.state.store_for = _store_registry(settings, store)
     # Pentru /ai: ziua (UTC) a plafonului; testele dau una fixă. Clientul HTTP: `http_client.get_http`.
     app.state.today = today or _utc_today
+    # Pentru amintirea livrării (tichetul 09): ziua calendaristică a României; testele dau una fixă.
+    app.state.ro_today = ro_today
 
     # CORS în AWS: doar pe adresa funcției (template.yaml). Aici, doar pentru
     # rularea locală, când `LOCAL_CORS_ORIGIN` e setat; altfel aplicația nu pune
@@ -100,6 +103,9 @@ def create_app(
         try:
             require_secret(request)
         except HTTPException as denied:
+            # Rutele jobului (`/delivery/...`) au și secretul livrării: jobul își vede erorile de corp.
+            if request.url.path.startswith("/delivery") and same(bearer(request), settings.delivery_secret):
+                return await request_validation_exception_handler(request, exc)
             return JSONResponse({"detail": denied.detail}, status_code=denied.status_code)
         return await request_validation_exception_handler(request, exc)
 

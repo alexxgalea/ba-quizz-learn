@@ -28,6 +28,41 @@ Parameters:
     NoEcho: true
     Default: ""
     Description: Cheia DeepSeek pentru /ai, rezerva Gemini. Goală = sursa se sare. Nu se pune în repo.
+  TelegramBotToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 50
+    AllowedPattern: '^([0-9]{3,20}:[A-Za-z0-9_-]{20,100})?$'
+    Description: Tokenul botului Telegram (BotFather), pentru livrarea zilnică de grile (grile-zilnice, tichetul 07). Gol = serverul nu trimite nimic în Telegram. Nu se pune în repo.
+  TelegramWebhookSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 64
+    AllowedPattern: '^([A-Za-z0-9_-]{16,64})?$'
+    Description: Secretul webhook-ului Telegram, verificat în antetul X-Telegram-Bot-Api-Secret-Token (Telegram acceptă doar A-Z a-z 0-9 _ -). Gol = webhook-ul refuză tot. Nu se pune în repo.
+  TelegramChatId:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 20
+    AllowedPattern: '^(-?[0-9]{1,19})?$'
+    Description: Id-ul chat-ului lui Alex cu botul; singurul chat care poate da comenzi. Gol = webhook-ul refuză tot.
+  DeliverySecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 64
+    AllowedPattern: '^([\x21-\x7e]{32,64})?$'
+    Description: Secretul livrării, doar pentru jobul programat (citește comutatorul; nu e secretul unui cont). Gol = jobul nu are acces. Nu se pune în repo.
+  DeliveryGithubToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 100
+    AllowedPattern: '^([A-Za-z0-9_]{20,100})?$'
+    Description: Tokenul GitHub al livrării (tichetul 08), fine-grained, cu drept doar pe acest repo - Contents și Pull requests, citire și scriere, nimic altceva. Șterge fișierele unui item respins și face merge sau închide PR-ul. Gol = serverul refuză lotul. Nu se pune în repo.
   AiDailyCap:
     Type: Number
     Default: 300
@@ -93,6 +128,13 @@ Resources:
           GEMINI_API_KEY: !Ref GeminiApiKey
           DEEPSEEK_API_KEY: !Ref DeepseekApiKey
           AI_DAILY_CAP: !Ref AiDailyCap
+          # Livrarea zilnică de grile (tichetul 07). Toate cinci la un loc încap sub 4 KB, cât e limita pentru toate
+          # variabilele unei funcții Lambda (vezi MaxLength mai sus și test_template.py).
+          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
+          TELEGRAM_WEBHOOK_SECRET: !Ref TelegramWebhookSecret
+          TELEGRAM_CHAT_ID: !Ref TelegramChatId
+          DELIVERY_SECRET: !Ref DeliverySecret
+          DELIVERY_GITHUB_TOKEN: !Ref DeliveryGithubToken
       Policies:
         - Statement:
             - Effect: Allow

@@ -33,7 +33,7 @@ async def main():
             more: !!document.querySelector('[data-a=xp-more]'), terms: [...document.querySelectorAll('#fb .term')].map(e => e.textContent) })""")
         print("collapsed:", json.dumps(s1, ensure_ascii=False))
         await pg.screenshot(path=str(SHOTS / "x1-collapsed.png"))
-        await pg.click('[data-a="xp-more"]'); await pg.wait_for_timeout(150)
+        if await pg.query_selector('[data-a="xp-more"]'): await pg.click('[data-a="xp-more"]'); await pg.wait_for_timeout(150)
         await pg.click('[data-a="xp-intv"]'); await pg.wait_for_timeout(100)
         await pg.click('[data-a="xp-ver"]'); await pg.wait_for_timeout(100)
         s2 = await pg.evaluate("""() => ({ heads: [...document.querySelectorAll('#fb .xp-h')].map(e => e.textContent), code: document.querySelectorAll('#fb pre.code').length,

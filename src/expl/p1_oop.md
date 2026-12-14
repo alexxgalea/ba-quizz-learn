@@ -89,54 +89,80 @@ Varianta greșită C: Un `@classmethod` se poate apela și pe instanță: `obj.f
 Varianta greșită D: Asta e o metodă obișnuită, care primește `self`. Un `@classmethod` primește clasa, nu o instanță anume.
 
 ### oop-04
-Pe scurt: `TypeError: unhashable type: 'Rule'`: un dataclass cu `eq=True` și fără `frozen=True` are `__hash__ = None`.
-Scop: Știi de ce un obiect mutabil cu egalitate de valoare nu poate fi pus într-un `set` sau folosit drept cheie de `dict`.
-Mecanism: Dataclass-ul generează `__eq__`, care compară câmpurile. Dacă obiectul ar fi și mutabil și hash-uit, modificarea unui câmp după ce intră în `set` i-ar schimba hash-ul, iar setul nu l-ar mai găsi. De aceea Python pune `__hash__ = None`.
-Pas cu pas:
-```text
-@dataclass -> eq=True, frozen=False
-  -> __eq__ generat
-  -> __hash__ = None
-{Rule(...)} -> hash() -> TypeError
-@dataclass(frozen=True)
-  -> __hash__ din câmpuri
-```
-Aplicare:
+Pe scurt: `TypeError: unhashable type: 'Rule'`. Setul nici nu apucă să se creeze.
+Problema: Ai reguli de detecție, fiecare cu un nume, și le pui într-un `set`, ca să vezi repede dacă ai mai întâlnit una. Ai scris doar `@dataclass` și un câmp, iar programul se oprește chiar pe rândul care construiește setul.
+Analogie: O garderobă cu numere. Ecusonul tău (câmpurile) hotărăște numărul cuierului (hash-ul): două ecusoane identice duc la același cuier. Dacă ți-ai putea rescrie ecusonul după ce ai lăsat haina (obiect care se schimbă), numărul s-ar schimba, iar haina n-ar mai fi pe cuierul unde o cauți (setul nu mai găsește obiectul). De aceea garderobiera refuză ecusoanele care se pot rescrie (`__hash__ = None`) și primește unul laminat (`frozen=True`). Analogia se oprește aici: garderobiera ar vedea că rescrii ecusonul, dar Python nu verifică ce faci cu un obiect după ce a intrat în set.
+Cuvinte:
+- set: colecție fără dubluri, care găsește un element repede după hash-ul lui
+- hash: un număr calculat din obiect, cu `hash(obj)`; setul îl folosește ca să știe unde să caute
+- `__eq__`: metoda care spune când două obiecte sunt egale, la `a == b`
+- dataclass: o clasă la care Python scrie singur `__init__`, `__repr__` și `__eq__`, din câmpurile declarate
+- frozen: un dataclass ale cărui câmpuri nu se mai pot schimba după creare
+Cum merge:
+1. `@dataclass` scrie `__eq__`, deci două `Rule` cu același `name` sunt egale.
+2. Regula din Python: două obiecte egale trebuie să aibă același hash, deci hash-ul ar trebui calculat din aceleași câmpuri.
+3. Câmpurile se pot schimba, iar un hash calculat din ele s-ar schimba și el: setul n-ar mai găsi obiectul.
+4. Așa că Python pune `__hash__ = None`, iar `{Rule(...)}` cere hash-ul elementului și primește `TypeError`.
+5. `@dataclass(frozen=True)` blochează câmpurile, iar Python scrie `__hash__` din ele.
+Exemplu: Varianta reparată:
 ```python
 @dataclass(frozen=True)
 class Rule:
     name: str
+
+r = Rule("brute-force")
+seen = {r}
+r in seen  # → True
 ```
-Legătură: Același principiu ca la `__eq__` scris de mână (cardul cu `Finding`): obiectele egale trebuie să aibă același hash.
-Limită: `unsafe_hash=True` forțează un `__hash__` pe un obiect mutabil. Merge doar dacă ești sigur că nu modifici câmpurile după ce obiectul e într-un set.
-La interviu: „Un dataclass compară după valoare, dar fără `frozen=True` nu e hashable, pentru că un obiect mutabil și-ar putea schimba hash-ul în set. Pentru set sau chei de dict îl fac `frozen`.”
-Verificare: Faci `Rule` `frozen=True` și încerci `r.name = "x"`. Ce se întâmplă?
-Răspuns verificare: `dataclasses.FrozenInstanceError`. Imutabilitatea e chiar ce face hash-ul sigur.
 Varianta greșită B: Setul nu se poate crea: hash-ul elementului e cerut la construcție și aruncă. Implicit, `__hash__` e `None`.
 Varianta greșită C: Setul nu apucă să existe, deci nu poate fi gol. `__eq__` generat nu scoate nimic din set; contează `__hash__`, care lipsește.
 Varianta greșită D: Atributul `__hash__` există, dar e `None`, iar apelul lui dă `TypeError`, nu `AttributeError`. `name` e setat de `__init__` generat.
+Legătură: În Django, `Model.__eq__` compară cheia primară, iar `__hash__` e `hash(pk)`: același mecanism, hash-ul vine din câmpurile care hotărăsc egalitatea. Un model fără cheie primară dă `TypeError: Model instances without primary key value are unhashable`. Cardul oral `O-SNP-OOP3` (`Finding`) e aceeași greșeală, scrisă de mână: `__eq__` fără `__hash__`. Unde nu ține: un model Django se poate schimba, dar hash-ul lui vine doar din `pk`, pe care nu-l schimbi după salvare.
+Cum o spui: „Un dataclass compară după valoare, dar fără `frozen=True` nu e hashable, pentru că un obiect mutabil și-ar putea schimba hash-ul în set. Pentru set sau chei de dict îl fac `frozen`.”
+Verificare: Faci `Rule` `frozen=True` și încerci `r.name = "x"`. Ce se întâmplă?
+Răspuns verificare: `dataclasses.FrozenInstanceError`. Imutabilitatea e chiar ce face hash-ul sigur.
+Citește:
+- [Python docs: dataclasses (regulile pentru `__hash__`)](https://docs.python.org/3/library/dataclasses.html)
+- [Python docs: `object.__hash__`](https://docs.python.org/3/reference/datamodel.html#object.__hash__)
 
 ### oop-05
-Pe scurt: Afișează `ABBase`: `super()` cheamă următoarea clasă din MRO, nu neapărat părintele direct.
-Scop: Înțelegi moștenirea multiplă și de ce mixin-urile cooperative funcționează doar dacă fiecare cheamă `super()`.
-Mecanism: MRO pentru `C`, calculat cu C3, e `C → A → B → Base → object`. `C().hi()` găsește `A.hi`. În `A`, `super().hi()` caută după `A` în MRO-ul lui `C`, deci găsește `B.hi`, care cheamă `Base.hi`.
-Pas cu pas:
-```text
-C.__mro__: C, A, B, Base, object
-C().hi() -> A.hi
-  super() după A -> B.hi
-    super() după B -> Base.hi
-"A" + "B" + "Base" = "ABBase"
+Pe scurt: Afișează `ABBase`: `super()` din `A` cheamă următoarea clasă din ordinea obiectului, adică `B`, nu părintele scris în cod, `Base`.
+Problema: `Base` are o metodă `hi`. `A` și `B` o extind, fiecare adaugă litera lui și cheamă `super().hi()`. Apoi scrii `class C(A, B)` și te aștepți la `ABase`, fiindcă `A` moștenește din `Base`. Programul afișează `ABBase`, iar litera lui `B` apare fără să fi chemat-o nimeni pe nume.
+Analogie: Un dosar trece printr-o linie de birouri, cu o fișă de predare lipită pe el. Fiecare birou își face partea și trimite dosarul „la următorul de pe fișă”; nu ține minte pe cine știa el că urmează. Maparea: biroul = clasa, dosarul = obiectul, fișa = MRO-ul obiectului (`C.__mro__`), „următorul de pe fișă” = `super()`. Fișa e lipită pe dosar, nu pe birou: același birou `A` trimite un dosar-`C` la `B`, dar un dosar-`A` direct la `Base`. Analogia se oprește aici: fișa nu o scrie nimeni de mână, ci Python o calculează din bazele clasei.
+Cuvinte:
+- moștenire multiplă: o clasă cu mai mulți părinți, ca în `class C(A, B)`
+- MRO (method resolution order): lista claselor în ordinea în care Python caută o metodă; o vezi cu `C.__mro__`
+- C3: algoritmul care construiește MRO-ul; păstrează ordinea bazelor din `class C(A, B)`
+- `super()`: cere metoda din clasa care vine imediat după cea curentă în MRO-ul obiectului, nu din „părintele” scris în cod
+- `object`: rădăcina oricărei clase în Python; stă ultima în orice MRO
+Cum merge:
+1. `class C(A, B)` are doi părinți. Python îi pune într-o listă, MRO-ul lui `C`: `C, A, B, Base, object`.
+2. `C().hi()`: `C` nu definește `hi`, deci Python caută în MRO și găsește primul `A.hi`. Acesta întoarce `"A" + super().hi()`.
+3. `super()` din `A` se uită în MRO-ul obiectului, care e un `C`, imediat după `A`. Acolo e `B`, nu `Base`.
+4. `B.hi` întoarce `"B" + super().hi()`. După `B` în MRO vine `Base`.
+5. `Base.hi` întoarce `"Base"`. Se adună `"A" + "B" + "Base"`.
+6. `Base` apare o singură dată în MRO, deci rulează o singură dată, deși îl moștenesc și `A`, și `B`.
+Exemplu: Același `A.hi`, două obiecte diferite. Pe un `A` simplu, următorul din MRO e `Base`.
+```python
+[c.__name__ for c in C.__mro__]
+# → ['C', 'A', 'B',
+#    'Base', 'object']
+C().hi()  # → 'ABBase'
+A().hi()  # → 'ABase'
+class C2(B, A): pass
+C2().hi()  # → 'BABase'
 ```
-Aplicare: Pentru mixin-uri (logging, retry, audit) fiecare metodă cheamă `super()`, ca lanțul să treacă prin toate clasele.
-Legătură: Class-based views din Django și DRF combină mixin-uri (`LoginRequiredMixin`, `ListModelMixin`) exact pe acest mecanism.
-Limită: Moștenirea multiplă adâncă e greu de urmărit. În cod de aplicație, compoziția e de obicei mai clară.
-La interviu: „`super()` urmează MRO-ul obiectului, nu clasa părinte scrisă în cod. La moștenire multiplă, MRO-ul e liniarizat cu C3 și îl văd în `__mro__`; de aceea mixin-urile cheamă mereu `super()`.”
-Verificare: Dacă `B.hi` returnează doar `"B"`, fără `super()`, ce afișează `C().hi()`?
+Varianta greșită B: Ai citit `super()` ca „părintele meu”. Pentru un `A` luat singur chiar așa e (`A().hi()` dă `ABase`), dar obiectul de aici e un `C`, iar în MRO-ul lui `C` după `A` vine `B`. `B` ar fi sărit doar dacă `A.hi` ar chema `Base.hi(self)` pe nume.
+Varianta greșită C: Ai presupus că `A` și `B` își cheamă fiecare părintele, deci `Base` rulează de două ori. `Base` stă o singură dată în MRO, iar lanțul trece o singură dată prin fiecare clasă.
+Varianta greșită D: Ai pus `B` primul. MRO-ul păstrează ordinea din `class C(A, B)`: `A` vine înaintea lui `B`, deci `A.hi` rulează primul. `BABase` ar ieși din `class C(B, A)`.
+Legătură: În Django, `LoginRequiredMixin.dispatch` verifică utilizatorul și apoi cheamă `super().dispatch(...)`. De aceea documentația cere ca mixin-ul să fie „at the leftmost position” în `class MyView(LoginRequiredMixin, View)`: așa îi vine rândul primul în MRO, iar apoi lanțul merge mai departe. Același mecanism: fiecare clasă își face partea și cheamă `super()`. Unde nu ține: un mixin care uită `super()` nu dă nicio eroare, doar oprește lanțul; vezi OOP-13 pentru același `super()` uitat, în `__init__`.
+Cum o spui: „`super()` urmează MRO-ul obiectului, nu clasa părinte scrisă în cod. La moștenire multiplă, MRO-ul e construit cu C3 și îl văd în `__mro__`; de aceea mixin-urile cheamă mereu `super()`.”
+Verificare: Dacă `B.hi` întoarce doar `"B"`, fără `super()`, ce afișează `C().hi()`?
 Răspuns verificare: `AB`. Lanțul se oprește la `B`, deci `Base.hi` nu mai e apelat.
-Varianta greșită B: Ar fi corect dacă `super()` din `A` ar merge direct la `Base`. În MRO-ul lui `C`, după `A` vine `B`.
-Varianta greșită C: `Base.hi` e apelat o singură dată. C3 pune fiecare clasă o singură dată în MRO, chiar dacă e moștenită pe două căi.
-Varianta greșită D: Ordinea bazelor contează: `C(A, B)` pune `A` înaintea lui `B`, deci `A.hi` rulează primul.
+Citește:
+- [Python docs: super()](https://docs.python.org/3/library/functions.html#super)
+- [Python docs: The Python 2.3 method resolution order](https://docs.python.org/3/howto/mro.html)
+- [Django docs: LoginRequiredMixin](https://docs.djangoproject.com/en/5.2/topics/auth/default/)
 
 ### oop-06
 Pe scurt: `TypeError` la `Slack()`: o clasă care nu implementează toate metodele abstracte ale unui ABC nu poate fi instanțiată.
@@ -251,31 +277,43 @@ Varianta greșită D: Moștenirea multiplă nu cere `__new__`; ordinea apelurilo
 
 ### oop-10
 Pe scurt: `ValueError` chiar la definirea clasei: dataclass-ul refuză `list` ca valoare implicită. Corect: `field(default_factory=list)`.
-Scop: Recunoști capcana valorii implicite mutabile și forma corectă în dataclass-uri.
-Mecanism: Valoarea implicită e evaluată o singură dată, la definire, deci ar fi împărțită de toate instanțele. Dataclass-ul detectează `list`, `dict` și `set` și oprește definirea. `default_factory` cheamă `list()` la fiecare instanță nouă.
-Pas cu pas:
-```text
-findings: list = []
-  -> ValueError (mutable default)
-findings: list = field(
-  default_factory=list)
-  -> Report() -> list() nouă
-```
-Aplicare:
+Problema: Faci un `Report` cu `@dataclass` și scrii `findings: list = []`, ca fiecare raport să pornească cu lista goală. Câmpul arată ca oricare altul. Python refuză însă clasa înainte să existe vreun raport, cu `ValueError` pe rândul cu lista.
+Analogie: Un formular tipărit are câmpul „Observații” deja completat cu un caiet, iar fotocopiezi formularul pentru fiecare angajat. Caietul n-a fost copiat: toate formularele arată spre același caiet, iar o observație scrisă de unul apare la toți. Soluția e să nu pui caietul în formular, ci instrucțiunea „ia un caiet nou”. Maparea: formularul = clasa, copia lui = instanța, caietul = lista, instrucțiunea = `default_factory`. Analogia se oprește aici: formularul nu observă singur că pui un caiet; dataclass-ul doar ghicește, după un semn (obiectul nu are hash).
+Cuvinte:
+- valoare implicită: ce primește un câmp când nu i-o dai la creare
+- mutabil: care se schimbă pe loc; `append` modifică aceeași listă, nu face una nouă
+- atribut de clasă: o variabilă din corpul clasei; e una singură, văzută prin toate instanțele
+- dataclass: o clasă la care Python scrie singur `__init__`, `__repr__` și `__eq__`, din câmpurile declarate
+- hash: numărul calculat din obiect, cu `hash(obj)`; listele, dict-urile și set-urile nu au hash, deci sunt „nehashable”
+- `default_factory`: o funcție pe care dataclass-ul o cheamă la fiecare instanță nouă, ca să facă valoarea implicită
+Cum merge:
+1. Valoarea implicită a unui câmp devine un atribut al clasei. Se evaluează o singură dată, când Python definește clasa.
+2. `__init__` generat pune acea valoare în `self.findings`, deci toate instanțele primesc același obiect `list`.
+3. Dataclass-ul nu poate afla dacă un obiect oarecare se schimbă. Folosește o aproximare: o valoare nehashable e socotită mutabilă. Lista nu are hash, deci clasa e refuzată imediat, cu `ValueError`. (Așa e din Python 3.11; înainte dataclass-ul verifica doar tipurile `list`, `dict` și `set`.)
+4. Repararea: `findings: list = field(default_factory=list)`. La fiecare `Report()` dataclass-ul cheamă `list()`, deci fiecare raport are lista lui.
+5. Aproximarea are o gaură: o instanță a unei clase obișnuite (fără `__eq__` propriu) are hash, deci trece de verificare, iar toate rapoartele ar împărți acea instanță.
+Exemplu: Cu `default_factory`, fiecare raport are lista lui.
 ```python
 @dataclass
 class Report:
     findings: list = field(
         default_factory=list)
+
+a, b = Report(), Report()
+a.findings.append("x")
+b.findings  # → []
 ```
-Legătură: E aceeași capcană ca `def f(x=[])` (PY-01) și ca atributul de clasă comun (OOP-01).
-Limită: Din 3.11, verificarea respinge orice valoare implicită nehashable (aproximare pentru „mutabil”), nu doar `list`, `dict` și `set`. O instanță a unei clase proprii e hashable implicit, deci trece de verificare și ar fi împărțită între instanțe.
-La interviu: „O valoare implicită se evaluează o dată, deci o listă ar fi comună tuturor instanțelor. Dataclass-ul o refuză, iar eu folosesc `field(default_factory=list)`.”
-Verificare: Ce face `field(default_factory=dict)` la fiecare `Report()`?
-Răspuns verificare: Cheamă `dict()` și dă fiecărui raport un dicționar nou, propriu.
-Varianta greșită B: Asta s-ar întâmpla cu un atribut de clasă obișnuit, în afara unui dataclass. Dataclass-ul oprește exact acest caz, cu `ValueError`.
-Varianta greșită C: Nu se copiază nimic: valoarea implicită se evaluează o singură dată. Fără `default_factory`, dataclass-ul aruncă eroare.
-Varianta greșită D: Eroarea apare la definirea clasei, nu la prima instanțiere, și e `ValueError`. `findings` are valoare implicită, deci nu lipsește.
+Varianta greșită B: Asta e riscul real, și chiar se întâmplă cu un atribut de clasă obișnuit (`class C: x = []`) sau cu `def f(x=[])`. Dataclass-ul tocmai îl oprește: dă `ValueError` înainte să existe vreun raport.
+Varianta greșită C: Valoarea implicită nu se copiază: se evaluează o singură dată, iar toate instanțele ar primi același obiect. O listă nouă la fiecare instanță aduce doar `default_factory`.
+Varianta greșită D: Un câmp cu valoare implicită nu e obligatoriu la `Report()`. Eroarea apare mai devreme, la definirea clasei, și e `ValueError`, nu `TypeError`.
+Legătură: Django are aceeași grijă pentru câmpurile de model: `JSONField(default={})` primește avertismentul `fields.E010` („default should be a callable instead of an instance so that it's not shared between all field instances”), iar reparația e `default=dict`. Același mecanism: un obiect creat o dată, văzut de toate instanțele. Unde nu ține: Django doar avertizează (`manage.py check`) și verifică „nu e callable”, nu „nu are hash”. Aceeași capcană: PY-01 (`def f(x=[])`) și OOP-01 (lista din corpul clasei). În C++, un inițializator de membru (`std::vector<int> findings{…};`) se evaluează la fiecare obiect nou, deci capcana nu există. Unde nu ține: Python evaluează valoarea implicită o singură dată, la definirea clasei.
+Cum o spui: „O valoare implicită se evaluează o dată, deci o listă ar fi comună tuturor instanțelor. Dataclass-ul o refuză cu `ValueError`, iar eu folosesc `field(default_factory=list)`.”
+Verificare: Într-un dataclass scrii `owner: Owner = Owner()`, unde `Owner` e o clasă obișnuită, fără `__eq__`. Primești `ValueError`?
+Răspuns verificare: Nu. O instanță obișnuită are hash, deci trece de verificare, dar toate rapoartele împart același `Owner`. Corect: `field(default_factory=Owner)`.
+Citește:
+- [Python docs: dataclasses, mutable default values](https://docs.python.org/3/library/dataclasses.html#mutable-default-values)
+- [Django docs: verificările pentru câmpuri (fields.E010)](https://docs.djangoproject.com/en/5.2/ref/checks/)
+- [C++ draft: Initializing bases and members](https://eel.is/c++draft/class.base.init)
 
 ### oop-11
 Pe scurt: Instanțe fără `__dict__`: mai puțină memorie, iar atributele noi, nedeclarate, sunt interzise.
@@ -329,31 +367,40 @@ Varianta greșită D: Performanța nu e problema: o excepție aruncată rar cost
 
 ### oop-13
 Pe scurt: `AttributeError`: `Scanner.__init__` nu cheamă `super().__init__()`, deci `ready` nu e setat niciodată.
-Scop: Știi că un `__init__` suprascris înlocuiește complet pe cel al părintelui.
-Mecanism: `Scanner("h1")` rulează doar `Scanner.__init__`. Python nu cheamă automat `Base.__init__`. Atributul `ready` nu există, deci citirea lui aruncă.
-Pas cu pas:
-```text
-Scanner("h1")
--> Scanner.__init__: self.host
-   (Base.__init__ nu rulează)
-.ready -> AttributeError
-fix: super().__init__() în Scanner
-```
-Aplicare:
+Problema: `Base` pune `self.ready = True` în `__init__`. `Scanner` extinde `Base`, dar are nevoie de un `host`, așa că își scrie propriul `__init__`. `Scanner("h1")` merge fără nicio eroare. Abia când citești `.ready` programul cade cu `AttributeError`: atributul pe care îl credeai moștenit nu există.
+Analogie: Un angajat nou trece prin onboarding. Firma are un onboarding general (cardul de acces) și departamentul are unul al lui. Dacă departamentul își scrie procedura proprie și nu scrie „la început, fă și onboardingul general”, angajatul nu primește cardul, iar asta se vede abia la prima ușă. Maparea: onboardingul = `__init__`, departamentul = subclasa, „fă și onboardingul general” = `super().__init__()`, cardul = atributul `ready`. Analogia se oprește aici: în Python „fă și pe cel general” e un apel obișnuit, pe care îl poți pune oriunde în corp, de obicei primul, iar lipsa lui nu oprește nimic.
+Cuvinte:
+- `__init__`: metoda care pune atributele inițiale pe obiect; Python o cheamă după ce obiectul a fost creat
+- subclasă: clasă care moștenește de la alta; `class Scanner(Base)`
+- suprascriere: o metodă cu același nume în subclasă; Python o alege pe ea, nu pe cea din clasa de deasupra
+- `super()`: obiectul prin care chemi metoda din clasa de deasupra
+- atribut: o valoare ținută pe obiect, ca `self.ready`
+Cum merge:
+1. `Scanner("h1")` cere `__init__`. Python îl caută întâi în `Scanner` și îl găsește acolo.
+2. Python se oprește la prima potrivire. `Base.__init__` rămâne în clasa `Base`, nechemat.
+3. `Scanner.__init__` setează doar `self.host`. Obiectul se creează fără eroare.
+4. Nimeni n-a setat `ready`. Atributul nu există (nu e `None`), deci citirea lui ridică `AttributeError`.
+5. Reparația: `super().__init__()` în `Scanner.__init__`, de obicei primul rând. Documentația Python cere asta explicit: `__init__` al subclasei „must explicitly call” pe cel al bazei.
+Exemplu: Cu apelul în `Scanner.__init__`, `Base` își pune atributul.
 ```python
 class Scanner(Base):
     def __init__(self, host):
         super().__init__()
         self.host = host
+
+Scanner("h1").ready  # → True
 ```
-Legătură: În Django, un `save()` suprascris fără `super().save()` nu mai salvează nimic, din exact același motiv.
-Limită: La moștenire multiplă, `super().__init__(**kwargs)` trebuie să transmită mai departe argumentele, ca fiecare clasă din MRO să le primească pe ale ei.
-La interviu: „Un `__init__` suprascris îl înlocuiește pe al părintelui; dacă vreau și inițializarea lui, apelez explicit `super().__init__()`, de obicei primul.”
+Varianta greșită B: Ai presupus că `Base.__init__` rulează singur, fiindcă `Scanner` moștenește de la `Base`. Moștenirea te ajută doar când subclasa nu are propriul `__init__`. Aici are, iar el îl înlocuiește pe cel din `Base`.
+Varianta greșită C: Un atribut care n-a fost niciodată setat nu valorează `None`: nu există. `None` ar apărea doar dacă cineva ar scrie `self.ready = None`.
+Varianta greșită D: Apelul `Scanner("h1")` se potrivește exact cu `Scanner.__init__(self, host)`, deci crearea merge. Eroarea vine mai târziu, la citirea lui `ready`.
+Legătură: În Django, un `save()` suprascris fără `super().save()` nu mai salvează nimic. Documentația spune: „If you forget to call the superclass method, the default behavior won't happen and the database won't get touched.” Același mecanism: metoda suprascrisă o înlocuiește pe cea din bază, iar baza rulează doar dacă o chemi. Unde nu ține: la `save()` nu cade nimic cu eroare, doar datele nu ajung în baza de date. Același `super()` uitat rupe lanțul de la OOP-05. În C++, constructorul bazei rulează singur, înaintea celui din derivată: dacă nu-l numești, se cheamă cel implicit, iar fără unul implicit codul nu compilează. Unde nu ține: Python nu cheamă niciodată singur `Base.__init__`, iar uitat, nu dă nicio eroare la creare.
+Cum o spui: „Un `__init__` suprascris îl înlocuiește pe al părintelui; dacă vreau și inițializarea lui, apelez explicit `super().__init__()`, de obicei primul.”
 Verificare: Dacă `Scanner` nu definește deloc `__init__`, ce se întâmplă la `Scanner("h1")`?
 Răspuns verificare: Se apelează `Base.__init__`, care nu primește `host`, deci aruncă `TypeError` pentru argumentul în plus.
-Varianta greșită B: Ar fi corect doar dacă `Base.__init__` ar rula. Nu rulează, pentru că `Scanner` și-a definit propriul `__init__`.
-Varianta greșită C: Un atribut nesetat nu valorează `None`: pur și simplu nu există.
-Varianta greșită D: Constructorul primește exact argumentul cerut de `Scanner.__init__`, deci crearea merge; eroarea apare la citirea lui `ready`.
+Citește:
+- [Python docs: object.__init__](https://docs.python.org/3/reference/datamodel.html#object.__init__)
+- [Django docs: Overriding predefined model methods](https://docs.djangoproject.com/en/5.2/topics/db/models/#overriding-predefined-model-methods)
+- [C++ draft: Initializing bases and members](https://eel.is/c++draft/class.base.init)
 
 ### oop-14
 Pe scurt: Fiecare regulă e o clasă sau o funcție cu aceeași interfață, înregistrată într-o listă pe care motorul o parcurge.
