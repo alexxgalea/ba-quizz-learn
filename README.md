@@ -62,6 +62,8 @@ node validate.mjs            # verifică tot; trebuie să se termine cu „OK”
 node build.mjs               # produce dist/pregatire-onapsis.html
 node --check dist/bundle-check.js
 node tools/lotids.mjs oop 3        # următoarele id-uri libere pentru grile noi dintr-un lot (vezi „Loturile”)
+node tools/livrare.mjs --toate     # modulul și planul rulării zilnice de azi (vezi „Loturile › Livrarea zilnică, rulată de mână”)
+node tools/orb.mjs 2026-12-14      # promptul rezolvitorului orb și cheia, pe grilele noi ale unui lot
 python3 tools/test_lot.py          # un lot de probă pe ecran și retragerea lui (copie temporară a surselor; nu atinge src/loturi)
 python3 tools/test_lot_plan.py     # „Lotul de azi” în planul de întreținere, cu „azi” fixat (același lot de probă, copie temporară)
 node tools/tagpoints.mjs asyncio   # propune legăturile item–punct pentru un modul (doar propuneri; vezi „Legăturile cu punctele”)
@@ -228,6 +230,31 @@ Raportul are un rând pe item, `trecut` sau `ARUNCAT`, cu primul motiv pe acela�
 - **TypeScript**: dacă `tsc --strict` dă o eroare, ea e răspunsul: varianta 0 începe cu codul ei (`TS2322`), iar codul trebuie să dea un singur cod de eroare. Dacă se compilează curat, JavaScript-ul scos de `tsc` se rulează ca la JS și se compară ieșirea sau excepția.
 - **O grilă rulabilă pe care poarta nu o poate rula pică**: limbaj necunoscut sau `rulabil: true` fără limbaj, grilă fără `Cod:`, eroare de sintaxă, depășirea timpului, `python3` sau `tsc` care nu pornesc (`npm install --prefix katas`), `rulabil` pe o rescriere sau o legare. Ce nu se poate verifica prin rulare (un cod cu bibliotecă, cu rețea, cu timp) nu se marchează rulabil.
 
+
+### Livrarea zilnică, rulată de mână (grile-zilnice, tichetul 06)
+
+Skill-ul `livrare-zilnica` (`.claude/skills/livrare-zilnica/`) face o rulare: alege un modul, îl leagă de puncte, rescrie explicații cu `profesor` (un apel pe explicație), scrie până la 3 grile noi, trece lotul prin poarta de judecată și cea mecanică, rulează testele și deschide PR-ul în `main`. Alex îl cheamă și de mână (`livrarea zilnică`, `lotul de azi`); taskul programat (tichetul 11) îl cheamă singur. Pașii care cer serverul sunt marcați în skill „doar cu serverul” și se sar cât serverul nu e configurat.
+
+Partea mecanică stă în două comenzi, ca skill-ul să nu recalculeze nimic:
+
+```text
+node tools/livrare.mjs [--json] [--toate] [--root <dir>] [--data AAAA-LL-ZZ] [--teme <fișier>] [--refacut id,id]
+node tools/orb.mjs <AAAA-LL-ZZ> [id...] [--root <dir>] [--seed <text>]
+```
+
+**Alegerea modulului** (`tools/livrare.mjs`, teste: `tools/unit/livrare.test.mjs`). Un modul e **gata** când e legat de puncte, toate explicațiile lui sunt în forma nouă (au `Problema`) și fiecare punct are cel puțin 2 grile, dintre care una de nivel 2 sau 3 (`MIN_GRILE`; nivelul lipsă vine din `P.qctx`, ca în aplicație). Se aleg doar modulele P1–P3 cu grile și cu fișă cu puncte (fără Bonus, P4). Ordinea:
+
+1. **`refacut`**: modulul primului id din `--refacut` (itemii respinși cu motiv; lista vine de la server, tichetul 08).
+2. **`continuare`**: modulul lotului cel mai nou (`P.lots`), cât nu e gata, ca un modul să se termine înainte să treacă livrarea mai departe (și ca după ce legarea e scrisă în dosar, rularea următoare a comenzii să rămână pe același modul).
+3. **`modul`**: primul modul care nu e gata după prioritate (P1, apoi P2, apoi P3), apoi după nevoie (cât mai e de făcut: explicații vechi plus puncte sub prag; un modul nelegat are toate punctele de acoperit), apoi după ordinea din date. Livrarea nu vede progresul lui Alex, deci „nevoia” e a conținutului, nu a lui.
+4. **`tema`**: lista lui Alex, `.scratch/grile-zilnice/teme.md` (rânduri `- <modul>` sau `- <modul>:<punct>`; doar teme cu fișă și puncte, restul se raportează ca ignorate; un rând cu ` [lot AAAA-LL-ZZ]` e servit).
+5. **`nimic`**: „Nimic de făcut”.
+
+**Planul** al modulului ales (`plan` în `--json`): `legare` (modulul n-are `pt`; `nelegate` numără itemii fără `pt` / `kp`), `rescrieri` (explicațiile vechi, întâi cele de refăcut), `noi` (punctele cu cele mai puține grile, cu unghiul care lipsește: cod față de concept, nivelul 2 sau 3) și `idNoi` (de la `nextLotIds`). Bugetul: cel mult 8 itemi (`LOT_MAX`: rescrieri plus grile noi; legarea nu se numără) și cel mult 3 grile noi (`NEW_MAX`), rescrierile primele. Ce a scris deja rularea de azi (dosarul `src/loturi/<data>` din `--root`) se scade din buget, deci comanda se poate rula din nou după fiecare pas.
+
+**Poarta de judecată** (rezolvitorul orb, sursele) e în skill (`poarta-de-judecata.md`), nu în cod. `tools/orb.mjs` pregătește doar rezolvitorul: pe fiecare grilă nouă, promptul (întrebarea, codul și variantele amestecate cu litere, fără explicație, context sau modul) și cheia (litera corectă); promptul se dă unui subagent fără acces la depozit, iar cheia rămâne la cine rulează poarta.
+
+**Publicarea.** Un PR de lot nu atinge `docs/app`: după merge, PWA-ul se reconstruiește și se publică ca de obicei (`node build.mjs`, `npm run pages`). Cine face asta automat la merge (serverul din tichetul 08 sau o acțiune GitHub) e o decizie a tichetului 08.
 
 ### Glosarul pentru începători (pionier: CI/CD)
 

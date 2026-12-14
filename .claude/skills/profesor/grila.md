@@ -81,3 +81,9 @@ Variante:
 - Codul își spune rezultatul prin `print` / `console.log`; nu pui comentarii `# →` (le-ar vedea Alex). O expresie goală la final nu se afișează.
 - Varianta 0 e ieșirea scrisă ca în terminal (`[1, 2, 3]`, backtick-urile și spațiile în plus nu contează; mai multe rânduri afișate = valorile unite cu un spațiu) sau numele excepției (`ValueError`, începutul variantei, fără alt tip după el). La `ts`, o eroare de compilare e răspunsul: varianta 0 începe cu codul ei (`TS2322`).
 - Codul rulează `python3 -I`, ca modul ESM (JavaScript) sau prin `tsc --strict` (TypeScript), cu timeout de 10 s. O grilă marcată pe care poarta nu o poate rula pică poarta.
+
+## Rescrierea dintr-un lot
+
+Când livrarea zilnică îți dă un id și un fișier țintă `src/loturi/<dată>/<id>.md`, scrii acolo, nu în `src/expl/`: explicația veche rămâne neatinsă și lotul o acoperă la build. Fișierul are antetul `fel: rescriere` și `id: <id>`, apoi `### <id>` și explicația în forma nouă (aceleași câmpuri ca mai sus; `Context` rămâne pe grilă, deci nu-l scrii). Pe o rescriere nu pui `rulabil`. Întrebarea și variantele nu se schimbă: dacă au o greșeală de fapt, o spui în răspuns, iar rularea livrării aruncă itemul.
+
+La o **grilă nouă** din lot, fișierul are deja antetul, `Întrebare`, `Cod`, `Variante` și `Context`: completezi doar câmpurile explicației, în același fișier.
