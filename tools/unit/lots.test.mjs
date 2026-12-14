@@ -260,6 +260,14 @@ test("antetul: lipsă, nedeschis, fel necunoscut, cheie dublă, JSON stricat, ti
   has(/e\.md: puncte: valoare invalidă în antet/); has(/f\.md: titlul `### x-02` nu se potrivește cu `id: x-01`/); has(/g\.md: lipsește titlul/); has(/loturi\/lot-nou: numele dosarului de lot trebuie să fie o dată/);
 });
 
+test("numele dosarului de lot trebuie să fie o dată reală: 2026-02-31 și 2026-13-01 pică", () => {
+  for (const bad of ["2026-02-31", "2026-13-01", "2026-00-10", "2025-02-29"]) {
+    const r = run({ [bad + "/h.md"]: RESCRIERE("x-01") });
+    assert.ok(r.info.errors.some(e => e.includes("loturi/" + bad + ": numele dosarului de lot trebuie să fie o dată")), bad + " → " + r.info.errors.join("\n"));
+  }
+  for (const ok of ["2026-02-28", "2028-02-29"]) assert.ok(!run({ [ok + "/h.md"]: RESCRIERE("x-01") }).info.errors.some(e => /numele dosarului/.test(e)), ok);
+});
+
 test("itemii se întorc cu felul, fișierele (căi față de repo), modulul, id-ul și cheile necunoscute neatinse", () => {
   const w = world({
     [D1 + "/x-10.md"]: GRILA("x-10", { rulabil: "python", pregatit: { de: [1, 2] }, scor: 3 }),

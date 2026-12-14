@@ -216,6 +216,9 @@ export const EXPL_COLS = 36;
 const NEW_TEXT = ["ctx", "scurt", "p", "an", "ex", "leg", "intv", "ver", "verR"];
 // Câmpurile formei vechi nu se amestecă în forma nouă: nu s-ar afișa.
 const OLD_ONLY = { scop: "Scop", mec: "Mecanism", pas: "Pas cu pas", apl: "Aplicare", lim: "Limită" };
+// Invers: câmpurile pe care doar forma nouă le afișează. `FIELDS` e global, deci o linie „Exemplu: …” dintr-o explicație veche devine câmp
+// `ex`, pe care forma veche nu-l afișează (textul ar dispărea fără urmă): într-un item fără Problema, apariția lor e eroare de validare.
+const NEW_ONLY = { an: "Analogie", voc: "Cuvinte", steps: "Cum merge", ex: "Exemplu", read: "Citește" };
 // Listele unui item din forma nouă: voc [{ t, d }], steps [text], read [{ t, u }]; rândurile necitibile în `bad` (cheie → rânduri), `pasNum` dacă pașii nu merg 1, 2, 3…
 export function parseExplLists(it) {
   const lines = k => String(it[k] || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean), bad = {}, nums = [];
@@ -248,6 +251,7 @@ function explOut(f, id, it, q, P, errors, onlyNew = false) {
   const isNew = it.p !== undefined;               // forma nouă = are Problema
   if (onlyNew && !isNew) { errors.push(f + ": " + id + ": loturile cer forma nouă a explicației (câmpul Problema)"); return null; }
   if (!isNew) for (const k of ["scurt", "mec"]) if (!it[k]) errors.push(f + ": " + id + " missing " + k);
+  if (!isNew) for (const [k, label] of Object.entries(NEW_ONLY)) if (it[k] !== undefined) errors.push(f + ": " + id + ": „" + label + "” e câmp al formei noi, dar explicația n-are Problema (forma veche nu-l afișează: adaugă Problema sau mută textul în alt câmp)");
   if (it.ver && !it.verR) errors.push(f + ": " + id + " has Verificare without Răspuns verificare");
   const { gr, errs } = resolveWrong(it, q);
   errs.forEach(e => errors.push(f + ": " + id + ": " + e));
@@ -621,6 +625,8 @@ export const LOT_FIELDS = { ...FIELDS, "Întrebare": "q", "Cod": "code", "Varian
 export const LOT_LINK_FIELDS = { "Grile": "mcq", "Orale": "oral", "Schelete": "skel" };
 const LOT_KINDS = { grila: ["id", "modul", "nivel", "puncte"], rescriere: ["id"], legare: ["modul"] };
 const LOT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/, LOT_ID_RE = /^([a-z]+)-(\d+)$/;
+// O dată calendaristică reală: `Date.parse("2026-02-31")` o acceptă (și o mută în martie), deci verificăm prin dus-întors.
+const isRealDate = d => { const t = LOT_DATE_RE.test(d) ? Date.parse(d + "T00:00:00Z") : NaN; return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; };
 
 export const emptyLotPatch = () => ({ lots: [], mcq: [], pt: {}, kp: {}, spt: {}, linked: [] });
 
@@ -733,7 +739,7 @@ export function buildLots(P, files) {
     try { r = JSON.parse(registry); } catch (e) { errors.push(rf + ": JSON invalid (" + e.message + ")"); }
     if (r !== null && (typeof r !== "object" || Array.isArray(r))) { errors.push(rf + ": aștept un obiect { \"<dată>\": [\"id\", …] }"); r = null; }
     for (const [d, ids] of Object.entries(r || {})) {
-      if (!LOT_DATE_RE.test(d)) errors.push(rf + ": cheia „" + d + "” nu e o dată AAAA-LL-ZZ");
+      if (!isRealDate(d)) errors.push(rf + ": cheia „" + d + "” nu e o dată AAAA-LL-ZZ");
       if (!Array.isArray(ids) || ids.some(i => typeof i !== "string" || !LOT_ID_RE.test(i))) { errors.push(rf + ": " + d + ": aștept o listă de id-uri (ca „oop-31”)"); continue; }
       res.ledger[d] = ids.slice();
       for (const id of ids) {
@@ -745,7 +751,7 @@ export function buildLots(P, files) {
   }
   // fișierele
   for (const date of dates) {
-    if (!LOT_DATE_RE.test(date) || isNaN(Date.parse(date))) { errors.push(LOTS_DIR + "/" + date + ": numele dosarului de lot trebuie să fie o dată AAAA-LL-ZZ"); continue; }
+    if (!isRealDate(date)) { errors.push(LOTS_DIR + "/" + date + ": numele dosarului de lot trebuie să fie o dată AAAA-LL-ZZ"); continue; }
     for (const [name, text] of Object.entries(files.dirs[date])) items.push(parseLotItem(date, name, text));
   }
   const live = kind => items.filter(i => i.kind === kind && !i.errors.length);

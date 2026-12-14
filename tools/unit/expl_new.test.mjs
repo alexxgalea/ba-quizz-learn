@@ -125,6 +125,18 @@ test("câmpurile formei vechi nu se amestecă în forma nouă", () => {
   assert.match(build(NEW({ mec: "Mecanism: ceva." })).errors.join("\n"), /Mecanism/);
 });
 
+test("câmpurile formei noi într-o explicație veche (fără Problema) sunt eroare, nu text pierdut", () => {
+  // un rând „Exemplu:” într-o explicație veche ar deveni câmp al formei noi, pe care forma veche nu-l afișează: textul ar dispărea
+  for (const [label, line] of [["Exemplu", "Exemplu: cum arată în practică."], ["Analogie", "Analogie: ca o garderobă."], ["Cuvinte", "Cuvinte: hash"],
+    ["Cum merge", "Cum merge: în doi pași."], ["Citește", "Citește: documentația."]]) {
+    const { errors } = build(OLD.replace("Mecanism: Cum merge.\n", "Mecanism: Cum merge.\n" + line + "\n"));
+    assert.ok(errors.some(e => e.includes("x-01") && e.includes(label) && /forma veche|fără Problema/.test(e)), label + ": " + errors.join(" | "));
+  }
+  // forma nouă și forma veche curată rămân fără erori
+  assert.deepEqual(build(NEW()).errors, []);
+  assert.deepEqual(build(OLD).errors, []);
+});
+
 test("parseExplLists: rândurile necitibile sunt raportate, nu pierdute", () => {
   const l = parseExplLists({ voc: "- a: b\nrău", steps: "1. unu\n2. doi", read: "- [t](https://x.ro)" });
   assert.deepEqual(l.voc, [{ t: "a", d: "b" }]);
