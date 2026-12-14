@@ -18,7 +18,7 @@ Rularea nu are cu cine vorbi. Îi lipsește ceva? Alege varianta cea mai probabi
 
 ## Pașii
 
-Pașii cu **[doar cu serverul]** se fac când rularea primește adresa serverului și secretul livrării (le dă promptul taskului, tichetul 11); altfel se sar, iar PR-ul spune „fără server”. Contractul endpointurilor: `server/README.md`; detaliile pașilor: [server.md](server.md).
+Pașii cu **[doar cu serverul]** se fac când promptul rulării dă adresa serverului; secretul livrării nu e în prompt, ci credențial de rețea al mediului, pe care proxy-ul îl pune în cererile către acea adresă (README › Livrarea zilnică: taskul programat). Fără adresă, pașii se sar, iar PR-ul spune „fără server”. Contractul endpointurilor: `server/README.md`; detaliile pașilor: [server.md](server.md).
 
 1. **[doar cu serverul] Comutatorul.** `GET /delivery`. Gata când știi `on`. Dacă e `false`, ieși: „Livrarea e oprită”.
 2. **[doar cu serverul] Lotul în așteptare.** `POST /delivery/reminder` ([server.md](server.md)). Cât un lot așteaptă răspuns nu faci altul: serverul trimite amintirea (cel mult una pe zi; a treia oprește livrarea) și tu ieși, fără ramură, commit sau PR. Gata când ai ieșit sau serverul a răspuns `no_batch` (nu așteaptă niciun lot).

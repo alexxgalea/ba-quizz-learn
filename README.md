@@ -260,6 +260,30 @@ node tools/orb.mjs <AAAA-LL-ZZ> [id...] [--root <dir>] [--seed <text>]
 
 **Un singur lot în așteptare** (tichetul 09). Cât un lot n-a primit răspuns, rularea zilnică nu face altul: cere amintirea (`POST /delivery/reminder`) și iese. Serverul trimite cel mult un mesaj pe zi calendaristică a României despre lotul deschis (lotul însuși e mesajul zilei lui, deci prima amintire vine a doua zi), cu „Acceptă tot ce a rămas”; **a treia** amintire e mesajul de oprire și pune livrarea pe `on: false`. Repornirea (butonul din aplicație sau `/porneste`) resetează numărul de amintiri; un lot hotărât între timp nu mai primește. Fără modul și fără temă, rularea trimite „Nimic de făcut” (`POST /delivery/nothing`) și livrarea se oprește singură. Progres › Livrarea zilnică arată „Lot în așteptare: data, n din m itemi nehotărâți, amintiri x din 3” (`GET /delivery` › `pending`), iar `/stare` îl spune și el.
 
+### Livrarea zilnică: taskul programat (grile-zilnice, tichetul 11)
+
+Taskul programat e ce face livrarea să pornească singură; restul lanțului (skill-ul, serverul, Telegram, amintirea, „Nimic de făcut”, publicarea) e descris mai sus și în `server/README.md`. Taskul nu e în repo: se creează pe claude.ai și se creează **ultimul**, după ce lanțul a mers de mână. Aici sunt doar ce trebuie știut despre el.
+
+- **Unde e**: un task programat pe claude.ai (în claude.ai: taskuri programate, „routines”), cu **sesiune nouă la fiecare rulare**, în **mediul cloud al acestui repo** (același mediu în care ai rulat proba de mână). Rulează zilnic la 11:40, ora României: cron `CRON_TZ=Europe/Bucharest 40 11 * * *` (fusul orar în expresie, deci ora de vară și de iarnă se schimbă singure). Alex îl poate crea din interfața claude.ai sau cerându-l unei sesiuni Claude Code din acest repo, care îl creează doar cu aprobarea lui.
+- **Promptul** (scurt; adresa serverului o scrie Alex în locul marcajului și **nu intră în repo**, la fel ca în aplicație):
+
+  ```text
+  Rulează livrarea zilnică de grile: cheamă skill-ul `livrare-zilnica` și urmează-l pas cu pas.
+  Serverul livrării e la <adresa serverului>.
+  Secretul livrării nu e în acest prompt: mediul îl adaugă singur cererilor către adresa de mai sus.
+  ```
+
+  Skill-ul face restul: citește comutatorul (`GET /delivery`), iese dacă livrarea e oprită sau dacă un lot așteaptă răspuns, altfel face lotul, deschide PR-ul și îl trimite la server (`.claude/skills/livrare-zilnica/server.md`).
+- **Secretul livrării** (`DELIVERY_SECRET`, cel dat lui `deploy.sh`) ajunge în mediul cloud ca **credențial de rețea** pentru adresa serverului: nu în prompt, nu în repo, nu într-o variabilă de mediu. Pașii lui Alex (doar el îi poate face): în claude.ai, meniul mediului cloud din bara de titlu a unei sesiuni › Edit › **Network secrets** (în aplicațiile neactualizate: „API credentials”) › adaugă un secret cu **host** = numele de gazdă al serverului (fără `https://` și fără cale), **antet** `Authorization`, **prefix** `Bearer` și **valoarea** = `DELIVERY_SECRET`. Proxy-ul mediului îl pune apoi în cererile către acel host; nu adăuga hostul și la „allowed hosts” (credențialul îl permite singur). O sesiune nouă îl preia, iar proxy-ul poate avea nevoie de un minut. Nu pune secretul în chat. Dacă primul apel spre server dă `401`, secretul nu e (încă) acolo sau nu e cel bun; rularea e atunci eșec, nu cere secretul.
+- **Cum se oprește**: din aplicație (Progres › Livrarea zilnică › „Oprește livrarea”) sau cu `/opreste` în Telegram; `/porneste` și `/stare` merg la fel. **Nu** din interfața claude.ai: taskul nu are API de pauză (ADR 0007), iar oprirea lui de acolo nu e calea hotărâtă. Cu livrarea oprită, rularea face doar `GET /delivery`, vede `on: false` și iese în câteva secunde, fără ramură, commit, PR sau mesaj. Livrarea se oprește singură și la a treia amintire fără răspuns sau la „Nimic de făcut”.
+- **Cum se retrage un lot**: ștergi dosarul `src/loturi/<dată>/` într-un PR (README › Loturile); `src/loturi/registru.json` rămâne, ca id-urile grilelor retrase să nu se refolosească. Progresul pe grilele retrase rămâne în stare ca intrare orfană, ignorată de aplicație (tichetul 01; `tools/test_orphans.py`). Taskul nu se schimbă la o retragere.
+- **Ordinea de pornire** (Alex):
+  1. **Proba de mână**: într-o sesiune din mediul cloud al repo-ului, `/livrare-zilnica`. Fără credențial rularea merge „fără server” (pașii serverului se sar): verifică alegerea modulului, porțile, testele și PR-ul.
+  2. **Credențialul** (pașii de mai sus), apoi o a doua probă de mână, acum cu serverul: lotul trebuie să ajungă pe Telegram. Aici se confirmă și că proxy-ul pune antetul pe cererile către server.
+  3. **Crearea taskului**, cu promptul și cron-ul de mai sus (ultima, după ce 1 și 2 au mers).
+  4. **Prima rulare programată**, urmărită de la cap la coadă (sesiunea ei, PR-ul, Telegram).
+- **Ce vezi când a mers**: pe Telegram vine câte un mesaj pe item, cu ✓ / ✗, și „Acceptă tot ce a rămas”, iar un PR nou din `livrare/<dată>` (sau ramura sesiunii) în `main` listează itemii; după ce hotărăști ultimul, serverul face merge și lotul apare în aplicație („Lotul de azi”) în câteva minute, după build-ul automat. Cu livrarea oprită nu vine nimic (sesiunea a ieșit la primul pas). Cu un lot în așteptare vine, cel mult o dată pe zi, amintirea. Un eșec vine ca un singur rând `⚠ Livrarea <data> a căzut la pasul …`; „Nimic de făcut: <motiv>” oprește livrarea până adaugi teme.
+
 ### Glosarul pentru începători (pionier: CI/CD)
 
 Un termen scris pentru cineva care n-a mai întâlnit conceptul are, pe lângă câmpurile de bază, `Problema:`. Atunci fișa termenului (`vGlossLong` în `src/app.js`) se afișează în trei benzi, iar în Studiu › Glosar termenul are eticheta „pe larg”. Câmpurile, în ordinea de pe ecran:

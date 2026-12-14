@@ -1,6 +1,6 @@
 # Pașii „doar cu serverul”
 
-Se fac când rularea are adresa serverului și secretul livrării; altfel se sar și PR-ul spune „fără server”. Toate cererile poartă `Authorization: Bearer <secretul livrării>` (îl dă mediul taskului ca credențial de rețea; nu se scrie în fișiere, în comenzi vizibile în PR sau în mesaje) și corp JSON. Contractul complet: `server/README.md`. Ce există azi și ce vine:
+Se fac când rularea are adresa serverului și secretul livrării; altfel se sar și PR-ul spune „fără server”. Toate cererile poartă `Authorization: Bearer <secretul livrării>` (îl pune proxy-ul mediului taskului, ca credențial de rețea pentru adresa serverului; nu se scrie în fișiere, în comenzi vizibile în PR sau în mesaje, și nu-l ceri nimănui; un `401` de la server înseamnă că credențialul lipsește sau e greșit, iar rularea e eșec) și corp JSON. Contractul complet: `server/README.md`. Ce există azi și ce vine:
 
 | Pas | Endpoint | Stare |
 |---|---|---|
