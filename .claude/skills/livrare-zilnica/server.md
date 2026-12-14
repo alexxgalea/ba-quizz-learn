@@ -4,12 +4,28 @@ Se fac când rularea are adresa serverului și secretul livrării; altfel se sar
 
 | Pas | Endpoint | Stare |
 |---|---|---|
-| Comutatorul (pasul 1) | `GET /delivery` → `{ "on": true, "last_batch": "AAAA-LL-ZZ" \| null }` | există (tichetul 07) |
-| Lotul în așteptare, amintirea (pasul 2) | amintirea și starea lotului | vine cu tichetul 09 (până atunci, `POST /delivery/batch` cu un lot deschis răspunde `409 batch_pending`: ieși, fără lot nou) |
+| Comutatorul (pasul 1) | `GET /delivery` → `{ "on": true, "last_batch": "AAAA-LL-ZZ" \| null, "pending": { "date", "pr", "left", "total", "reminders" } \| null }` | există (tichetele 07 și 09) |
+| Lotul în așteptare, amintirea (pasul 2) | `POST /delivery/reminder` (fără corp) | există (tichetul 09) |
 | Lista „de refăcut” (pasul 4) | `GET /delivery/redo` → `{ "items": [{ "id", "fel", "date", "reason" }] }`; `POST /delivery/redo/clear` cu `{ "ids": [...] }` | există (tichetul 08) |
 | Trimiterea lotului (pasul 13) | `POST /delivery/batch` cu `{ "date", "pr", "items": [{ "id", "fel", "text", "old"?, "files" }] }` | există (tichetul 08) |
 | Eșecul | `POST /delivery/failure` cu `{ "message": "<un rând>" }` | există (tichetul 08) |
-| „Nimic de făcut” și cererea de oprire | un mesaj de un rând (+ cererea de oprire) | vine cu tichetul 09 |
+| „Nimic de făcut” și oprirea (pasul 4) | `POST /delivery/nothing` cu `{ "reason": "<motivul din comandă>" }` | există (tichetul 09) |
+
+## Lotul în așteptare: amintirea (pasul 2)
+
+Cât un lot n-a primit răspuns, nu faci altul: `POST /delivery/reminder`, fără corp. Serverul hotărăște singur ce trimite (cel mult un mesaj pe zi, ora României; la a treia amintire oprește livrarea), tu doar citești răspunsul:
+
+- `200 { "sent": true, "reminders": n, "stopped": false | true }`: amintirea a plecat. **Ieși** (fără ramură, commit sau PR); dacă `stopped` e `true`, livrarea s-a oprit, iar rularea următoare iese la pasul 1.
+- `200 { "sent": false, "reason": "already_today" }`: lotul a primit deja azi un mesaj (lotul însuși sau o amintire). **Ieși** (același lucru).
+- `200 { "sent": false, "reason": "delivery_off" }`: livrarea s-a oprit între timp. **Ieși**.
+- `200 { "sent": false, "reason": "no_batch" }`: niciun lot nu așteaptă (Alex l-a hotărât între timp, sau a rămas doar o stare veche după un crash). **Continui** cu pasul 3; nu cere nimic altceva.
+- `502 telegram_unreachable`: reîncerci o dată; dacă pică iar, ieși fără lot nou (e eșec: `POST /delivery/failure`, care probabil pică și el; ultimul rând al răspunsului e atunci mesajul de eșec). `503 delivery_not_configured`: eșec, spui asta.
+
+`GET /delivery` arată și `pending` (lotul deschis, cu `left` itemi nehotărâți și `reminders`), dar nu e nevoie de el aici: amintirea răspunde `no_batch` când nu așteaptă nimic. Un `POST /delivery/batch` cu un lot deschis răspunde oricum `409 batch_pending`: ieși, fără lot nou (plasă de siguranță, nu calea normală).
+
+## „Nimic de făcut” (pasul 4)
+
+Când `node tools/livrare.mjs` arată „Nimic de făcut: <motiv>”: `POST /delivery/nothing` cu `{ "reason": "<motivul, fără punct la final>" }`. Serverul trimite lui Alex „Nimic de făcut: <motiv>” și **oprește livrarea**; el o pornește din aplicație sau cu `/porneste`, după ce adaugă teme. `502 telegram_unreachable`: livrarea rămâne pornită și rularea de mâine încearcă iar (reîncerci o dată acum). Nu creezi ramură, commit sau PR.
 
 ## Lista „de refăcut” (pasul 4)
 
@@ -35,7 +51,7 @@ Un item per fișier din dosarul lotului, în ordinea: legare, rescrieri, grile n
   - **`legare`**: lista legării, un rând pe item (`oop-12 → 1, 3`).
   - Cel mult 30 000 de caractere pe `text` și pe `old`. Un text peste limita unui mesaj Telegram (4096) îl împarte serverul, pe blocuri; butoanele sunt pe ultimul mesaj al itemului.
 
-`pr` e numărul PR-ului din pasul 12. Răspunsuri: `200 { "ok": true, "items": n }`; `409 batch_pending` (alt lot așteaptă răspuns: nu faci nimic, ieși; tichetul 09 adaugă amintirea); `422` (corp invalid sau PR-ul nu e deschis: `pr_not_open`, un fișier din afara dosarului lotului); `502 telegram_unreachable` / `github_unreachable` (reîncerci o dată, apoi e eșec); `503 delivery_not_configured` (serverul n-are botul sau tokenul GitHub: eșec, spui asta). Serverul trimite apoi un mesaj pe item, cu ✓ / ✗, și la final „Acceptă tot ce a rămas”; ce hotărăște Alex nu se mai întoarce la job: ✓ face merge când toți itemii sunt hotărâți, ✗ șterge fișierele itemului din PR și pune itemul pe lista „de refăcut”.
+`pr` e numărul PR-ului din pasul 12. Răspunsuri: `200 { "ok": true, "items": n }`; `409 batch_pending` (alt lot așteaptă răspuns: nu faci nimic, ieși; amintirea de la pasul 2 ar fi trebuit să te oprească înainte); `422` (corp invalid sau PR-ul nu e deschis: `pr_not_open`, un fișier din afara dosarului lotului); `502 telegram_unreachable` / `github_unreachable` (reîncerci o dată, apoi e eșec); `503 delivery_not_configured` (serverul n-are botul sau tokenul GitHub: eșec, spui asta). Serverul trimite apoi un mesaj pe item, cu ✓ / ✗, și la final „Acceptă tot ce a rămas”; ce hotărăște Alex nu se mai întoarce la job: ✓ face merge când toți itemii sunt hotărâți, ✗ șterge fișierele itemului din PR și pune itemul pe lista „de refăcut”.
 
 ## Eșecul
 

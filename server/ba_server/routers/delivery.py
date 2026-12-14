@@ -12,6 +12,12 @@ Lotul (tichetul 08), toate cu secretul livrării (jobul):
   `POST /delivery/redo/clear` cu `{"ids": [...]}` o golește pentru itemii refăcuți.
 - `POST /delivery/failure` cu `{"message": "..."}`: eșecul unei rulări, un rând în Telegram.
 
+Un singur lot în așteptare (tichetul 09), tot cu secretul livrării:
+- `POST /delivery/reminder` (fără corp): jobul o cere în loc să facă un lot nou, cât un lot așteaptă răspuns; cel mult un mesaj pe zi
+  (ora României), iar a treia amintire oprește livrarea (`ba_server/batch.py`, `remind`).
+- `POST /delivery/nothing` cu `{"reason": "..."}` (opțional): „Nimic de făcut”: mesajul către Alex și livrarea se oprește.
+`GET /delivery` dă și `pending` (lotul în așteptare sau null).
+
 `PUBLIC = True`: secretul livrării nu e al unui cont, deci `require_secret` ar refuza jobul. Autorizarea e pe fiecare rută,
 prin `can_read_delivery` / `can_write_delivery` / `can_job` (o rută nouă din acest modul trebuie să-și pună una).
 """
@@ -19,15 +25,15 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .. import batch as batches
 from ..batch import BatchError, Ctx
 from ..config import Settings
-from ..delivery import can_job, can_read_delivery, can_write_delivery, main_store
+from ..delivery import can_job, can_read_delivery, can_write_delivery, full_state, main_store, set_on
 from ..deps import get_settings
 from ..http_client import HttpClient, get_http
 from ..store import EventStore
@@ -39,6 +45,11 @@ log = logging.getLogger("ba_server.delivery")
 router = APIRouter()
 
 _DATE = r"^\d{4}-\d{2}-\d{2}$"
+
+
+def get_ro_today(request: Request) -> Callable[[], str]:
+    """Ceasul amintirii (ziua României); testele îl înlocuiesc în `app.state.ro_today`."""
+    return request.app.state.ro_today
 
 
 class DeliverySwitch(BaseModel):
@@ -90,6 +101,12 @@ class RedoClear(BaseModel):
         return v
 
 
+class NothingToDo(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class Failure(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -98,12 +115,12 @@ class Failure(BaseModel):
 
 @router.get("/delivery", dependencies=[Depends(can_read_delivery)])
 def get_delivery(store: EventStore = Depends(main_store)) -> dict[str, Any]:
-    return store.delivery_get()
+    return full_state(store)
 
 
 @router.post("/delivery", dependencies=[Depends(can_write_delivery)])
 def set_delivery(body: DeliverySwitch, store: EventStore = Depends(main_store)) -> dict[str, Any]:
-    return store.delivery_update({"on": body.on})
+    return set_on(store, body.on)
 
 
 @router.post("/delivery/batch", dependencies=[Depends(can_job)])
@@ -112,11 +129,39 @@ def post_batch(
     settings: Settings = Depends(get_settings),
     store: EventStore = Depends(main_store),
     http: HttpClient = Depends(get_http),
+    today: Callable[[], str] = Depends(get_ro_today),
 ) -> dict[str, Any]:
     try:
-        return batches.receive(Ctx(settings, store, http), body.date, body.pr, [i.model_dump() for i in body.items])
+        return batches.receive(Ctx(settings, store, http, today), body.date, body.pr, [i.model_dump() for i in body.items])
     except BatchError as err:
         raise HTTPException(status_code=err.status, detail=err.code) from None
+
+
+@router.post("/delivery/reminder", dependencies=[Depends(can_job)])
+def post_reminder(
+    settings: Settings = Depends(get_settings),
+    store: EventStore = Depends(main_store),
+    http: HttpClient = Depends(get_http),
+    today: Callable[[], str] = Depends(get_ro_today),
+) -> dict[str, Any]:
+    try:
+        return batches.remind(Ctx(settings, store, http, today))
+    except BatchError as err:
+        raise HTTPException(status_code=err.status, detail=err.code) from None
+
+
+@router.post("/delivery/nothing", dependencies=[Depends(can_job)])
+def post_nothing(
+    body: NothingToDo | None = None,
+    settings: Settings = Depends(get_settings),
+    store: EventStore = Depends(main_store),
+    http: HttpClient = Depends(get_http),
+) -> dict[str, bool]:
+    try:
+        batches.nothing_to_do(Ctx(settings, store, http), body.reason if body else None)
+    except BatchError as err:
+        raise HTTPException(status_code=err.status, detail=err.code) from None
+    return {"ok": True}
 
 
 @router.get("/delivery/redo", dependencies=[Depends(can_read_delivery)])

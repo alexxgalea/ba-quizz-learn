@@ -2,8 +2,9 @@
 publicarea (merge) sau închiderea PR-ului.
 
 Starea stă în două documente ale partiției lui Alex (`store.doc_get` / `doc_cas`, scriere condiționată de versiune):
-- `batch`: lotul în așteptare `{"date", "pr", "items": [{"id", "fel", "files", "msg", "state"}], "all_msg", "done"}`; `state` = `pending` |
-  `accepted` | `rejected`. Scrierea care face ultimul item hotărât pune `done` și doar ea publică (merge sau închidere), deci două
+- `batch`: lotul în așteptare `{"date", "pr", "items": [{"id", "fel", "files", "msg", "state"}], "all_msg", "done", "reminders",
+  "reminded"}`; `state` = `pending` | `accepted` | `rejected`; `reminders` = câte amintiri a primit lotul (la a treia, livrarea se oprește),
+  `reminded` = ziua (ora României) ultimului mesaj despre lot (lotul însuși, apoi amintirile): cel mult un mesaj pe zi. Scrierea care face ultimul item hotărât pune `done` și doar ea publică (merge sau închidere), deci două
   apăsări simultane nu fac două merge-uri. Textele itemilor nu se păstrează: după trimitere nu mai trebuie.
 - `redo`: lista „de refăcut” `[{"id", "fel", "date", "reason", "ask"}]` (`ask` = id-ul mesajului cu întrebarea motivului, cât motivul n-a venit).
   Stă separat de lot ca motivul să poată veni și după ce lotul s-a publicat.
@@ -19,6 +20,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .clock import ro_today
 from .config import Settings
 from .github import GitHub, GitHubError
 from .http_client import HttpClient
@@ -166,6 +168,7 @@ class Ctx:
     settings: Settings
     store: EventStore
     http: HttpClient
+    ro_today: Callable[[], str] = ro_today  # ziua calendaristică a României; testele dau una fixă
 
     @property
     def token(self) -> str:
@@ -234,6 +237,8 @@ def receive(ctx: Ctx, date: str, pr: int, items: list[dict[str, Any]]) -> dict[s
         "items": [{"id": i["id"], "fel": i["fel"], "files": list(i["files"]), "msg": None, "state": "pending"} for i in items],
         "all_msg": None,
         "done": False,
+        "reminders": 0,
+        "reminded": ctx.ro_today(),  # lotul e mesajul de azi: prima amintire vine mâine
     }
     if not ctx.store.doc_cas("batch", version, batch):
         raise BatchError(409, "batch_pending")
@@ -465,3 +470,117 @@ def redo_list(store: EventStore) -> list[dict[str, Any]]:
 def redo_clear(store: EventStore, ids: list[str]) -> list[dict[str, Any]]:
     mutate(store, "redo", lambda r: [e for e in (r or []) if e["id"] not in ids] or None)
     return redo_list(store)
+
+
+# ---- un singur lot în așteptare: amintirea (tichetul 09) ---------------------------------------------------------
+
+
+REMIND_STOP_AT = 3  # a treia amintire oprește livrarea
+
+
+def pending_summary(store: EventStore) -> dict[str, Any] | None:
+    """Lotul în așteptare, pentru aplicație și job: `{date, pr, left, total, reminders}`; None dacă nu așteaptă niciunul. Un `done`
+    rămas după un crash nu e în așteptare."""
+    _, b = store.doc_get("batch")
+    if b is None or b.get("done"):
+        return None
+    items = b["items"]
+    return {
+        "date": b["date"],
+        "pr": b["pr"],
+        "left": sum(1 for i in items if i["state"] == "pending"),
+        "total": len(items),
+        "reminders": b.get("reminders", 0),
+    }
+
+
+def reset_reminders(store: EventStore) -> None:
+    """Repornirea livrării (din aplicație sau cu `/porneste`) începe numărătoarea de la zero; ziua ultimului mesaj rămâne."""
+
+    def zero(b: Any) -> Any:
+        if b is None or b.get("done") or not b.get("reminders"):
+            raise Skip
+        b["reminders"] = 0
+        return b
+
+    mutate(store, "batch", zero)
+
+
+def _reminder_text(b: dict[str, Any], n: int) -> str:
+    left = sum(1 for i in b["items"] if i["state"] == "pending")
+    head = f"Lotul {b['date']} (PR #{b['pr']}) așteaptă răspunsul tău: {left} din {len(b['items'])} itemi nehotărâți."
+    if n >= REMIND_STOP_AT:
+        return (
+            f"{head}\nAceasta e a {n}-a amintire, deci am oprit livrarea zilnică: nu fac alt lot cât acesta e deschis. "
+            "O pornești din aplicație (Progres › Livrarea zilnică) sau cu /porneste, după ce hotărăști lotul."
+        )
+    return f"{head}\nAmintirea {n} din {REMIND_STOP_AT}. Hotărăște-i din mesajele lotului sau cu butonul de mai jos; cât așteaptă, nu fac alt lot."
+
+
+def remind(ctx: Ctx) -> dict[str, Any]:
+    """Amintirea pentru lotul deschis (jobul o cere în loc să facă un lot nou). Cel mult un mesaj pe zi (ora României); a treia
+    amintire trimite un singur mesaj, de oprire, și oprește livrarea. Fără lot deschis, cu livrarea oprită sau cu mesajul deja
+    trimis azi: nu trimite nimic și spune de ce (`reason`). Ridică `BatchError` (503 neconfigurat, 502 Telegram)."""
+    s = ctx.settings
+    if not (s.telegram_bot_token and s.telegram_chat_id):
+        raise BatchError(503, "delivery_not_configured")
+    if not ctx.store.delivery_get().get("on"):
+        return {"ok": True, "sent": False, "reason": "delivery_off"}
+    today = ctx.ro_today()
+    claim: dict[str, Any] = {}
+
+    def take(b: Any) -> Any:
+        claim.clear()
+        if b is None or b.get("done"):
+            claim["why"] = "no_batch"
+            raise Skip
+        if b.get("reminded") == today:
+            claim.update(why="already_today", n=b.get("reminders", 0))
+            raise Skip
+        claim.update(pr=b["pr"], prev=(b.get("reminders", 0), b.get("reminded")))
+        b["reminders"] = claim["prev"][0] + 1
+        b["reminded"] = today
+        return b
+
+    _, b = mutate(ctx.store, "batch", take)
+    if "why" in claim:
+        out: dict[str, Any] = {"ok": True, "sent": False, "reason": claim["why"]}
+        if "n" in claim:
+            out["reminders"] = claim["n"]
+        return out
+    n = b["reminders"]
+    stop = n >= REMIND_STOP_AT
+    try:
+        ctx.say(_reminder_text(b, n), reply_markup=None if stop else all_keyboard(b["pr"]))
+    except TelegramError:
+        _unclaim(ctx.store, claim["pr"], n, claim["prev"])
+        raise BatchError(502, "telegram_unreachable") from None
+    if stop:
+        ctx.store.delivery_update({"on": False})
+    return {"ok": True, "sent": True, "reminders": n, "stopped": stop}
+
+
+def _unclaim(store: EventStore, pr: int, n: int, prev: tuple[int, Any]) -> None:
+    """Mesajul n-a plecat: numărătoarea și ziua revin la ce erau, ca jobul să poată reîncerca."""
+
+    def back(b: Any) -> Any:
+        if b is None or b.get("pr") != pr or b.get("reminders") != n:
+            raise Skip
+        b["reminders"], b["reminded"] = prev
+        return b
+
+    mutate(store, "batch", back)
+
+
+def nothing_to_do(ctx: Ctx, reason: str | None) -> None:
+    """„Nimic de făcut”: mesajul către Alex, apoi livrarea se oprește. Dacă mesajul nu pleacă, livrarea rămâne pornită (ridică
+    `BatchError` 502) și jobul spune din nou mâine."""
+    s = ctx.settings
+    if not (s.telegram_bot_token and s.telegram_chat_id):
+        raise BatchError(503, "delivery_not_configured")
+    why = " ".join((reason or "").split())[:300] or "nu mai e niciun modul de livrat și nicio temă în listă"
+    try:
+        ctx.say(f"Nimic de făcut: {why}.\nAm oprit livrarea zilnică. Adaugă teme în lista ta și pornește-o cu /porneste (sau din aplicație).")
+    except TelegramError:
+        raise BatchError(502, "telegram_unreachable") from None
+    ctx.store.delivery_update({"on": False})

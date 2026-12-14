@@ -90,12 +90,12 @@ def update(text, chat=CHAT, **extra):
 
 
 def test_the_state_starts_on_with_no_batch_yet(client):
-    assert client.get("/delivery", headers=AUTH).json() == {"on": True, "last_batch": None}
+    assert client.get("/delivery", headers=AUTH).json() == {"on": True, "last_batch": None, "pending": None}
 
 
 def test_alex_turns_delivery_off_and_on_again(client):
     r = client.post("/delivery", json={"on": False}, headers=AUTH)
-    assert r.status_code == 200 and r.json() == {"on": False, "last_batch": None}
+    assert r.status_code == 200 and r.json() == {"on": False, "last_batch": None, "pending": None}
     assert client.get("/delivery", headers=AUTH).json()["on"] is False
     assert client.post("/delivery", json={"on": True}, headers=AUTH).json()["on"] is True
     assert client.get("/delivery", headers=AUTH).json()["on"] is True
@@ -103,7 +103,7 @@ def test_alex_turns_delivery_off_and_on_again(client):
 
 def test_the_job_secret_reads_the_state_but_cannot_write_it(client):
     client.post("/delivery", json={"on": False}, headers=AUTH)
-    assert client.get("/delivery", headers=JOB).json() == {"on": False, "last_batch": None}
+    assert client.get("/delivery", headers=JOB).json() == {"on": False, "last_batch": None, "pending": None}
     r = client.post("/delivery", json={"on": True}, headers=JOB)
     assert r.status_code == 403
     assert client.get("/delivery", headers=AUTH).json()["on"] is False  # neschimbat
@@ -128,7 +128,7 @@ def test_a_malformed_body_does_not_tell_a_stranger_anything(client):
     assert client.post("/delivery", json={"nope": 1}, headers=AUTH).status_code == 422
     assert client.post("/delivery", json={"on": "yes"}, headers=AUTH).status_code == 422
     assert client.post("/delivery", json={"on": False, "last_batch": "2026-12-14"}, headers=AUTH).status_code == 422  # data o scrie doar jobul, prin alt tichet
-    assert client.get("/delivery", headers=AUTH).json() == {"on": True, "last_batch": None}
+    assert client.get("/delivery", headers=AUTH).json() == {"on": True, "last_batch": None, "pending": None}
 
 
 def test_without_a_delivery_secret_on_the_server_no_secret_acts_as_the_job(store, tg):
@@ -205,7 +205,7 @@ def test_status_command_reports_the_real_state_without_changing_it(client, tg, s
     store.delivery_update({"last_batch": "2026-12-14"})
     hook(client, update("/stare"))
     assert "oprit" in tg.sent[-1] and "2026-12-14" in tg.sent[-1]
-    assert client.get("/delivery", headers=AUTH).json() == {"on": False, "last_batch": "2026-12-14"}
+    assert client.get("/delivery", headers=AUTH).json() == {"on": False, "last_batch": "2026-12-14", "pending": None}
 
 
 def test_commands_may_carry_the_bot_name_arguments_and_capitals(client, tg):

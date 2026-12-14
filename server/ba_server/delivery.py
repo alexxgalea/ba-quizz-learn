@@ -13,6 +13,7 @@ from fastapi import HTTPException, Request
 
 from .accounts import Account, find
 from .auth import bearer, same
+from .batch import pending_summary, reset_reminders
 from .store import EventStore
 
 
@@ -59,11 +60,29 @@ def can_job(request: Request) -> str:
     return kind
 
 
+def full_state(store: EventStore) -> dict[str, Any]:
+    """Starea afișată: comutatorul, data ultimului lot și lotul în așteptare (`pending`, sau None)."""
+    return {**store.delivery_get(), "pending": pending_summary(store)}
+
+
+def set_on(store: EventStore, on: bool) -> dict[str, Any]:
+    """Comutatorul, din aplicație sau din Telegram. Repornirea (oprită → pornită) resetează numărul de amintiri ale lotului deschis."""
+    was_on = bool(store.delivery_get().get("on"))
+    state = store.delivery_update({"on": on})
+    if on and not was_on:
+        reset_reminders(store)
+    return {**state, "pending": pending_summary(store)}
+
+
 def state_text(state: dict[str, Any]) -> str:
-    """Răspunsul la `/stare`, în română."""
+    """Răspunsul la `/stare`, în română (`state` = `full_state`)."""
     on = "pornită" if state.get("on") else "oprită"
     last = state.get("last_batch") or "încă niciunul"
-    return f"Livrarea zilnică: {on}.\nUltimul lot: {last}."
+    text = f"Livrarea zilnică: {on}.\nUltimul lot: {last}."
+    p = state.get("pending")
+    if p:
+        text += f"\nLotul {p['date']} așteaptă răspuns: {p['left']} din {p['total']} itemi nehotărâți, {p['reminders']} amintiri."
+    return text
 
 
 STOPPED = "Am oprit livrarea zilnică. Jobul de mâine iese imediat; /porneste o repornește."

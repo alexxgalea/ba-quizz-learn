@@ -27,7 +27,7 @@ const code = p => p.then(() => null, e => e.code);
 
 test("get: GET /delivery with the secret; the state comes back as it is", async () => {
   const { d, f } = setup({ status: 200, body: { on: true, last_batch: "2026-12-14" } });
-  assert.deepEqual(await d.get(), { on: true, last_batch: "2026-12-14" });
+  assert.deepEqual(await d.get(), { on: true, last_batch: "2026-12-14", pending: null });
   assert.equal(f.calls[0].url, "https://srv.example/delivery");
   assert.equal(f.calls[0].init.method, "GET");
   assert.equal(f.calls[0].init.headers.authorization, "Bearer alex-secret-for-tests-0123456789abcdef");
@@ -35,12 +35,28 @@ test("get: GET /delivery with the secret; the state comes back as it is", async 
 
 test("a state without a batch date keeps last_batch null", async () => {
   const { d } = setup({ status: 200, body: { on: false } });
-  assert.deepEqual(await d.get(), { on: false, last_batch: null });
+  assert.deepEqual(await d.get(), { on: false, last_batch: null, pending: null });
+});
+
+test("a pending batch comes back with its date, PR, undecided count and reminders", async () => {
+  const pending = { date: "2026-12-14", pr: 42, left: 2, total: 3, reminders: 1 };
+  const { d } = setup({ status: 200, body: { on: true, last_batch: "2026-12-14", pending } });
+  assert.deepEqual(await d.get(), { on: true, last_batch: "2026-12-14", pending });
+});
+
+test("pending null (or absent, from an older server) means no batch is waiting", async () => {
+  assert.equal((await setup({ status: 200, body: { on: true, last_batch: null, pending: null } }).d.get()).pending, null);
+  assert.equal((await setup({ status: 200, body: { on: true, last_batch: null } }).d.get()).pending, null);
+});
+
+test("a malformed pending batch is a format error, not shown", async () => {
+  const bad = [{ date: "ieri", pr: 1, left: 1, total: 1, reminders: 0 }, { date: "2026-12-14", pr: "x", left: 1, total: 1, reminders: 0 }, { date: "2026-12-14", pr: 1, left: 2, total: 1, reminders: 0 }, { date: "2026-12-14", pr: 1, left: 1, total: 1, reminders: -1 }, "lot", 7];
+  for (const pending of bad) assert.equal(await code(setup({ status: 200, body: { on: true, last_batch: null, pending } }).d.get()), "format", JSON.stringify(pending));
 });
 
 test("set: POST /delivery with {on} and the secret; the answer is the new state", async () => {
   const { d, f } = setup({ status: 200, body: { on: false, last_batch: null } });
-  assert.deepEqual(await d.set(false), { on: false, last_batch: null });
+  assert.deepEqual(await d.set(false), { on: false, last_batch: null, pending: null });
   const c = f.calls[0];
   assert.equal(c.url, "https://srv.example/delivery");
   assert.equal(c.init.method, "POST");

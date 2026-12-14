@@ -24,7 +24,7 @@ from .. import batch as batches
 from ..auth import same
 from ..batch import Ctx
 from ..config import Settings
-from ..delivery import HELP, STARTED, STOPPED, main_store, state_text
+from ..delivery import HELP, STARTED, STOPPED, full_state, main_store, set_on, state_text
 from ..deps import get_settings
 from ..http_client import HttpClient, get_http
 from ..store import EventStore
@@ -97,13 +97,13 @@ def webhook(
                 log.warning("reply failed: %s", type(err).__name__)
         return {"ok": True}
     if command == "opreste":
-        store.delivery_update({"on": False})
+        set_on(store, False)
         reply = STOPPED
     elif command == "porneste":
-        store.delivery_update({"on": True})
+        set_on(store, True)
         reply = STARTED
     elif command == "stare":
-        reply = state_text(store.delivery_get())
+        reply = state_text(full_state(store))
     else:
         reply = HELP
     if settings.telegram_bot_token:

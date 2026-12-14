@@ -1,7 +1,7 @@
 # Livrarea zilnică de grile (grile-zilnice, tichetul 07): Progres › Livrarea zilnică, cu un server fals pe https://srv.test.
 # Secțiunea apare doar cu serverul configurat și contul `alex` (un alt cont, un secret refuzat sau fără server: nu apare și nu se cere
 # nimic de la /delivery); arată starea, data ultimului lot (sau „încă niciunul”) și butonul „Oprește livrarea” / „Pornește livrarea”,
-# care schimbă starea pe server (POST /delivery). Starea nu intră în S, în export sau în localStorage. Capturi la 360 px, light și dark.
+# care schimbă starea pe server (POST /delivery); cu un lot în așteptare (tichetul 09) arată și lotul, itemii nehotărâți și amintirile. Starea nu intră în S, în export sau în localStorage. Capturi la 360 px, light și dark.
 import asyncio, json, pathlib
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -25,7 +25,7 @@ def check(name, ok, extra=""):
 async def new_page(b, scheme="light"):
     ctx = await b.new_context(viewport={"width": 360, "height": 780}, color_scheme=scheme)
     pg = await ctx.new_page(); pg.errs = []
-    pg.dlv = {"on": True, "last_batch": None}      # starea de pe serverul fals
+    pg.dlv = {"on": True, "last_batch": None, "pending": None}      # starea de pe serverul fals
     pg.reqs = []                                   # (metodă, cale, secret, corp) pentru /delivery
     pg.mode = {"v": "ok"}                          # ok | old | forbidden | down
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))
@@ -113,6 +113,19 @@ async def main():
         check("data ultimului lot, cu an", "14 dec 2026" in await pg.inner_text('#dlv-card'), await pg.inner_text('#dlv-card'))
         check("fără depășire pe lățime (360 px)", not await overflow(pg))
 
+        # 4b. Un lot în așteptare (tichetul 09): apare cu data, itemii nehotărâți și numărul de amintiri; dispare când a fost hotărât.
+        check("fără lot în așteptare: nu e rândul lotului", await pg.query_selector('#dlv-pending') is None)
+        pg.dlv.update({"on": True, "pending": {"date": "2026-12-14", "pr": 42, "left": 2, "total": 3, "reminders": 1}})
+        await open_progress(pg)
+        pend = (await pg.inner_text('#dlv-pending')).strip() if await pg.query_selector('#dlv-pending') else ""
+        check("lot în așteptare: rândul apare", pend.startswith("Lot în așteptare"), pend)
+        check("lot în așteptare: data, itemii și amintirile", "14 dec 2026" in pend and "2 din 3 itemi" in pend and "1 din 3" in pend, pend)
+        check("lot în așteptare: fără depășire pe lățime (360 px)", not await overflow(pg))
+        await shot(pg, "dlv-pending-light")
+        pg.dlv.update({"on": False, "pending": None})
+        await open_progress(pg)
+        check("lot hotărât: rândul dispare", await pg.query_selector('#dlv-pending') is None)
+
         # 5. Starea nu intră în S, în export sau în localStorage.
         state = await pg.evaluate("JSON.stringify(window.__prep.state())")
         check("starea livrării nu e în S", "last_batch" not in state and "dlv" not in state and "2026-12-14" not in state)
@@ -165,6 +178,9 @@ async def main():
         await shot(pg, "dlv-on-dark")
         pg.dlv["on"] = False; await open_progress(pg)
         await shot(pg, "dlv-off-dark")
+        pg.dlv.update({"on": False, "pending": {"date": "2026-12-14", "pr": 42, "left": 1, "total": 3, "reminders": 3}}); await open_progress(pg)
+        check("dark: lot în așteptare, fără depășire", await pg.query_selector('#dlv-pending') is not None and not await overflow(pg))
+        await shot(pg, "dlv-pending-dark")
         check("dark: fără erori de consolă", not pg.errs, pg.errs)
         await ctx.close(); await b.close()
     print("\n" + ("ALL PASS" if not fails else f"{len(fails)} FAIL: {fails}"))

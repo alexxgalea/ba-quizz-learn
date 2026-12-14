@@ -2297,6 +2297,7 @@
       '<p class="small">În fiecare zi, un job pregătește un lot de grile și explicații noi; îl primești pe Telegram și accepți ce vrei. Cât livrarea e oprită, jobul iese imediat. Același comutator merge din Telegram: /opreste, /porneste și /stare.</p>' +
       '<p class="small" id="dlv-st" role="status">' + (st ? "<b>" + (st.on ? "Pornită" : "Oprită") + "</b>" : d.err ? "Starea nu s-a putut citi." : "Se citește starea…") + "</p>" +
       (st ? '<p class="small">Ultimul lot: ' + (st.last_batch ? esc(dlvDate(st.last_batch)) : "încă niciunul") + ".</p>" : "") +
+      (st && st.pending ? '<p class="small" id="dlv-pending">Lot în așteptare: ' + esc(dlvDate(st.pending.date)) + ", " + st.pending.left + " din " + st.pending.total + " itemi nehotărâți. Cât așteaptă, jobul nu face alt lot; amintiri trimise: " + st.pending.reminders + " din 3 (la a treia, livrarea se oprește).</p>" : "") +
       (d.err ? '<p class="small bad" id="dlv-err">' + esc(d.err) + "</p>" : "") +
       '<div class="row">' + (st ? '<button class="btn sm' + (st.on ? " danger" : " primary") + '" data-a="dlv-toggle"' + (d.busy ? " disabled" : "") + ">" + (d.busy ? "Se schimbă…" : st.on ? "Oprește livrarea" : "Pornește livrarea") + "</button>"
         : '<button class="btn sm" data-a="dlv-reload"' + (d.busy ? " disabled" : "") + ">Reîncearcă</button>") + "</div></section>";

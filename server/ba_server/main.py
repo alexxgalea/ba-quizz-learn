@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 
 from . import routers
 from .auth import bearer, require_secret, same
+from .clock import ro_today
 from .config import Settings
 from .store import EventStore, PurgeInProgress
 
@@ -80,6 +81,8 @@ def create_app(
     app.state.store_for = _store_registry(settings, store)
     # Pentru /ai: ziua (UTC) a plafonului; testele dau una fixă. Clientul HTTP: `http_client.get_http`.
     app.state.today = today or _utc_today
+    # Pentru amintirea livrării (tichetul 09): ziua calendaristică a României; testele dau una fixă.
+    app.state.ro_today = ro_today
 
     # CORS în AWS: doar pe adresa funcției (template.yaml). Aici, doar pentru
     # rularea locală, când `LOCAL_CORS_ORIGIN` e setat; altfel aplicația nu pune

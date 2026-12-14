@@ -1,5 +1,5 @@
 // ServerDelivery: comutatorul livrării zilnice de grile (grile-zilnice, tichetul 07; ADR 0007), pe server.
-// `GET /delivery` citește starea `{ on, last_batch }`, `POST /delivery` cu `{ on }` o schimbă (doar contul lui Alex; același comutator merge
+// `GET /delivery` citește starea `{ on, last_batch, pending }` (`pending` = lotul care așteaptă răspuns: `{ date, pr, left, total, reminders }`, sau null), `POST /delivery` cu `{ on }` o schimbă (doar contul lui Alex; același comutator merge
 // din Telegram, cu /opreste și /porneste). Adresa și secretul vin de la `ServerConn` (`env.conn`, nu se țin aici); starea nu se păstrează
 // nicăieri în aplicație (nu intră în S, în jurnal, în export sau în brief): ecranul o citește de la server de fiecare dată.
 // Mic și fără importuri: `fetch` și legătura se primesc prin `create`. În pagină e o declarație globală, în Node un modul.
@@ -16,12 +16,23 @@ const ServerDelivery = (() => {
   };
   const errorText = code => MSG[code] || "Nu a mers. Încearcă din nou.";
 
-  // Starea validă (`on` boolean, `last_batch` dată AAAA-LL-ZZ sau null) sau null.
+  const isDate = x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const isCount = x => Number.isInteger(x) && x >= 0;
+  // Lotul în așteptare valid (tichetul 09) sau null; `undefined` pentru o formă stricată (un server mai vechi nu trimite câmpul: null).
+  function cleanPending(p) {
+    if (p == null) return null;
+    if (typeof p !== "object" || !isDate(p.date) || !Number.isInteger(p.pr) || p.pr < 1) return undefined;
+    if (!isCount(p.left) || !isCount(p.total) || p.left > p.total || !isCount(p.reminders)) return undefined;
+    return { date: p.date, pr: p.pr, left: p.left, total: p.total, reminders: p.reminders };
+  }
+  // Starea validă (`on` boolean, `last_batch` dată AAAA-LL-ZZ sau null, `pending` lot sau null) sau null.
   function clean(j) {
     if (!j || typeof j.on !== "boolean") return null;
     const lb = j.last_batch == null ? null : j.last_batch;
-    if (lb !== null && !(typeof lb === "string" && /^\d{4}-\d{2}-\d{2}$/.test(lb))) return null;
-    return { on: j.on, last_batch: lb };
+    if (lb !== null && !isDate(lb)) return null;
+    const pending = cleanPending(j.pending);
+    if (pending === undefined) return null;
+    return { on: j.on, last_batch: lb, pending };
   }
 
   function create(env) {
