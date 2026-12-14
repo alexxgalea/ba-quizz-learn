@@ -1,8 +1,9 @@
 #!/bin/bash
 # Lansează serverul cu o singură comandă:  BA_SECRET=... ./deploy.sh   (sau: make deploy)
 # Conturile celorlalți vin din server/.accounts.json (ADR 0006).
-# Livrarea zilnică de grile (tichetul 07, ADR 0007): TELEGRAM_BOT_TOKEN (BotFather), TELEGRAM_WEBHOOK_SECRET și DELIVERY_SECRET
-# (două secrete noi, `make secret`) și TELEGRAM_CHAT_ID (id-ul chat-ului tău cu botul), toate patru la FIECARE lansare, ca
+# Livrarea zilnică de grile (tichetele 07 și 08, ADR 0007): TELEGRAM_BOT_TOKEN (BotFather), TELEGRAM_WEBHOOK_SECRET și DELIVERY_SECRET
+# (două secrete noi, `make secret`), TELEGRAM_CHAT_ID (id-ul chat-ului tău cu botul) și DELIVERY_GITHUB_TOKEN (token GitHub
+# fine-grained, doar pe acest repo: Contents și Pull requests, citire și scriere), toate cinci la FIECARE lansare, ca
 # secretele conturilor: un parametru lipsă golește variabila veche. Fără niciunul, serverul se lansează fără livrare (cu avertisment);
 # cu doar unele, scriptul se oprește. La final înregistrează webhook-ul la Telegram.
 # Pentru /ai (tichetul 06) dai și GEMINI_API_KEY și/sau DEEPSEEK_API_KEY, la fiecare lansare:
@@ -26,17 +27,17 @@ python3 -m ba_server.accounts "$ACCOUNTS_FILE" || exit 1
 # În base64: `sam deploy --parameter-overrides` strică ghilimelele și spațiile din JSON.
 ACCOUNTS_B64="$(python3 -c 'import base64,json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(base64.b64encode(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()).decode())' "$ACCOUNTS_FILE")"
 
-# Livrarea zilnică: toate patru sau niciuna.
+# Livrarea zilnică: toate cinci sau niciuna.
 DLV_SET=0
-for v in TELEGRAM_BOT_TOKEN TELEGRAM_WEBHOOK_SECRET TELEGRAM_CHAT_ID DELIVERY_SECRET; do
+for v in TELEGRAM_BOT_TOKEN TELEGRAM_WEBHOOK_SECRET TELEGRAM_CHAT_ID DELIVERY_SECRET DELIVERY_GITHUB_TOKEN; do
   if [ -n "${!v:-}" ]; then DLV_SET=$((DLV_SET + 1)); fi
 done
-if [ "$DLV_SET" -eq 4 ]; then
+if [ "$DLV_SET" -eq 5 ]; then
   BA_SECRET="$BA_SECRET" python3 -m ba_server.telegram check || exit 1
 elif [ "$DLV_SET" -eq 0 ]; then
-  echo "Atenție: fără TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID și DELIVERY_SECRET, livrarea zilnică de grile rămâne oprită (fără bot)." >&2
+  echo "Atenție: fără TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID, DELIVERY_SECRET și DELIVERY_GITHUB_TOKEN, livrarea zilnică de grile rămâne oprită (fără bot)." >&2
 else
-  echo "Livrarea zilnică cere toate patru: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID, DELIVERY_SECRET (ai dat $DLV_SET)." >&2
+  echo "Livrarea zilnică cere toate cinci: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID, DELIVERY_SECRET, DELIVERY_GITHUB_TOKEN (ai dat $DLV_SET)." >&2
   exit 1
 fi
 
@@ -62,8 +63,8 @@ find .build/app -name '__pycache__' -type d -prune -exec rm -rf {} +
 OVERRIDES=("AppSecret=$BA_SECRET" "Accounts=$ACCOUNTS_B64" "PwaOrigin=$PWA_ORIGIN" "AiDailyCap=${AI_DAILY_CAP:-300}")
 if [ -n "${GEMINI_API_KEY:-}" ]; then OVERRIDES+=("GeminiApiKey=$GEMINI_API_KEY"); fi
 if [ -n "${DEEPSEEK_API_KEY:-}" ]; then OVERRIDES+=("DeepseekApiKey=$DEEPSEEK_API_KEY"); fi
-if [ "$DLV_SET" -eq 4 ]; then
-  OVERRIDES+=("TelegramBotToken=$TELEGRAM_BOT_TOKEN" "TelegramWebhookSecret=$TELEGRAM_WEBHOOK_SECRET" "TelegramChatId=$TELEGRAM_CHAT_ID" "DeliverySecret=$DELIVERY_SECRET")
+if [ "$DLV_SET" -eq 5 ]; then
+  OVERRIDES+=("TelegramBotToken=$TELEGRAM_BOT_TOKEN" "TelegramWebhookSecret=$TELEGRAM_WEBHOOK_SECRET" "TelegramChatId=$TELEGRAM_CHAT_ID" "DeliverySecret=$DELIVERY_SECRET" "DeliveryGithubToken=$DELIVERY_GITHUB_TOKEN")
 fi
 
 sam deploy \
@@ -83,6 +84,6 @@ echo "Adresa serverului:"
 echo "$FUNCTION_URL"
 
 # Webhook-ul Telegram: se (re)înregistrează la fiecare lansare cu secretul de acum (setWebhook e idempotent).
-if [ "$DLV_SET" -eq 4 ]; then
+if [ "$DLV_SET" -eq 5 ]; then
   python3 -m ba_server.telegram register "$FUNCTION_URL"
 fi

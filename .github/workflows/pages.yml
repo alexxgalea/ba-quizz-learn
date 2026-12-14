@@ -1,0 +1,56 @@
+# Publică PWA-ul după un merge în main (grile-zilnice, tichetul 08; README › Publicarea).
+#
+# `docs/app` e un build comis (`npm run pages`), iar GitHub Pages îl servește din `main`. Un lot de grile îmbinat din Telegram
+# schimbă doar `src/loturi/`, iar serverul (Lambda) nu poate rula node, deci build-ul se face aici: validare, `node build.mjs`,
+# `npm run pages` și, dacă `docs/app` s-a schimbat, un commit al lui github-actions[bot] direct în main.
+#
+# Fără buclă: un commit făcut cu GITHUB_TOKEN nu pornește alte workflow-uri, iar `paths` nu include `docs/app/**`
+# (cu `!docs/app/**` pe deasupra). Dacă `main` are protecția ramurii activă pentru push direct, botul nu poate scrie:
+# vezi README › Publicarea.
+name: Publică PWA-ul
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "lib.mjs"
+      - "build.mjs"
+      - "katas/**"
+      - "!docs/app/**"
+  workflow_dispatch:
+
+# Un singur build o dată: două merge-uri la rând nu-și calcă pe picioare commit-urile.
+concurrency:
+  group: pages-build
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node validate.mjs
+      - run: node build.mjs
+      - run: node --check dist/bundle-check.js
+      - run: npm run pages
+      - name: Commit în main, dacă docs/app s-a schimbat
+        run: |
+          if [ -z "$(git status --porcelain -- docs)" ]; then
+            echo "docs/app e la zi."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git commit -m "Publică PWA-ul (build automat)"
+          git pull --rebase origin main
+          git push origin HEAD:main

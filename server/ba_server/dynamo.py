@@ -10,6 +10,8 @@
   `purge` (tichetul 09). `v` lipsă = `INITIAL_EPOCH`.
 - `sk = "DLV"`: starea livrării zilnice de grile (grile-zilnice, tichetul 07): `on` (BOOL) și `last_batch` (S);
   atribut lipsă = valoarea implicită. Nu e jurnal: `purge` îl lasă, iar `read` nu-l vede (nu începe cu `S#`).
+- `sk = "DLB"` (lotul în așteptare) și `sk = "DLR"` (lista „de refăcut”), tichetul 08: `v` (versiunea, numărul scrierii) și `data`
+  (JSON; șir gol = golit). Scriere condiționată de versiune (`doc_cas`). Nici ele nu sunt jurnal: `purge` le lasă.
 
 Scrierea e o singură `TransactWriteItems` pe lot (cel mult 49 de evenimente:
 contorul, verificarea epocii și 2 articole pe eveniment încap în cele 100 de acțiuni). Tranzacția
@@ -22,6 +24,7 @@ comisă după ea. Detalii și surse: `research/platforma-facts.md`, secțiunea 7
 """
 from __future__ import annotations
 
+import json
 import random
 import time
 from typing import Any, Callable
@@ -38,6 +41,7 @@ from .store import (
     PurgeResult,
     dedupe,
     delivery_check,
+    doc_name_check,
     dump,
     new_epoch,
     take_page,
@@ -146,6 +150,32 @@ class DynamoStore(EventStore):
                 kwargs["ExpressionAttributeValues"] = values
             self._table.update_item(**kwargs)
         return self.delivery_get()
+
+    # ---- documentele livrării: lotul în așteptare și lista „de refăcut” (tichetul 08) ---------------------
+
+    _DOC_SK = {"batch": "DLB", "redo": "DLR"}
+
+    def doc_get(self, name: str) -> tuple[int, Any]:
+        """Articolul `DLB` / `DLR`: `v` (versiunea, număr) și `data` (JSON; șir gol = fără conținut)."""
+        doc_name_check(name)
+        item = self._table.get_item(Key={"pk": self._pk, "sk": self._DOC_SK[name]}, ConsistentRead=True).get("Item") or {}
+        raw = item.get("data") or ""
+        return int(item.get("v", 0)), (json.loads(raw) if raw else None)
+
+    def doc_cas(self, name: str, version: int, data: Any) -> bool:
+        """Un `PutItem` condiționat de versiune (un articol lipsă are versiunea 0). Golirea scrie `data` = "" (nu se șterge
+        articolul: politica funcției n-are `DeleteItem`)."""
+        doc_name_check(name)
+        cond: dict[str, Any] = {"ConditionExpression": "attribute_not_exists(v)"}
+        if version:
+            cond = {"ConditionExpression": "v = :v", "ExpressionAttributeValues": {":v": version}}
+        try:
+            self._table.put_item(Item={"pk": self._pk, "sk": self._DOC_SK[name], "v": version + 1, "data": "" if data is None else dump(data)}, **cond)
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
 
     # ---- epoca și ștergerea (tichetul 09) -----------------------------------
 

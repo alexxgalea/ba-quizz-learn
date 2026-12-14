@@ -46,7 +46,10 @@ export function moduleStats(P, expl, m) {
 }
 
 // Modulul unui id: o grilă din date sau din loturi, ori una respinsă și scoasă (id-ul rămâne în registru, prefixul îl dă modulul).
+// `legare-<modul>` e itemul de legare din Telegram (lista „de refăcut”): modulul e cel din nume.
 export function moduleOfId(P, id) {
+  const lg = /^legare-(.+)$/.exec(id);
+  if (lg) return P.modules.some(x => x.id === lg[1]) ? lg[1] : null;
   const q = P.mcq.find(x => x.id === id);
   if (q) return q.m;
   const pre = idPrefix(id);
@@ -103,7 +106,7 @@ export function planFor(P, expl, alegere, { data, refacut = [], ids = true } = {
   const left = Math.max(0, LOT_MAX - deja.rescrieri - deja.noi);
   const mine = refacut.filter(id => moduleOfId(P, id) === m);
   const rescrieri = [...mine.filter(id => st.vechi.includes(id)), ...st.vechi.filter(id => !mine.includes(id))].slice(0, left);
-  const refacutNoi = mine.filter(id => !P.mcq.some(q => q.id === id)).length;
+  const refacutNoi = mine.filter(id => !/^legare-/.test(id) && !P.mcq.some(q => q.id === id)).length;
   const noiMax = Math.max(0, Math.min(NEW_MAX - deja.noi, left - rescrieri.length));
   const plan = { legare: !st.linked, deja, buget: left, rescrieri, refacutNoi, noi: [], idNoi: [], vechiRamase: Math.max(0, st.vechi.length - rescrieri.length) };
   // Ce rămâne de pus în legare: itemii modulului fără `pt` / `kp` (o legare nu poate atinge un item care are deja câmpul).

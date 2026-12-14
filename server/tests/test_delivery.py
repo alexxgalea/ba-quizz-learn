@@ -371,11 +371,11 @@ def test_the_register_command_reads_the_environment_and_prints_no_secret(capsys)
 def test_check_names_the_bad_variables_without_printing_their_values(capsys):
     from ba_server.telegram import check, main
 
-    good = {"TELEGRAM_BOT_TOKEN": BOT_TOKEN, "TELEGRAM_WEBHOOK_SECRET": HOOK_SECRET, "TELEGRAM_CHAT_ID": CHAT, "DELIVERY_SECRET": JOB_SECRET, "BA_SECRET": SECRET}
+    good = {"TELEGRAM_BOT_TOKEN": BOT_TOKEN, "TELEGRAM_WEBHOOK_SECRET": HOOK_SECRET, "TELEGRAM_CHAT_ID": CHAT, "DELIVERY_SECRET": JOB_SECRET, "DELIVERY_GITHUB_TOKEN": "github_pat_FAKE_for_tests_only_0123456789", "BA_SECRET": SECRET}
     assert check(good) == []
     assert main(["telegram", "check"], good) == 0
-    bad = {**good, "TELEGRAM_BOT_TOKEN": "nu-e-token", "TELEGRAM_CHAT_ID": "@alex", "DELIVERY_SECRET": "short"}
-    assert [p.split(":")[0] for p in check(bad)] == ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "DELIVERY_SECRET"]
+    bad = {**good, "TELEGRAM_BOT_TOKEN": "nu-e-token", "TELEGRAM_CHAT_ID": "@alex", "DELIVERY_SECRET": "short", "DELIVERY_GITHUB_TOKEN": "x y"}
+    assert [p.split(":")[0] for p in check(bad)] == ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "DELIVERY_SECRET", "DELIVERY_GITHUB_TOKEN"]
     assert main(["telegram", "check"], bad) == 1
     err = capsys.readouterr().err
     assert "nu-e-token" not in err and "@alex" not in err

@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import routers
-from .auth import require_secret
+from .auth import bearer, require_secret, same
 from .config import Settings
 from .store import EventStore, PurgeInProgress
 
@@ -100,6 +100,9 @@ def create_app(
         try:
             require_secret(request)
         except HTTPException as denied:
+            # Rutele jobului (`/delivery/...`) au și secretul livrării: jobul își vede erorile de corp.
+            if request.url.path.startswith("/delivery") and same(bearer(request), settings.delivery_secret):
+                return await request_validation_exception_handler(request, exc)
             return JSONResponse({"detail": denied.detail}, status_code=denied.status_code)
         return await request_validation_exception_handler(request, exc)
 

@@ -28,11 +28,20 @@ class HttpResponse:
 class HttpClient(Protocol):
     def post_json(self, url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> HttpResponse: ...
 
+    def request_json(self, method: str, url: str, headers: dict[str, str], payload: dict[str, Any] | None, timeout: float) -> HttpResponse:
+        """GET, PUT, PATCH sau DELETE (și POST), cu corp JSON opțional (GitHub cere corp la DELETE pe conținut).
+        Același contract ca `post_json`: răspunsul cu orice cod HTTP se întoarce, doar rețeaua căzută ridică `HttpError`."""
+        ...
+
 
 class UrllibClient:
     def post_json(self, url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> HttpResponse:
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(url, data=data, method="POST", headers={"content-type": "application/json", **headers})
+        return self.request_json("POST", url, headers, payload, timeout)
+
+    def request_json(self, method: str, url: str, headers: dict[str, str], payload: dict[str, Any] | None, timeout: float) -> HttpResponse:
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        hdrs = {"content-type": "application/json", **headers} if data is not None else dict(headers)
+        req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as res:
                 return HttpResponse(res.status, _parse(res.read()))

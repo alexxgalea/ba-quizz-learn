@@ -212,4 +212,17 @@ Sursa: https://core.telegram.org/bots/api (setWebhook, Update, Message), citită
 - ✅ `setWebhook`: `url` (https), `secret_token` (1–256 de caractere, doar `A-Z a-z 0-9 _ -`; Telegram îl trimite în antetul `X-Telegram-Bot-Api-Secret-Token` la fiecare cerere), `allowed_updates` (listă de tipuri; omis = se păstrează setarea veche), `drop_pending_updates`.
 - ✅ Un răspuns la webhook care nu e 2xx se reîncearcă de Telegram de câteva ori; de aceea un mesaj de la alt chat primește 200 și nu produce niciun efect.
 - ✅ `Message.chat.id` (întreg; într-un chat privat e id-ul utilizatorului), `Message.text`; o comandă începe cu `/` și poate purta `@numele_botului` (`/start@jobs_bot`).
-- ❓ Limita `sendMessage` (`text`, 1–4096 de caractere) și formatarea (`parse_mode`) sunt pentru tichetul 08 (mesajele cu loturi); tichetul 07 trimite doar răspunsuri scurte, fără formatare. Nu s-a rulat niciun apel real (nu există bot).
+- ✅ `sendMessage`, `text`: „1-4096 characters after entities parsing” (https://core.telegram.org/bots/api, citită pe 2026-12-14). Serverul numără HTML-ul scăpat, mai lung decât textul parsat, deci cu rezervă; un item mai lung se împarte în mai multe mesaje (`batch.split_messages`).
+- ✅ `parse_mode: HTML`: `<` `>` `&` trebuie scăpate (`&lt;` `&gt;` `&amp;`); `<b>`, `<i>`, `<pre>` (cu `<code>` înăuntru pentru limbaj) sunt în lista de etichete. `<tg-spoiler>` (explicația veche a unei rescrieri) e eticheta de spoiler din aceeași listă; paragraful cu ea n-a fost găsit în fragmentele citite, deci rămâne ❓ până la proba reală.
+- ✅ `InlineKeyboardButton.callback_data`: „1-64 bytes”; avem `a:<pr>:<n>` / `x:<pr>:<n>` / `all:<pr>`, sub 30 de octeți. `ForceReply`: `force_reply`, `input_field_placeholder` (1–64 de caractere), `selective`.
+- ❓ Formele `answerCallbackQuery` (`callback_query_id`, `text` ≤ 200, `show_alert`) și `editMessageReplyMarkup` (`chat_id`, `message_id`, `reply_markup`) și câmpul `callback_query.message.chat.id` sunt scrise din documentație citită parțial (pagina e uriașă și secțiunile n-au intrat în fragmentele citite): se confirmă la proba reală cu botul. `setWebhook` are deja `callback_query` în `allowed_updates`.
+
+## 13. GitHub, pentru acceptarea lotului (2026-12-14)
+
+Surse: https://docs.github.com/en/rest/repos/contents, .../pulls/pulls, citite pe 2026-12-14.
+
+- ✅ `GET /repos/{o}/{r}/pulls/{n}`: `state`, `merged`, `head.ref`, `head.sha`. `PATCH /repos/{o}/{r}/pulls/{n}` cu `state: closed` închide PR-ul (de aceea clientul HTTP are și PATCH, nu doar GET/PUT/DELETE).
+- ✅ `DELETE /repos/{o}/{r}/contents/{path}`: corp `message`, `sha` (sha-ul blobului), `branch` (opțional, implicit ramura implicită; îl dăm mereu); răspunsuri 200, 404, 409, 422, 503. `GET .../contents/{path}?ref=<ramura>` dă `sha`-ul.
+- ✅ `PUT /repos/{o}/{r}/pulls/{n}/merge`: `merge_method` ∈ `merge` | `squash` | `rebase`, `commit_title`, `sha`; 200 îmbinat, 405 nu se poate îmbina, 409 `sha` nepotrivit, 422. Pagina recomandă acum varianta asincronă (`merge-async`); varianta sincronă încă există și o folosim. N-o putem folosi cu merge queue.
+- ❓ Permisiunile exacte ale unui token fine-grained nu apar în paginile citite: presupunem **Contents: Read and write** și **Pull requests: Read and write** pe un singur repo; se confirmă la proba reală (un 403 la ✗ sau la merge le arată). `User-Agent` e obligatoriu la GitHub (serverul trimite `ba-quizz-learn-server`).
+- ❓ Nu s-a rulat niciun apel real: formele sunt cele din documentație, acoperite de teste cu GitHub fals.

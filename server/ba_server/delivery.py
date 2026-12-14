@@ -50,6 +50,15 @@ def can_write_delivery(request: Request) -> str:
     return kind
 
 
+def can_job(request: Request) -> str:
+    """Dependență: doar jobul (secretul livrării). Contul lui Alex și alt cont primesc 403: lotul, eșecul și golirea listei
+    „de refăcut” sunt ale jobului."""
+    kind, _ = _caller(request)
+    if kind != "job":
+        raise HTTPException(status_code=403, detail="forbidden")
+    return kind
+
+
 def state_text(state: dict[str, Any]) -> str:
     """Răspunsul la `/stare`, în română."""
     on = "pornită" if state.get("on") else "oprită"

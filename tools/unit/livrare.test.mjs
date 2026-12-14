@@ -79,6 +79,12 @@ test("chooseModule: întâi respinsele, apoi continuarea lotului cel mai nou, ap
   // un id respins și scos din date (rămas doar în registru) își găsește modulul după prefix
   assert.equal(moduleOfId(P, "c-09"), "c");
   assert.equal(moduleOfId(P, "zz-01"), null);
+  // itemul de legare respins din Telegram (`legare-<modul>`) cere modulul din nume
+  assert.equal(moduleOfId(P, "legare-b"), "b");
+  assert.equal(moduleOfId(P, "legare-nu-exista"), null);
+  ch = chooseModule(P, stats(P, expl), { refacut: ["legare-c"] });
+  assert.deepEqual([ch.fel, ch.modul], ["refacut", "c"]);
+  assert.equal(planFor(P, expl, ch, { data: "2026-12-15", refacut: ["legare-c"], ids: false }).plan.refacutNoi, 0, "o legare respinsă nu e o grilă nouă de refăcut");
 });
 
 test("chooseModule: modulele gata nu se aleg; fără module care nu-s gata vine tema; fără temă, nimic de făcut", () => {

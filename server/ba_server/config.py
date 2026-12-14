@@ -26,6 +26,10 @@ MAIN_PROFILE = "dezvoltator cu experiență în Django/DRF, React, Elasticsearch
 WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{16,256}$")
 CHAT_ID_RE = re.compile(r"^-?[0-9]{1,19}$")
 BOT_TOKEN_RE = re.compile(r"^[0-9]{3,20}:[A-Za-z0-9_-]{20,100}$")
+# Tokenul GitHub al livrării (fine-grained `github_pat_…` ~93 de caractere, clasic `ghp_…` 40): litere, cifre și `_`.
+GITHUB_TOKEN_RE = re.compile(r"^[A-Za-z0-9_]{20,100}$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}$")
+DEFAULT_REPO = "alexxgalea/ba-quizz-learn"  # repo public: nu e secret
 
 
 def _valid(name: str, raw: str, pattern: re.Pattern[str]) -> str:
@@ -75,6 +79,10 @@ class Settings:
     telegram_webhook_secret: str = field(default="", repr=False)
     telegram_chat_id: str = field(default="", repr=False)
     delivery_secret: str = field(default="", repr=False)
+    # Lotul în Telegram (tichetul 08): tokenul GitHub (`DELIVERY_GITHUB_TOKEN`, drept doar pe acest repo: conținut și PR-uri)
+    # șterge fișierele unui item respins și face merge sau închide PR-ul. Fără el, serverul refuză lotul (503).
+    github_token: str = field(default="", repr=False)
+    github_repo: str = DEFAULT_REPO
     # Celelalte conturi (ADR 0006), din `ACCOUNTS`; `repr=False`: au secrete.
     extra_accounts: tuple[Account, ...] = field(default=(), repr=False)
 
@@ -112,6 +120,8 @@ class Settings:
             telegram_webhook_secret=_valid("TELEGRAM_WEBHOOK_SECRET", e.get("TELEGRAM_WEBHOOK_SECRET", ""), WEBHOOK_SECRET_RE),
             telegram_chat_id=_valid("TELEGRAM_CHAT_ID", e.get("TELEGRAM_CHAT_ID", ""), CHAT_ID_RE),
             delivery_secret=delivery_secret,
+            github_token=_valid("DELIVERY_GITHUB_TOKEN", e.get("DELIVERY_GITHUB_TOKEN", ""), GITHUB_TOKEN_RE),
+            github_repo=_valid("GITHUB_REPO", e.get("GITHUB_REPO", ""), REPO_RE) or DEFAULT_REPO,
             extra_accounts=extra,
             app_secret=app_secret,
             table_name=e.get("TABLE_NAME", cls.table_name),

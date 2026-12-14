@@ -1,17 +1,42 @@
 # Pașii „doar cu serverul”
 
-Se fac când rularea are adresa serverului și secretul livrării; altfel se sar și PR-ul spune „fără server”. Secretul nu se scrie în fișiere, în comenzi vizibile în PR sau în mesaje. Contractul endpointurilor e în `server/README.md`; ce există azi și ce vine:
+Se fac când rularea are adresa serverului și secretul livrării; altfel se sar și PR-ul spune „fără server”. Toate cererile poartă `Authorization: Bearer <secretul livrării>` (îl dă mediul taskului ca credențial de rețea; nu se scrie în fișiere, în comenzi vizibile în PR sau în mesaje) și corp JSON. Contractul complet: `server/README.md`. Ce există azi și ce vine:
 
 | Pas | Endpoint | Stare |
 |---|---|---|
-| Comutatorul (pasul 1) | `GET /delivery` → `{ "on": true, "last_batch": "AAAA-LL-ZZ" \| null }`, cu `Authorization: Bearer <secretul livrării>` | există (tichetul 07) |
-| Lotul în așteptare, amintirea (pasul 2) | amintirea și starea lotului | vin cu tichetele 08 și 09 |
-| Lista „de refăcut” (pasul 4) | lista cu id-ul și motivul fiecărui item respins | vine cu tichetul 08 |
-| Trimiterea lotului (pasul 13) | numărul PR-ului și, pe item: felul, textul pentru Telegram și fișierele lui | vine cu tichetul 08 |
-| „Nimic de făcut” și eșecul | un mesaj de un rând (+ cererea de oprire la „Nimic de făcut”) | vin cu tichetele 08 și 09 |
+| Comutatorul (pasul 1) | `GET /delivery` → `{ "on": true, "last_batch": "AAAA-LL-ZZ" \| null }` | există (tichetul 07) |
+| Lotul în așteptare, amintirea (pasul 2) | amintirea și starea lotului | vine cu tichetul 09 (până atunci, `POST /delivery/batch` cu un lot deschis răspunde `409 batch_pending`: ieși, fără lot nou) |
+| Lista „de refăcut” (pasul 4) | `GET /delivery/redo` → `{ "items": [{ "id", "fel", "date", "reason" }] }`; `POST /delivery/redo/clear` cu `{ "ids": [...] }` | există (tichetul 08) |
+| Trimiterea lotului (pasul 13) | `POST /delivery/batch` cu `{ "date", "pr", "items": [{ "id", "fel", "text", "old"?, "files" }] }` | există (tichetul 08) |
+| Eșecul | `POST /delivery/failure` cu `{ "message": "<un rând>" }` | există (tichetul 08) |
+| „Nimic de făcut” și cererea de oprire | un mesaj de un rând (+ cererea de oprire) | vine cu tichetul 09 |
 
-Până la tichetele 08 și 09 sunt valabili doar pașii existenți: citești comutatorul și, dacă e `on: false`, ieși. Pentru ceilalți, contractul îl scrie tichetul care îi adaugă; aici îl completezi atunci, nu înainte.
+## Lista „de refăcut” (pasul 4)
 
-**Textul pentru Telegram** al unui item: întrebarea, codul, variantele cu cea corectă marcată (și litera ei), explicația în forma ei scrisă; la o rescriere, și explicația veche (din `src/expl/`), pentru spoiler. Un mesaj mai lung decât limita Telegram îl împarte serverul.
+La pornire (după comutator) citești `GET /delivery/redo`: fiecare intrare e un item respins de Alex, cu `id`, `fel` (`grila`, `rescriere` sau `legare`), `date` (lotul respins) și `reason` (motivul scris de Alex, sau `null` dacă n-a scris). Dai id-urile lui `node tools/livrare.mjs --refacut id,id` (un id `legare-<modul>` dă modulul din nume). Itemii refăcuți îi tratezi astfel:
 
-**Lista „de refăcut”**: o grilă respinsă și scoasă se refă ca grilă nouă cu id nou, pe același modul, ținând cont de motiv; o rescriere respinsă se rescrie din nou cu motivul în apelul `profesor`. Planul le pune primele (`--refacut`). Serverul golește lista pentru itemii refăcuți.
+- **`grila`** respinsă (fișierul ei a fost șters din PR, deci grila n-a intrat în date; id-ul rămâne în registru): se scrie **o grilă nouă cu id nou** (`tools/lotids.mjs`) pe același modul, ținând cont de motiv (alt unghi, altă formulare; un motiv de tipul „varianta B e și ea corectă” cere variante fără ambiguitatea aceea). Id-ul vechi nu se refolosește.
+- **`rescriere`** respinsă: apelul `profesor` pe același id, cu motivul în apel; fișierul nou stă în lotul de azi.
+- **`legare`** respinsă: legarea modulului se scrie din nou (pasul 5), cu motivul în vedere.
+
+Fără motiv (`reason: null`), refaci oricum, cu aceeași grijă. După ce itemul refăcut a trecut ambele porți și a intrat în lot, îl scoți de pe listă: `POST /delivery/redo/clear` cu `{ "ids": ["<id-ul respins>"] }` (pasul 13, după ce serverul a primit lotul, ca un eșec între timp să nu piardă motivele). Un item refăcut care pică poarta rămâne pe listă pentru rularea următoare.
+
+## Trimiterea lotului (pasul 13)
+
+Un item per fișier din dosarul lotului, în ordinea: legare, rescrieri, grile noi. Câmpurile:
+
+- `id`: id-ul grilei sau al rescrierii; la legare, `legare-<modul>`. Doar litere, cifre, `.`, `_`, `-`; unic în lot.
+- `fel`: `grila` (grilă nouă), `rescriere` sau `legare`.
+- `files`: calea față de rădăcina repo-ului a fiecărui fișier al itemului (cel mult 5), în forma `src/loturi/<data>/<fișier>.md`, cu data lotului. Serverul le șterge de pe ramura PR-ului dacă Alex respinge itemul, și refuză (422) orice altă cale. `src/loturi/registru.json` nu intră niciodată: id-ul grilei rămâne în registru și după respingere.
+- `old` (doar la `rescriere`): explicația veche, așa cum o arată `node tools/dumpmod.mjs <modul>` (sau, dacă o rescrie un lot mai vechi, textul din fișierul acelui lot); serverul o pune sub spoiler.
+- `text`: **textul pentru Telegram**, text simplu (fără Markdown; blocurile de cod între ``` sunt cod). Serverul îl scapă și îl formatează: nu pune HTML.
+  - **`grila`**: întrebarea; contextul (dacă există); codul, într-un bloc ```; variantele, în ordinea din fișier, cu litere (`A ✓ …` este cea corectă, indexul 0; `B …`, `C …`, `D …`); apoi explicația în forma ei scrisă (secțiunile fișierului, fără `Întrebare:` / `Variante:`).
+  - **`rescriere`**: o linie cu întrebarea grilei (din date), apoi explicația nouă, în forma ei scrisă; răspunsul corect îl vede Alex din explicație.
+  - **`legare`**: lista legării, un rând pe item (`oop-12 → 1, 3`).
+  - Cel mult 30 000 de caractere pe `text` și pe `old`. Un text peste limita unui mesaj Telegram (4096) îl împarte serverul, pe blocuri; butoanele sunt pe ultimul mesaj al itemului.
+
+`pr` e numărul PR-ului din pasul 12. Răspunsuri: `200 { "ok": true, "items": n }`; `409 batch_pending` (alt lot așteaptă răspuns: nu faci nimic, ieși; tichetul 09 adaugă amintirea); `422` (corp invalid sau PR-ul nu e deschis: `pr_not_open`, un fișier din afara dosarului lotului); `502 telegram_unreachable` / `github_unreachable` (reîncerci o dată, apoi e eșec); `503 delivery_not_configured` (serverul n-are botul sau tokenul GitHub: eșec, spui asta). Serverul trimite apoi un mesaj pe item, cu ✓ / ✗, și la final „Acceptă tot ce a rămas”; ce hotărăște Alex nu se mai întoarce la job: ✓ face merge când toți itemii sunt hotărâți, ✗ șterge fișierele itemului din PR și pune itemul pe lista „de refăcut”.
+
+## Eșecul
+
+La orice eșec trimiți un singur rând: `POST /delivery/failure` cu `{ "message": "Livrarea <data> a căzut la pasul <n> (<numele>): <motiv>." }` (cel mult 500 de caractere; serverul îl strânge într-un rând). Dacă și această cerere pică, mesajul de eșec rămâne ultimul rând al răspunsului tău, ca fără server.

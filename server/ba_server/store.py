@@ -48,6 +48,18 @@ def delivery_check(changes: dict[str, Any]) -> dict[str, Any]:
     return changes
 
 
+# Documentele livrării (tichetul 08), în aceeași partiție: `batch` (lotul în așteptare: PR-ul, itemii, hotărârile) și `redo`
+# (lista „de refăcut”: itemii respinși, cu motivul). Fiecare e un JSON cu o versiune: `doc_cas` scrie doar dacă versiunea
+# citită e încă cea de pe server, deci două apăsări de buton simultane nu se strivesc (cine pierde reia de la citire).
+DELIVERY_DOCS = ("batch", "redo")
+
+
+def doc_name_check(name: str) -> str:
+    if name not in DELIVERY_DOCS:
+        raise ValueError(f"documentul livrării necunoscut: {name!r}")
+    return name
+
+
 # Un răspuns Lambda sincron are cel mult 6 MB; rămânem mult sub.
 PAGE_BYTES = 3_000_000
 
@@ -150,6 +162,7 @@ class MemoryStore:
         self._ai_days: dict[str, int] = {}
         self._epoch = INITIAL_EPOCH
         self._delivery: dict[str, Any] = dict(DELIVERY_DEFAULT)
+        self._docs: dict[str, tuple[int, str | None]] = {}
 
     def for_pk(self, pk: str) -> "MemoryStore":
         return MemoryStore()
@@ -175,6 +188,20 @@ class MemoryStore:
         with self._lock:
             self._delivery.update(changes)
             return dict(self._delivery)
+
+    def doc_get(self, name: str) -> tuple[int, Any]:
+        doc_name_check(name)
+        with self._lock:
+            version, raw = self._docs.get(name, (0, None))
+            return version, (None if raw is None else json.loads(raw))
+
+    def doc_cas(self, name: str, version: int, data: Any) -> bool:
+        doc_name_check(name)
+        with self._lock:
+            if self._docs.get(name, (0, None))[0] != version:
+                return False
+            self._docs[name] = (version + 1, None if data is None else dump(data))
+            return True
 
     def take_ai_slot(self, day: str, cap: int) -> bool:
         with self._lock:
