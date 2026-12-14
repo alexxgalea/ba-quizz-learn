@@ -225,12 +225,19 @@ def receive(ctx: Ctx, date: str, pr: int, items: list[dict[str, Any]]) -> dict[s
     version, current = ctx.store.doc_get("batch")
     if current is not None and not current.get("done"):
         raise BatchError(409, "batch_pending")
+    gh = ctx.github()
     try:
-        pull = ctx.github().pr(pr)
+        pull = gh.pr(pr)
+        if pull["state"] == "open" and not pull["merged"]:
+            # Fiecare fișier al fiecărui item trebuie să fie pe ramura PR-ului: la ✗, un path greșit ar șterge „nimic” (404 = deja șters)
+            # și itemul respins s-ar publica totuși la merge.
+            missing = [f for i in items for f in i["files"] if not gh.has_file(f, pull["branch"])]
     except GitHubError as err:
         raise BatchError(404 if err.status == 404 else 502, "pr_not_found" if err.status == 404 else "github_unreachable") from None
     if pull["state"] != "open" or pull["merged"]:
         raise BatchError(422, "pr_not_open")
+    if missing:
+        raise BatchError(422, "file_not_on_pr")
     batch = {
         "date": date,
         "pr": pr,

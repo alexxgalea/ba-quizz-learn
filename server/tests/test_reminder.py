@@ -195,6 +195,7 @@ def test_a_done_state_left_by_a_crash_does_not_block_the_next_batch(client, worl
     new = lot(date="2026-12-15")
     for it in new["items"]:
         it["files"] = [f.replace(DAY0, "2026-12-15") for f in it["files"]]
+        world.files.update({f: "sha-new" for f in it["files"]})
     assert send_lot(client, new).status_code == 200  # lot nou, fără 409
 
 

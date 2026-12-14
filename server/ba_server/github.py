@@ -55,8 +55,20 @@ class GitHub:
             raise GitHubError("pr: unexpected response")
         return {"state": body.get("state"), "merged": bool(body.get("merged")), "branch": head["ref"]}
 
+    def has_file(self, path: str, branch: str) -> bool:
+        """Fișierul există pe ramura dată (`GET contents`: 404 = nu există). Alt eșec ridică `GitHubError`."""
+        ref = urllib.parse.quote(branch, safe="")
+        try:
+            self._call("contents", "GET", "/contents/" + urllib.parse.quote(path, safe="/") + f"?ref={ref}")
+        except GitHubError as err:
+            if err.status == 404:
+                return False
+            raise
+        return True
+
     def delete_files(self, paths: list[str], branch: str, message: str) -> None:
-        """Șterge fișierele de pe ramura PR-ului, câte un commit pe fișier. Un fișier care nu mai există (404) e deja șters."""
+        """Șterge fișierele de pe ramura PR-ului, câte un commit pe fișier. Un fișier care nu mai există (404) e deja șters
+        (la primirea lotului s-a verificat că fiecare fișier al itemilor era pe ramură: `has_file`, în `batch.receive`)."""
         ref = urllib.parse.quote(branch, safe="")
         for path in paths:
             url = "/contents/" + urllib.parse.quote(path, safe="/")

@@ -36,6 +36,7 @@ class World:
         self.gh_fail: dict[str, int] = {}  # "DELETE" -> cod
         self.files = {f"{DIR}/oop-31.md": "sha-a", f"{DIR}/oop-13.md": "sha-b", f"{DIR}/legare-oop.md": "sha-c"}
         self.pr_state = {"state": "open", "merged": False}
+        self.contents_get_fail = 0  # cod HTTP la citirea unui fișier (0 = merge)
 
     # -- Telegram
     def post_json(self, url, headers, payload, timeout):
@@ -66,6 +67,8 @@ class World:
         if cm:
             file = urllib.parse.unquote(cm.group(1))
             if method == "GET":
+                if self.contents_get_fail:
+                    return HttpResponse(self.contents_get_fail, {"message": "boom"})
                 assert f"ref={urllib.parse.quote(BRANCH, safe='')}" in path
                 return HttpResponse(200, {"sha": self.files[file]}) if file in self.files else HttpResponse(404, {})
             if method == "DELETE":
@@ -182,6 +185,28 @@ def test_the_batch_sends_one_message_per_item_then_accept_all(client, world, sto
     assert store.delivery_get()["last_batch"] == DATE
     assert world.calls("GET")[0]["path"] == f"/pulls/{PR}"  # PR-ul a fost verificat
     assert not world.calls("DELETE") and not world.calls("PUT")
+
+
+def test_a_batch_whose_file_is_not_on_the_pr_branch_is_refused_before_anything_is_sent(client, world, store):
+    """Un path greșit ar face din ✗ o ștergere care nu șterge nimic: itemul respins s-ar publica totuși la merge."""
+    del world.files[f"{DIR}/oop-13.md"]
+    r = send_lot(client)
+    assert r.status_code == 422 and r.json()["detail"] == "file_not_on_pr"
+    assert world.tg == [] and store.doc_get("batch")[1] is None
+    assert not world.calls("DELETE") and not world.calls("PUT")
+    # cu fișierul la locul lui, același lot trece
+    world.files[f"{DIR}/oop-13.md"] = "sha-b"
+    assert send_lot(client).status_code == 200
+
+
+def test_every_file_of_an_item_must_be_on_the_branch_and_a_github_error_is_a_502(client, world, store):
+    body = lot(item("oop-31", files=[f"{DIR}/oop-31.md", f"{DIR}/oop-31-extra.md"]))
+    assert send_lot(client, body).status_code == 422  # al doilea fișier lipsește
+    world.files[f"{DIR}/oop-31-extra.md"] = "sha-x"
+    world.contents_get_fail = 500
+    r = send_lot(client, body)
+    assert r.status_code == 502 and r.json()["detail"] == "github_unreachable"
+    assert world.tg == [] and store.doc_get("batch")[1] is None
 
 
 def test_a_message_longer_than_the_telegram_limit_is_split_without_breaking_the_code(client, world):
@@ -484,6 +509,7 @@ def test_a_new_batch_is_accepted_after_the_previous_one_finished(client, world):
     send_lot(client)
     hook(client, cb(f"all:{PR}"))
     world.pr_state = {"state": "open", "merged": False}
+    world.files[f"{DIR}/oop-40.md"] = "sha-d"
     assert send_lot(client, lot(item("oop-40"), pr=PR, date="2026-12-14")).status_code == 200
 
 
