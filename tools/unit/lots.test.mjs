@@ -137,9 +137,12 @@ test("fără dosar de loturi conținutul e identic cu cel de bază", () => {
   assert.deepEqual(a.lots, []); assert.deepEqual(a.ptLinked, []);
   const real = loadData(REPO), base = loadData(REPO, { lots: false });
   assert.deepEqual(real.lotInfo.errors, []);
-  assert.deepEqual(J(real.mcq), J(base.mcq)); assert.deepEqual(J(real.oral), J(base.oral)); assert.deepEqual(J(real.skel), J(base.skel));
-  assert.deepEqual(J(real.lots), []); assert.deepEqual(J(real.ptLinked), []);
-  assert.equal(fs.existsSync(new URL("./" + LOTS_DIR, REPO)), false, "dosarul real de loturi nu există în acest tichet");
+  assert.deepEqual(J(base.lots), []); assert.deepEqual(J(base.ptLinked), []);
+  // Cât dosarul real de loturi nu există, datele întregi sunt cele de bază; de la primul lot real (retragerea lui = ștergerea dosarului) ele diferă, iar lotul își are testele lui.
+  if (!fs.existsSync(new URL("./" + LOTS_DIR, REPO))) {
+    assert.deepEqual(J(real.mcq), J(base.mcq)); assert.deepEqual(J(real.oral), J(base.oral)); assert.deepEqual(J(real.skel), J(base.skel));
+    assert.deepEqual(J(real.lots), []); assert.deepEqual(J(real.ptLinked), []);
+  }
 });
 
 test("un id de grilă nouă care există deja pică, cu mesaj clar (datele de bază, un card oral, un schelet, alt lot)", () => {

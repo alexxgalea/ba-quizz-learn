@@ -84,7 +84,7 @@ async def compare(label, maint, A, C):
     check("[%s] scadențele nu conțin orfani" % label, not any(i.startswith(("zz-", "o-zz", "aio-77", "oop-99")) for f in "qox" for i in pa["due"][f]), pa["due"])
     check("[%s] „De repetat acum” e același" % label, pa["dueQ"] == pc["dueQ"], (pa["dueQ"], pc["dueQ"]))
     check("[%s] planul zilei e același (sarcini, minute, texte)" % label, pa["plan"] == pc["plan"], (pa["plan"], pc["plan"]))
-    check("[%s] sarcinile bifate cu id orfan nu intră în plan" % label, not any(("k99" in t or "nomod" in t or "lot-" in t) for d in pa["plan"] for t in d["tasks"]), pa["plan"][0])
+    check("[%s] sarcinile bifate cu id orfan nu intră în plan" % label, not any(("k99" in t or "nomod" in t or "lot-2026-12-01" in t) for d in pa["plan"] for t in d["tasks"]), pa["plan"][0])
     check("[%s] statisticile modulelor sunt aceleași" % label, pa["mods"] == pc["mods"])
     for k in ("smart", "open", "diag", "mock", "gaps"):
         check("[%s] pick %s: aceeași dimensiune" % (label, k), pa[k] == pc[k] and isinstance(pa[k], int), (pa[k], pc[k]))
