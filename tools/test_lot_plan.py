@@ -140,8 +140,11 @@ async def run(p, scheme, page, new_id):
 async def run_no_lot(p):
     b = await p.chromium.launch()
     ctx, pg = await new_page(b, "light", (ROOT / "dist" / "pregatire-onapsis.html").as_uri())
-    check("fără lot în date (build-ul real): P.lots gol", await pg.evaluate("window.PREP.lots") == [])
-    check("fără lot: sarcina lipsește din plan", not any(k.startswith("lot-") for k in await keys(pg)), await keys(pg))
+    if await pg.evaluate("window.PREP.lots") == []:
+        check("fără lot în date (build-ul real): P.lots gol", True)
+        check("fără lot: sarcina lipsește din plan", not any(k.startswith("lot-") for k in await keys(pg)), await keys(pg))
+    else:   # de la primul lot real, build-ul real nu mai e „fără lot”: cazul rămâne acoperit de rulările cu lotul de probă
+        print("SKIP build-ul real are deja loturi: cazul „fără lot” nu se mai poate verifica pe el")
     check("fără lot: fără erori de consolă", not pg.errs, pg.errs)
     await ctx.close(); await b.close()
 
