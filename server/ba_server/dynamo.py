@@ -10,6 +10,7 @@
   `purge` (tichetul 09). `v` lipsă = `INITIAL_EPOCH`.
 - `sk = "DLV"`: starea livrării zilnice de grile (grile-zilnice, tichetul 07): `on` (BOOL) și `last_batch` (S);
   atribut lipsă = valoarea implicită. Nu e jurnal: `purge` îl lasă, iar `read` nu-l vede (nu începe cu `S#`).
+- `sk = "DLT"` (ceasul livrării, ADR 0008): aceeași formă ca `DLB` / `DLR`, cu `data` = `{"fired": "AAAA-LL-ZZ"}`.
 - `sk = "DLB"` (lotul în așteptare) și `sk = "DLR"` (lista „de refăcut”), tichetul 08: `v` (versiunea, numărul scrierii) și `data`
   (JSON; șir gol = golit). Scriere condiționată de versiune (`doc_cas`). Nici ele nu sunt jurnal: `purge` le lasă.
 
@@ -153,7 +154,7 @@ class DynamoStore(EventStore):
 
     # ---- documentele livrării: lotul în așteptare și lista „de refăcut” (tichetul 08) ---------------------
 
-    _DOC_SK = {"batch": "DLB", "redo": "DLR"}
+    _DOC_SK = {"batch": "DLB", "redo": "DLR", "tick": "DLT"}
 
     def doc_get(self, name: str) -> tuple[int, Any]:
         """Articolul `DLB` / `DLR`: `v` (versiunea, număr) și `data` (JSON; șir gol = fără conținut)."""

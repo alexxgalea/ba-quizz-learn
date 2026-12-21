@@ -63,6 +63,20 @@ Parameters:
     MaxLength: 100
     AllowedPattern: '^([A-Za-z0-9_]{20,100})?$'
     Description: Tokenul GitHub al livrării (tichetul 08), fine-grained, cu drept doar pe acest repo - Contents și Pull requests, citire și scriere, nimic altceva. Șterge fișierele unui item respins și face merge sau închide PR-ul. Gol = serverul refuză lotul. Nu se pune în repo.
+  RoutineFireUrl:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 120
+    AllowedPattern: '^(https://api[.]anthropic[.]com/v1/claude_code/routines/trig_[A-Za-z0-9]{10,40}/fire)?$'
+    Description: Ceasul livrării (ADR 0008) - adresa „Fire URL” a taskului de pe claude.ai (trigger API, fără ceas propriu). Gol = fără ceas (TickFunction nu se creează). Nu se pune în repo.
+  RoutineToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    MaxLength: 270
+    AllowedPattern: '^(sk-ant-[a-z0-9]{2,10}-[A-Za-z0-9_-]{30,250})?$'
+    Description: Tokenul taskului (sk-ant-oat01-…, generat în claude.ai/code/routines; se arată o singură dată). Nu se pune în repo.
   AiDailyCap:
     Type: Number
     Default: 300
@@ -99,6 +113,9 @@ Parameters:
 Conditions:
   UseDefaultLayer: !Equals [!Ref LayerArn, ""]
   HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, -1]]
+  HasRoutine: !And
+    - !Not [!Equals [!Ref RoutineFireUrl, ""]]
+    - !Not [!Equals [!Ref RoutineToken, ""]]
 
 Resources:
   ServerFunction:
@@ -177,6 +194,56 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/${ServerFunction}"
       RetentionInDays: 14
 
+  # Ceasul livrării (ADR 0008): pornește zilnic taskul de pe claude.ai doar dacă livrarea e pornită și niciun lot nu așteaptă
+  # (altfel trimite el amintirea). Funcție separată, fără Lambda Web Adapter și fără adresă publică: o invocă doar Scheduler-ul.
+  # Același pachet ca ServerFunction (.build/app), alt punct de intrare. Fără RoutineFireUrl și RoutineToken nu există.
+  TickFunction:
+    Type: AWS::Serverless::Function
+    Condition: HasRoutine
+    Properties:
+      CodeUri: .build/app/
+      Handler: ba_server.tick.handler
+      Runtime: python3.14
+      Architectures: [x86_64]
+      MemorySize: 128
+      # Telegram (10 s) + pornirea taskului (20 s) + DynamoDB.
+      Timeout: 45
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref EventsTable
+          USER_PK: u#alex
+          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
+          TELEGRAM_CHAT_ID: !Ref TelegramChatId
+          ROUTINE_FIRE_URL: !Ref RoutineFireUrl
+          ROUTINE_TOKEN: !Ref RoutineToken
+      Policies:
+        - Statement:
+            - Effect: Allow
+              # Comutatorul (DLV: GetItem, UpdateItem la a treia amintire) și documentele lot / ceas (DLB, DLT: GetItem, PutItem condiționat).
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt EventsTable.Arn
+      Events:
+        Daily:
+          Type: ScheduleV2
+          Properties:
+            Description: Livrarea zilnică de grile, 11:40 ora României (ADR 0008)
+            ScheduleExpression: cron(40 11 * * ? *)
+            ScheduleExpressionTimezone: Europe/Bucharest
+            # Livrare „cel puțin o dată”: documentul `tick` (DLT) oprește a doua pornire din aceeași zi.
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 3600
+
+  TickLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: HasRoutine
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${TickFunction}"
+      RetentionInDays: 14
+
   EventsTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -205,3 +272,7 @@ Outputs:
     Value: !GetAtt ServerFunctionUrl.FunctionUrl
   TableName:
     Value: !Ref EventsTable
+  TickFunctionName:
+    Condition: HasRoutine
+    Description: Funcția ceasului; o probă de mână - aws lambda invoke --function-name <numele> /dev/stdout
+    Value: !Ref TickFunction

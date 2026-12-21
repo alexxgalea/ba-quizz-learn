@@ -188,3 +188,63 @@ def test_deploy_asks_for_the_delivery_variables_all_or_none_and_registers_the_we
     assert "python3 -m ba_server.telegram register" in deploy
     # webhook-ul se înregistrează după lansare, cu adresa funcției, nu înainte
     assert deploy.index("sam deploy") < deploy.index("ba_server.telegram register")
+
+
+# -- Ceasul livrării (ADR 0008)
+
+TICK = RES["TickFunction"]
+
+
+def test_the_clock_is_a_separate_function_without_a_public_address():
+    p = TICK["Properties"]
+    assert TICK["Condition"] == "HasRoutine" and RES["TickLogGroup"]["Condition"] == "HasRoutine"
+    assert p["Handler"] == "ba_server.tick.handler" and p["CodeUri"] == FN["CodeUri"] and p["Runtime"] == FN["Runtime"]
+    assert "FunctionUrlConfig" not in p and "Layers" not in p  # fără adresă publică și fără Lambda Web Adapter
+    assert "AWS_LAMBDA_EXEC_WRAPPER" not in p["Environment"]["Variables"]
+    import importlib
+
+    assert callable(importlib.import_module("ba_server.tick").handler)
+
+
+def test_the_clock_runs_daily_at_11_40_bucharest_time_with_few_retries():
+    ev = TICK["Properties"]["Events"]["Daily"]
+    assert ev["Type"] == "ScheduleV2"
+    props = ev["Properties"]
+    assert props["ScheduleExpression"] == "cron(40 11 * * ? *)"
+    assert props["ScheduleExpressionTimezone"] == "Europe/Bucharest"
+    assert props["RetryPolicy"]["MaximumRetryAttempts"] <= 3
+
+
+def test_the_clock_gets_only_the_variables_it_needs():
+    env = TICK["Properties"]["Environment"]["Variables"]
+    assert set(env) == {"TABLE_NAME", "USER_PK", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ROUTINE_FIRE_URL", "ROUTINE_TOKEN"}
+    assert env["ROUTINE_FIRE_URL"] == {"Ref": "RoutineFireUrl"} and env["ROUTINE_TOKEN"] == {"Ref": "RoutineToken"}
+    assert env["USER_PK"] == FN["Environment"]["Variables"]["USER_PK"]
+
+
+def test_the_clock_iam_is_the_table_only_without_deletes_or_scans():
+    stmt = TICK["Properties"]["Policies"][0]["Statement"][0]
+    assert stmt["Resource"] == {"GetAtt": "EventsTable.Arn"}
+    assert set(stmt["Action"]) == {"dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"}
+
+
+def test_routine_parameters_are_noecho_empty_by_default_and_match_the_server_checks():
+    from ba_server.config import ROUTINE_FIRE_URL_RE, ROUTINE_TOKEN_RE
+
+    url = "https://api.anthropic.com/v1/claude_code/routines/trig_01FAKEforTESTSonly0123/fire"
+    tok = "sk-ant-oat01-FAKE_routine_token_for_tests_only_0123456789"
+    for param, good, server_re in (("RoutineFireUrl", url, ROUTINE_FIRE_URL_RE), ("RoutineToken", tok, ROUTINE_TOKEN_RE)):
+        p = T["Parameters"][param]
+        assert p["NoEcho"] is True and p["Default"] == ""
+        pattern = re.compile(p["AllowedPattern"])
+        assert pattern.match("") and pattern.match(good) and server_re.match(good)
+        assert len(good) <= p["MaxLength"]
+    assert not re.compile(T["Parameters"]["RoutineFireUrl"]["AllowedPattern"]).match(url.replace("api.anthropic.com", "evil.example"))
+
+
+def test_deploy_asks_for_the_clock_variables_both_or_none_after_the_delivery_ones():
+    deploy = (ROOT / "deploy.sh").read_text(encoding="utf-8")
+    assert '"RoutineFireUrl=$ROUTINE_FIRE_URL" "RoutineToken=$ROUTINE_TOKEN"' in deploy
+    assert "python3 -m ba_server.tick check" in deploy
+    assert deploy.index("ROUTINE_SET") > deploy.index("DLV_SET=0")
+    assert deploy.index("ba_server.tick check") < deploy.index("\nsam deploy")

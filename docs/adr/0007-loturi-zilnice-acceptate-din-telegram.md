@@ -20,7 +20,7 @@ Poarta automată verifică faptele, nu doar forma, ca Alex să citească doar lo
 
 - Serverul primește webhook-ul botului Telegram și ține tokenul botului și un token GitHub. Doar contul lui Alex poate accepta loturi, fiindcă un lot schimbă conținutul tuturor conturilor.
 - Un lot pe care Alex nu-l citește nu intră. Ce se întâmplă cu loturile neprimite și cu cele respinse e în spec (`.scratch/grile-zilnice/`).
-- Taskul programat nu se poate opri din afara claude.ai (nu există API de pauză, docs › Routines). De aceea, livrarea zilnică se dezactivează dintr-un buton în aplicație, care schimbă un comutator pe server. Jobul îl citește la pornire și iese imediat dacă livrarea e oprită.
+- Taskul programat nu se poate opri din afara claude.ai (nu există API de pauză, docs › Routines). De aceea, livrarea zilnică se dezactivează dintr-un buton în aplicație, care schimbă un comutator pe server. Jobul îl citește la pornire și iese imediat dacă livrarea e oprită. (Înlocuit de ADR 0008: ceasul stă pe server și nu mai pornește taskul cu livrarea oprită.)
 - Explicațiile rescrise schimbă textul sub grile pe care Alex le-a învățat deja. Întrebarea și variantele nu se schimbă, deci progresul (cutiile) rămâne.
 - Fiecare grilă și fiecare rescriere poartă lotul, ca un lot acceptat greșit să poată fi retras întreg.
 - Jobul nu scrie fișe, puncte sau module. Temele noi le alege Alex, într-o listă; jobul le preia doar după ce au fișă și puncte.

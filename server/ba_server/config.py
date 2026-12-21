@@ -30,6 +30,11 @@ BOT_TOKEN_RE = re.compile(r"^[0-9]{3,20}:[A-Za-z0-9_-]{20,100}$")
 GITHUB_TOKEN_RE = re.compile(r"^[A-Za-z0-9_]{20,100}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}$")
 DEFAULT_REPO = "alexxgalea/ba-quizz-learn"  # repo public: nu e secret
+# Ceasul livrării (ADR 0008): adresa „Fire URL” a taskului de pe claude.ai (API trigger) și tokenul lui per task
+# (`sk-ant-oat01-…`, generat în claude.ai/code/routines; code.claude.com/docs/en/routines și
+# platform.claude.com/docs/en/api/claude-code/routines-fire, citite pe 2026-12-21). Doar gazda Anthropic, doar https.
+ROUTINE_FIRE_URL_RE = re.compile(r"^https://api\.anthropic\.com/v1/claude_code/routines/trig_[A-Za-z0-9]{10,40}/fire$")
+ROUTINE_TOKEN_RE = re.compile(r"^sk-ant-[a-z0-9]{2,10}-[A-Za-z0-9_-]{30,250}$")
 
 
 def _valid(name: str, raw: str, pattern: re.Pattern[str]) -> str:
@@ -83,6 +88,9 @@ class Settings:
     # șterge fișierele unui item respins și face merge sau închide PR-ul. Fără el, serverul refuză lotul (503).
     github_token: str = field(default="", repr=False)
     github_repo: str = DEFAULT_REPO
+    # Ceasul livrării (ADR 0008): le citește doar funcția ceasului (`tick.py`); fără amândouă, ceasul nu pornește nimic.
+    routine_fire_url: str = field(default="", repr=False)
+    routine_token: str = field(default="", repr=False)
     # Celelalte conturi (ADR 0006), din `ACCOUNTS`; `repr=False`: au secrete.
     extra_accounts: tuple[Account, ...] = field(default=(), repr=False)
 
@@ -122,6 +130,8 @@ class Settings:
             delivery_secret=delivery_secret,
             github_token=_valid("DELIVERY_GITHUB_TOKEN", e.get("DELIVERY_GITHUB_TOKEN", ""), GITHUB_TOKEN_RE),
             github_repo=_valid("GITHUB_REPO", e.get("GITHUB_REPO", ""), REPO_RE) or DEFAULT_REPO,
+            routine_fire_url=_valid("ROUTINE_FIRE_URL", e.get("ROUTINE_FIRE_URL", ""), ROUTINE_FIRE_URL_RE),
+            routine_token=_valid("ROUTINE_TOKEN", e.get("ROUTINE_TOKEN", ""), ROUTINE_TOKEN_RE),
             extra_accounts=extra,
             app_secret=app_secret,
             table_name=e.get("TABLE_NAME", cls.table_name),
