@@ -51,7 +51,8 @@ def delivery_check(changes: dict[str, Any]) -> dict[str, Any]:
 # Documentele livrării (tichetul 08), în aceeași partiție: `batch` (lotul în așteptare: PR-ul, itemii, hotărârile) și `redo`
 # (lista „de refăcut”: itemii respinși, cu motivul). Fiecare e un JSON cu o versiune: `doc_cas` scrie doar dacă versiunea
 # citită e încă cea de pe server, deci două apăsări de buton simultane nu se strivesc (cine pierde reia de la citire).
-DELIVERY_DOCS = ("batch", "redo")
+# `tick` (ADR 0008): ziua (ora României) în care ceasul a pornit ultima rulare, ca o invocare repetată să nu pornească alta.
+DELIVERY_DOCS = ("batch", "redo", "tick")
 
 
 def doc_name_check(name: str) -> str:

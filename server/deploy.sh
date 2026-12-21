@@ -6,6 +6,8 @@
 # fine-grained, doar pe acest repo: Contents și Pull requests, citire și scriere), toate cinci la FIECARE lansare, ca
 # secretele conturilor: un parametru lipsă golește variabila veche. Fără niciunul, serverul se lansează fără livrare (cu avertisment);
 # cu doar unele, scriptul se oprește. La final înregistrează webhook-ul la Telegram.
+# Ceasul livrării (ADR 0008): ROUTINE_FIRE_URL („Fire URL” al taskului de pe claude.ai) și ROUTINE_TOKEN (tokenul lui), amândouă
+# la FIECARE lansare, ca restul: fără ele funcția ceasului se șterge și livrarea nu mai pornește singură. Cer livrarea configurată.
 # Pentru /ai (tichetul 06) dai și GEMINI_API_KEY și/sau DEEPSEEK_API_KEY, la fiecare lansare:
 # o cheie lipsă înlocuiește pe cea veche cu gol (sursa respectivă se sare).
 # Cere AWS CLI configurat (aws configure) și SAM CLI. Nu scrie secretul nicăieri.
@@ -41,6 +43,26 @@ else
   exit 1
 fi
 
+# Ceasul livrării: amândouă sau niciuna, și doar cu livrarea configurată.
+ROUTINE_SET=0
+for v in ROUTINE_FIRE_URL ROUTINE_TOKEN; do
+  if [ -n "${!v:-}" ]; then ROUTINE_SET=$((ROUTINE_SET + 1)); fi
+done
+if [ "$ROUTINE_SET" -eq 2 ]; then
+  if [ "$DLV_SET" -ne 5 ]; then
+    echo "Ceasul livrării (ROUTINE_FIRE_URL, ROUTINE_TOKEN) cere livrarea configurată (cele cinci variabile de mai sus)." >&2
+    exit 1
+  fi
+  python3 -m ba_server.tick check || exit 1
+elif [ "$ROUTINE_SET" -eq 0 ]; then
+  if [ "$DLV_SET" -eq 5 ]; then
+    echo "Atenție: fără ROUTINE_FIRE_URL și ROUTINE_TOKEN nu există ceasul livrării: taskul de pe claude.ai nu mai e pornit de server." >&2
+  fi
+else
+  echo "Ceasul livrării cere amândouă: ROUTINE_FIRE_URL și ROUTINE_TOKEN." >&2
+  exit 1
+fi
+
 command -v sam >/dev/null || { echo "Lipsește SAM CLI (https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html)" >&2; exit 1; }
 
 STACK="${STACK_NAME:-ba-server}"
@@ -65,6 +87,9 @@ if [ -n "${GEMINI_API_KEY:-}" ]; then OVERRIDES+=("GeminiApiKey=$GEMINI_API_KEY"
 if [ -n "${DEEPSEEK_API_KEY:-}" ]; then OVERRIDES+=("DeepseekApiKey=$DEEPSEEK_API_KEY"); fi
 if [ "$DLV_SET" -eq 5 ]; then
   OVERRIDES+=("TelegramBotToken=$TELEGRAM_BOT_TOKEN" "TelegramWebhookSecret=$TELEGRAM_WEBHOOK_SECRET" "TelegramChatId=$TELEGRAM_CHAT_ID" "DeliverySecret=$DELIVERY_SECRET" "DeliveryGithubToken=$DELIVERY_GITHUB_TOKEN")
+fi
+if [ "$ROUTINE_SET" -eq 2 ]; then
+  OVERRIDES+=("RoutineFireUrl=$ROUTINE_FIRE_URL" "RoutineToken=$ROUTINE_TOKEN")
 fi
 
 sam deploy \

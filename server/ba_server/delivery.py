@@ -87,6 +87,6 @@ def state_text(state: dict[str, Any]) -> str:
     return text
 
 
-STOPPED = "Am oprit livrarea zilnică. Jobul de mâine iese imediat; /porneste o repornește."
-STARTED = "Am pornit livrarea zilnică. Următoarea rulare e la 11:40."
+STOPPED = "Am oprit livrarea zilnică. Nicio rulare nu mai pornește până la /porneste."
+STARTED = "Am pornit livrarea zilnică. Următoarea rulare e la 11:40 (dacă niciun lot nu așteaptă răspuns)."
 HELP = "Comenzi: /stare (starea livrării), /opreste, /porneste."
