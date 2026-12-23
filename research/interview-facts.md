@@ -1469,3 +1469,17 @@ Rulat pe Python 3.13.18 cu pytest 9.1.1, pytest-xdist, freezegun 1.5.5 și `unit
 - ✅ **pt-14, tmp_path**: rulat: două teste primesc directoare diferite, al doilea e gol; directoarele rămân pe disc după rulare (https://docs.pytest.org/en/stable/how-to/tmp_path.html: păstrează ultimele rulări).
 - ✅ **pt-15**: rulat: `test_first` adaugă într-o listă de modul, `test_empty` pică în suită (`assert ['x'] == []`) și trece cu `-k empty`.
 - ✅ **pt-16**: rulat cu `-n 4`, 16 teste și un fixture `session`: 4 rulări, `gw0`–`gw3`, patru PID-uri. Docs: „each worker process will perform its own collection”; „does not have a builtin support for ensuring a session-scoped fixture is executed exactly once”; lock pe fișier; `worker_id` = `"master"` fără xdist (https://pytest-xdist.readthedocs.io/en/stable/how-to.html).
+
+## 62. Lot 2026-12-23: pytest, grilele pt-18 și pt-20 – pt-24 în forma nouă (livrarea zilnică; verificat 23 decembrie 2026)
+
+Rulat cu pytest 9.1.1 și Python 3.13, git 2.43.0 și Playwright 1.63.0 pentru Node (pachetul Python `playwright` nu e instalat; numele metodelor Python vin din documentație). Faptele despre hook-uri, CI, CD, piramida testelor și testele flaky: secțiunea 57.
+
+- ✅ **pt-17** (aruncat de poarta mecanică, nu e în lot; faptele rămân pentru o rulare viitoare): „locator.is_visible() does not wait for the element to become visible and returns immediately” (https://playwright.dev/python/docs/api/class-locator#locator-is-visible); aserțiile reîncearcă, timeout implicit 5 secunde (https://playwright.dev/python/docs/test-assertions); verificările dinaintea lui `click` (https://playwright.dev/python/docs/actionability). Rulat (Node): toast după 2,1 s, `isVisible()` la 2 s dă `false`, `expect(...).toBeVisible()` trece după ~2,3 s; `toBeHidden()` trece pe un element care nu există.
+- ✅ **pt-18**: aritmetica din exemplu (`5 > 5` fals). Sursă: https://martinfowler.com/bliki/SelfTestingCode.html
+- ✅ **pt-19** (aruncat, nu e în lot), **pt-20**: „Push your tests as far down the test pyramid as you can”; „Test for observable behaviour instead” (https://martinfowler.com/articles/practical-test-pyramid.html). Rulat (pt-20): un test cu `patch("m._normalize")` pică după redenumire cu `AttributeError: … does not have the attribute '_normalize'`; testul pe rezultat trece.
+- ✅ **pt-21**: rulat: `pre-commit` care iese cu 1 oprește commit-ul, `--no-verify` îl sare, clona nouă are doar fișierele `.sample`.
+- ✅ **pt-22**: „This setting also prevents merge requests from merging if there is no pipeline”; „skipped pipelines prevent merge requests from merging” (https://docs.gitlab.com/user/project/merge_requests/auto_merge/). GitHub: „Required status checks must have a `successful`, `skipped`, or `neutral` status” (pagina despre ramuri protejate).
+- ✅ **pt-23**: `when: manual` (https://docs.gitlab.com/ci/yaml/#when) și secțiunea 57. `docker service update --image` actualizează imaginea unui serviciu (https://docs.docker.com/reference/cli/docker/service/update/).
+- ✅ **pt-24**: „Once you start ignoring a regression test failure, then that test is useless” (https://martinfowler.com/articles/nonDeterminism.html). Aritmetica: 1 − (1/2)³ = 7/8.
+- ✅ Limite și practici: „Should anyone in the team accidentally introduce a bug, the detector goes off” (SelfTestingCode, pt-18); `retry` = „When and how many times a job can be auto-retried in case of a failure” (https://docs.gitlab.com/ci/yaml/#retry, pt-22).
+- Erori de fapt în întrebările sau variantele pt-17 – pt-24: niciuna.
