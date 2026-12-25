@@ -1,4 +1,5 @@
 import asyncio, pathlib, json
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -11,11 +12,11 @@ async def main():
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
-        await pg.click('.tab[data-tab="quiz"]'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'quiz'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.wait_for_timeout(100)
         qid = await pg.inner_text('.chip.acc')
         await pg.click('[data-a="open-sheet"]'); await pg.wait_for_timeout(200)
         sheet_open = await pg.evaluate("() => !!document.querySelector('details.sheet[open]') && document.querySelector('.tab[aria-current=page]').dataset.tab")
-        await pg.click('.tab[data-tab="quiz"]'); await pg.wait_for_timeout(150)
+        await tab(pg, 'quiz'); await pg.wait_for_timeout(150)
         back = await pg.inner_text('.chip.acc')
         print("sheet tab:", sheet_open, "| same question after returning:", qid == back)
         # smart mix on a fresh state: level mix over 20 samples

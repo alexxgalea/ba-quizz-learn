@@ -3,6 +3,7 @@
 # fără erori, cu explicația veche și cu grila nouă dispărută din date, dar cu progresul ei păstrat în stare ca intrare orfană.
 # Lotul de probă nu e în repo: tools/lot_fixture.mjs îl pune într-o copie a surselor, în director temporar, unde rulează build-ul.
 import asyncio, json, pathlib, shutil, subprocess, sys, tempfile
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "shots"; SHOTS.mkdir(exist_ok=True)
@@ -36,7 +37,7 @@ def build_pages():
     return tmp, with_lot, retired
 
 async def goto_q(pg, target, mod):
-    await pg.click('.tab[data-tab="quiz"]')
+    await tab(pg, 'quiz')
     await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
     for _ in range(40):
         if (await pg.inner_text('.chip.acc')).strip() == target: return True
@@ -130,7 +131,7 @@ async def run(p, scheme, with_lot, retired):
     check(tag + "scorul e un număr, nu NaN", all(isinstance(x, (int, float)) and x == x for x in r), r)
     bad = []
     for t in ["plan", "quiz", "oral", "study", "progress", "jarvis"]:
-        await pg.click(f'.tab[data-tab="{t}"]'); await pg.wait_for_timeout(80)
+        await tab(pg, t); await pg.wait_for_timeout(80)
         txt = await pg.inner_text("#main")
         if "Ceva n-a mers" in txt or "NaN" in txt or "undefined" in txt: bad.append(t)
     check(tag + "toate tab-urile se desenează cu progresul rămas (fără NaN / undefined)", not bad, bad)

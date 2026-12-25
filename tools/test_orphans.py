@@ -6,6 +6,7 @@
 import asyncio, json, pathlib, sys, tempfile, threading, functools
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+from nav import tab
 from playwright.async_api import async_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fixed_day import pin, pinned_time
@@ -93,17 +94,17 @@ async def compare(label, maint, A, C):
     check("[%s] fiecare ecran (tab-uri și secțiunile din Studiu) arată la fel cu și fără orfani" % label, not diff, diff)
     check("[%s] ecranele de numere (Plan, Quiz, Oral, Progres) n-au NaN și undefined" % label, not any(("NaN" in t or "undefined" in t) for k, t in A["screens"].items() if k in ("tab plan", "tab quiz", "tab oral", "tab progress")), [k for k, t in A["screens"].items() if "NaN" in t or "undefined" in t])
 
-TABS = ["plan", "quiz", "oral", "study", "progress", "jarvis"]
+TABS = ["plan", "ex", "quiz", "oral", "study", "progress", "set", "jarvis"]
 SEGS = ["sheets", "gaps", "intv", "gloss", "katas", "skel", "design", "patterns"]
 async def broken(pg): return "Ceva n-a mers" in await pg.inner_text("#main")
 async def screens(pg):
     """Textul fiecărui ecran, ca să se poată compara cu și fără orfani; îl și verifică să nu fi picat desenarea."""
     out, bad = {}, []
     for t in TABS:
-        await pg.click('.tab[data-tab="%s"]' % t); await pg.wait_for_timeout(60)
+        await tab(pg, t); await pg.wait_for_timeout(60)
         out["tab " + t] = await pg.inner_text("#main")
         if await broken(pg): bad.append(t)
-    await pg.click('.tab[data-tab="study"]')
+    await tab(pg, 'study')
     for s in SEGS:
         await pg.click('button[data-a="seg"][data-seg="%s"]' % s); await pg.wait_for_timeout(40)
         out["seg " + s] = await pg.inner_text("#main")
@@ -135,7 +136,7 @@ async def go_tasks(pg):
     bad = []
     for i in range(n):
         await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.tab = 'plan'; }")
-        await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(50)
+        await tab(pg, 'plan'); await pg.wait_for_timeout(50)
         ids = await pg.evaluate("window.__prep.genPlan()[0].tasks.filter(t => t.go).map(t => t.id)")
         await pg.click('[data-a="go"][data-id="%s"]' % ids[i]); await pg.wait_for_timeout(120)
         if await broken(pg): bad.append(ids[i])
@@ -149,7 +150,7 @@ async def go_tasks(pg):
 async def finish_session(pg):
     """Smart quiz, toate răspunsurile greșite, rezultat, „Reia greșelile”."""
     await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; u.tab = 'quiz'; }")
-    await pg.click('.tab[data-tab="quiz"]'); await pg.wait_for_timeout(60)
+    await tab(pg, 'quiz'); await pg.wait_for_timeout(60)
     await pg.click('[data-a="mcq"][data-mode="smart"]'); await pg.wait_for_timeout(100)
     total = await pg.evaluate("window.__prep.ui().run.items.length")
     for i in range(total):
@@ -185,7 +186,7 @@ async def main():
             check("[%s] „Reia greșelile” pornește doar cu grile din catalog, câte au fost greșite" % label, started is not None and started["ok"] and started["n"] == res["wrong"], (started, res))
             check("[%s] fără erori după sesiune" % label, not pg.errs, pg.errs)
             await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; }")
-            await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(100)
+            await tab(pg, 'progress'); await pg.wait_for_timeout(100)
             check("[%s] Progres după sesiune: fără NaN" % label, "NaN" not in await pg.inner_text("#main"))
             if not maint: await state_cases(b, A["pg"])
             await A["ctx"].close(); await C["ctx"].close()
@@ -207,13 +208,13 @@ async def state_cases(b, pg):
     check("[stare] mergeState păstrează orfanii și nu duplică istoricul", set(orph_keys) <= set(r["mq"]) and r["mh"] == r["nh"], r)
     check("[stare] un reset (r mai nou) curăță orfanii ca pe orice alt item", r["pq"] == 0, r)
     await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; }")
-    await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'set'); await pg.wait_for_timeout(100)
     await pg.click('[data-a="exp"]'); await pg.wait_for_timeout(100)
     exported = await pg.input_value("#exp-t") if await pg.locator("#exp-t").count() else await pg.inner_text("#exp-t")
     check("[stare] exportul progresului (textul) conține orfanii", all(i in exported for i in ("zz-99", "o-zz-9", "s-zz-nope", "k99")))
     ctx, d2 = await new_page(b, {"v": 1, "r": 0, "q": {}, "o": {}, "x": {}, "k": {}, "s": {}, "p": {}, "l": {}, "h": []})
     await d2.goto(ART); await d2.wait_for_timeout(300)
-    await d2.click('.tab[data-tab="progress"]'); await d2.click('[data-a="imp"]'); await d2.fill("#imp-t", exported); await d2.click('[data-a="do-imp"]'); await d2.wait_for_timeout(300)
+    await tab(d2, 'set'); await d2.click('[data-a="imp"]'); await d2.fill("#imp-t", exported); await d2.click('[data-a="do-imp"]'); await d2.wait_for_timeout(300)
     got = await d2.evaluate("() => { const s = window.__prep.state(), r = window.__prep.readiness(); return { q: Object.keys(s.q).sort(), ans: r.ans, ready: r.ready }; }")
     ref = await pg.evaluate("() => { const r = window.__prep.readiness(); return { ans: r.ans, ready: r.ready }; }")
     check("[stare] importul textului aduce orfanii și aceleași numere", set(orph_keys) <= set(got["q"]) and got["ans"] == ref["ans"] and got["ready"] == ref["ready"], (got, ref))
@@ -229,7 +230,7 @@ async def seen_cases(b):
     for name, st in (("goală", withx({})), ("doar orfani", withx({"zz-88": fresh_x(), "zz-87": fresh_x()})), ("una reală", withx({"gil-01": fresh_x()})), ("una reală + orfani", withx({"gil-01": fresh_x(), "zz-88": fresh_x()}))):
         ctx, pg = await new_page(b, st)
         await pg.goto(ART); await pg.wait_for_timeout(300)
-        await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(80)
+        await tab(pg, 'oral'); await pg.wait_for_timeout(80)
         texts[name] = " ".join((await pg.locator('[data-a="open"][data-f="smart"]').inner_text()).split())
         check("[văzute] (%s) fără erori" % name, not pg.errs and not await broken(pg), pg.errs)
         await ctx.close()
@@ -246,12 +247,12 @@ async def cert_cases(b):
     async def open_cert(c):
         ctx, pg = await new_page(b, state(True, False), sample + "\nif (!localStorage.getItem('__c')) { localStorage.setItem('onapsis-cert-v1', %s); localStorage.setItem('__c', '1'); }" % json.dumps(json.dumps(c)))
         await pg.goto(ART); await pg.wait_for_timeout(400)
-        await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'ex'); await pg.wait_for_timeout(100)
         return ctx, pg
     # 1) o certificare la pasul grilelor, ale cărei grile au dispărut: se completează cu grile din catalog, nu rămâne blocată
     ctx, pg = await open_cert(cert_state())
     check("[cert] o certificare cu grile dispărute se deschide fără erori", not pg.errs and not await broken(pg), pg.errs)
-    await pg.evaluate("window.__prep.ui().tab = 'cert'; document.querySelector('.tab[data-tab=\"plan\"]').click();")
+    await pg.evaluate("window.__prep.ui().tab = 'cert'; document.querySelector('.tab[data-tab=\"ex\"]').click();")
     await pg.click('[data-a="cert"]'); await pg.wait_for_timeout(150)
     ids = await pg.evaluate("window.__prep.ui().cert.ids")
     check("[cert] id-urile care nu mai există sunt scoase din certificarea în curs", not any(i.startswith(("zz-", "aio-77", "o-zz", "s-zz")) for k in ids for i in ids[k]), ids)
@@ -363,14 +364,14 @@ async def pwa_cases(b):
     check("[pwa] evenimentele orfane nu schimbă scorul, scadențele, porția și planul", all(sa[k] == ref[k] for k in ("ready", "cover", "ans", "cor", "due", "plan")), {k: ([(i, x, y) for i, (x, y) in enumerate(zip(sa[k], ref[k])) if x != y] if k == "plan" else (sa[k], ref[k])) for k in ("ready", "cover", "ans", "cor", "due", "plan") if sa[k] != ref[k]})
     check("[pwa] progresul orfanilor e în stare (revine dacă lotul revine)", {"zz-99", "aio-77", "oop-99"} <= set(sa["q"]), sa["q"])
     for t in TABS:
-        await A.click('.tab[data-tab="%s"]' % t); await A.wait_for_timeout(80)
+        await tab(A, t); await A.wait_for_timeout(80)
         if await broken(A): check("[pwa] ecranul %s se desenează" % t, False, await A.inner_text("#main"))
-    await A.click('.tab[data-tab="study"]')
+    await tab(A, 'study')
     for s in SEGS:
         await A.click('button[data-a="seg"][data-seg="%s"]' % s); await A.wait_for_timeout(50)
         if await broken(A): check("[pwa] secțiunea %s se desenează" % s, False)
     # export
-    await A.click('.tab[data-tab="progress"]'); await A.wait_for_timeout(100)
+    await tab(A, 'set'); await A.wait_for_timeout(100)
     async with A.expect_download() as dl:
         await A.click('[data-a="jexp"]')
     path = tmp / "orph.json"; await (await dl.value).save_as(str(path))
@@ -382,7 +383,7 @@ async def pwa_cases(b):
     check("[pwa] mesajul de export numără toate evenimentele", ("exportat: %d evenimente" % n_export) in msg, msg)
     # import pe un dispozitiv curat
     ctxB, B = await device()
-    await B.click('.tab[data-tab="progress"]'); await B.wait_for_timeout(100)
+    await tab(B, 'set'); await B.wait_for_timeout(100)
     await B.set_input_files("#jimp-f", str(path)); await B.wait_for_timeout(600)
     msg = await B.inner_text("#jio-msg")
     check("[pwa] importul aduce toate evenimentele, orfane inclusiv", ("Importat: %d evenimente noi" % n_export) in msg, msg)
@@ -392,7 +393,7 @@ async def pwa_cases(b):
     check("[pwa] a doua oară nu adaugă nimic", ("Importat: 0 evenimente noi, %d erau deja aici" % n_export) in await B.inner_text("#jio-msg"), await B.inner_text("#jio-msg"))
     # sincronizare: A trimite, C primește
     async def connect(pg):
-        await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'set'); await pg.wait_for_timeout(100)
         await pg.fill("#srv-url", URL); await pg.fill("#srv-secret", SECRET)
         await pg.click('[data-a="srv-save"]'); await pg.wait_for_timeout(1200)
     await connect(A)

@@ -1,5 +1,6 @@
 # PrepApp (spec §4.5): what Jarvis sees of the app. `record` must leave the same traces as saving a card on screen; `next`, `theory`, `summary` and `log` give content and progress.
 import asyncio, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -99,7 +100,7 @@ async def main():
         await pg.evaluate("window.PrepApp.log({ title: 'Jarvis · antrenament', n: 2, c: 1.5, dur: 600 })")
         h = await pg.evaluate("window.__prep.state().h.slice(-1)[0]")
         check("log adds one history row of kind jarvis", h["kind"] == "jarvis" and h["title"] == "Jarvis · antrenament" and h["n"] == 2 and h["c"] == 1.5 and h["dur"] == 600, h)
-        await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(200)
+        await tab(pg, 'progress'); await pg.wait_for_timeout(200)
         txt = await pg.locator(".hist").inner_text()
         check("the history shows it as Jarvis, with its percentage", "Jarvis" in txt and "75%" in txt, txt)
 

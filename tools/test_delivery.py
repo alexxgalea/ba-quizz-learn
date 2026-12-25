@@ -3,6 +3,7 @@
 # nimic de la /delivery); arată starea, data ultimului lot (sau „încă niciunul”) și butonul „Oprește livrarea” / „Pornește livrarea”,
 # care schimbă starea pe server (POST /delivery); cu un lot în așteptare (tichetul 09) arată și lotul, itemii nehotărâți și amintirile. Starea nu intră în S, în export sau în localStorage. Capturi la 360 px, light și dark.
 import asyncio, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -57,11 +58,11 @@ async def new_page(b, scheme="light"):
     return ctx, pg
 
 async def save(pg, secret):
-    await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_selector('#srv-url')
+    await tab(pg, 'set'); await pg.wait_for_selector('#srv-url')
     await pg.fill('#srv-url', SRV); await pg.fill('#srv-secret', secret); await pg.click('[data-a="srv-save"]'); await pg.wait_for_timeout(400)
 
 async def open_progress(pg):
-    await pg.click('.tab[data-tab="plan"]'); await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(350)
+    await tab(pg, 'plan'); await tab(pg, 'set'); await pg.wait_for_timeout(350)
 
 async def shot(pg, name):
     # Cardul, în ecranul de 360 px (derulat la el), ca să se vadă cu bara de jos și cu tema curentă.

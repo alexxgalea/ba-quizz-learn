@@ -3,6 +3,7 @@
 # Covers: the settings card (validation, masking, no leak into state / export), "Întreabă", the skeleton check, the oral AI grade,
 # the gaps (lesson, targeted question, grade), the test button, and every failure (401, daily cap, 502, network) leaving the no-AI path usable.
 import asyncio, json, pathlib, re
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -65,18 +66,18 @@ async def new_page(b, scheme="light"):
     return ctx, pg
 
 async def configure(pg):
-    await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_selector('#srv-url')
+    await tab(pg, 'set'); await pg.wait_for_selector('#srv-url')
     await pg.fill('#srv-url', SRV + "/"); await pg.fill('#srv-secret', SECRET); await pg.click('[data-a="srv-save"]'); await pg.wait_for_timeout(100)
 
 async def mcq_open(pg, mod="gil"):
-    await pg.click('.tab[data-tab="quiz"]'); await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_selector('[data-a="ans"]')
+    await tab(pg, 'quiz'); await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_selector('[data-a="ans"]')
     await pg.click('[data-a="ans"][data-pos="0"]'); await pg.wait_for_selector('#fb')
 
 async def ask(pg, text):
     await pg.fill('[data-ask]', text); await pg.click('[data-a="ask-send"]'); await pg.wait_for_timeout(250)
 
 async def start_gil(pg):
-    await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'oral'); await pg.wait_for_timeout(100)
     await pg.click('[data-a="oral-mod"][data-m="gil"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
 
 async def main():
@@ -87,7 +88,7 @@ async def main():
             ctx, pg = await new_page(b, scheme)
 
             # ---------- 1) settings ----------
-            await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_selector('#srv-url')
+            await tab(pg, 'set'); await pg.wait_for_selector('#srv-url')
             check(tag + "settings: a server card with address and secret fields, not configured yet", "Neconfigurat" in await pg.inner_text('#srv-st') and await pg.locator('#srv-secret').count() == 1 and await pg.locator('[data-a="srv-test"]').count() == 0)
             await pg.fill('#srv-url', "http://evil.test"); await pg.fill('#srv-secret', SECRET); await pg.click('[data-a="srv-save"]')
             check(tag + "settings: a non-https address is refused and nothing is stored", await pg.evaluate("localStorage.getItem('onapsis-server-v1')") is None)
@@ -131,7 +132,7 @@ async def main():
 
             # ---------- 3) skeleton check ----------
             n0 = len(pg.srv)
-            await pg.click('nav button[data-tab="study"]'); await pg.click('button[data-a="seg"][data-seg="skel"]'); await pg.click(f'button[data-a="skel"][data-k="{SKEL}"]')
+            await tab(pg, 'study'); await pg.click('button[data-a="seg"][data-seg="skel"]'); await pg.click(f'button[data-a="skel"][data-k="{SKEL}"]')
             await pg.fill('textarea[data-skel-code]', CODE); await pg.click('button[data-a="skel-ai"]'); await pg.wait_for_timeout(300)
             r = pg.srv[-1] if len(pg.srv) > n0 else None
             check(tag + "skeleton: the check goes to the server with the code as data", r is not None and len(pg.srv) == n0 + 1 and "BoundedQueue" in r["body"]["user"] and "verificator de cod" in r["body"]["system"] and r["body"]["json_mode"] is True)
@@ -169,7 +170,7 @@ async def main():
             # ---------- 5) gaps ----------
             A = await pg.evaluate("(() => { const c = window.PREP.oral.find(c => c.m === 'gil'); return { id: c.id, k: c.k }; })()")
             await pg.evaluate("([id]) => { const s = window.__prep.state(); s.o = {}; s.o[id] = { b: 2, n: 3, s: 60, t: 5000, mc: { 2: 2 }, m: [2], w: ['Cred că GIL-ul face codul thread-safe.'] }; window.__prep.setState(s); }", [A["id"]])
-            await pg.click('.tab[data-tab="study"]'); await pg.click('[data-a="seg"][data-seg="gaps"]'); await pg.click('details.gap >> summary'); await pg.wait_for_timeout(100)
+            await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="gaps"]'); await pg.click('details.gap >> summary'); await pg.wait_for_timeout(100)
             check(tag + "gaps: with a server the lesson and targeted-question buttons exist (no sample needed)", await pg.locator('[data-a="th-explain"]').count() == 1 and await pg.locator('[data-a="th-test"]').count() == 1)
             n0 = len(pg.srv)
             await pg.click('[data-a="th-explain"]'); await pg.wait_for_selector('.gap-les', timeout=3000)

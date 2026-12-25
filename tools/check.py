@@ -1,4 +1,5 @@
 import asyncio, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -40,7 +41,7 @@ async def main():
 
         await pg.screenshot(path=str(SHOTS / "1-plan.png"), full_page=False)
         # start the diagnostic from the quiz tab and answer one question
-        await pg.click('.tab[data-tab="quiz"]')
+        await tab(pg, 'quiz')
         await pg.click('[data-a="mcq"][data-mode="diag"]')
         await pg.click('.opt >> nth=0')
         await pg.wait_for_timeout(300)
@@ -49,18 +50,18 @@ async def main():
         st = await pg.evaluate("Object.keys(window.__prep.state().q).length")
         print("answered stored:", st)
         # oral card review phase
-        await pg.click('.tab[data-tab="oral"]')
+        await tab(pg, 'oral')
         await pg.click('[data-a="oral"][data-f="smart"]')
         await pg.click('[data-a="oral-reveal"]')
         await pg.click('.kp-i >> nth=0')
         await pg.screenshot(path=str(SHOTS / "3-oral.png"), full_page=True)
         # study sheet with diagram, dark theme
         await pg.emulate_media(color_scheme="dark")
-        await pg.click('.tab[data-tab="study"]')
+        await tab(pg, 'study')
         await pg.evaluate("document.querySelector('#sheet-celery summary').click()")
         await pg.wait_for_timeout(200)
         await pg.screenshot(path=str(SHOTS / "4-sheet-dark.png"), full_page=False)
-        await pg.click('.tab[data-tab="progress"]')
+        await tab(pg, 'progress')
         await pg.screenshot(path=str(SHOTS / "5-progress-dark.png"), full_page=True)
         overflow = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         print("horizontal overflow px:", overflow)

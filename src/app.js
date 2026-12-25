@@ -228,7 +228,7 @@
   }
   const add = e => { if (e.type === "answer" && !e.points) e.points = ptsOf(e.form, e.item); const ev = J.append(e); if (JSync) JSync.poke(); return ev; };       // un eveniment nou; S se actualizează pe loc
   const histAdd = row => add({ type: "hist", row });
-  function commit() { planCache = null; if (!JSTORE) saveLocal(); Sync.push(); paintHeader(); }      // fără depozit (artifact, sau PWA fără IndexedDB) S se salvează și sub cheia veche, pe lângă oglindă
+  function commit() { planCache = null; if (!JSTORE) saveLocal(); Sync.push(); paintStatus(); }      // fără depozit (artifact, sau PWA fără IndexedDB) S se salvează și sub cheia veche, pe lângă oglindă
 
   // ---------- sync (progres privat per utilizator, prin db) ----------
   const DEAD = ["invalid_argument", "not_granted", "revoked", "capability_disabled", "capability_removed", "transform_error"];
@@ -655,7 +655,7 @@
     tab: "plan", run: null, result: null,
     study: { seg: "sheets", open: null, kata: null, skel: null, skelDue: false, attempt: null, peeked: {}, hints: 0, kEnd: 0, gapOpen: {} },
     les: {}, chk: {},
-    prog: { exp: false, imp: false, reset: false, jmsg: "", jmsgBad: false, smsg: "", smsgBad: false, purge: false, pw: "", busy: false },
+    prog: { all: false, exp: false, imp: false, reset: false, jmsg: "", jmsgBad: false, smsg: "", smsgBad: false, purge: false, pw: "", busy: false },
     srv: { url: "", secret: "" },
     dlv: { key: "", st: null, err: "", busy: false },   // Progres › Livrarea zilnică: starea citită de pe server (doar în interfață, nu în S)
     jv: { module: "", laser: null, typing: false, draft: "", keyDraft: "", keyTest: "", mics: [], holding: false, rst: false },
@@ -666,41 +666,51 @@
 
   function snapshotUi() { try { return JSON.parse(JSON.stringify(ui)); } catch (e) { return null; } }
 
-  // ---------- header, tabs ----------
-  function ringSvg(x) {
-    const C = 2 * Math.PI * 16;
-    return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle class="trk" cx="20" cy="20" r="16"/>' +
-      (x > 0.005 ? '<circle class="val" cx="20" cy="20" r="16" stroke-dasharray="' + (C * x).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 20 20)"/>' : "") + "</svg>";
-  }
+  // ---------- tabs, status ----------
   function headLabel(d) {
     if (d > 1) return "Mai sunt " + d + " zile";
     if (d === 1) return "Mâine e interviul";
     if (d === 0) return "Azi e interviul. Succes!";
     return "Întreținere";
   }
-  function paintHeader() {
-    const r = readiness(), iv = interviewDate();
-    const t = $("#hdr-t"); if (t) t.textContent = headLabel(daysLeft());
-    const k = $("#hdr-k"); if (k) k.textContent = planMode() === "interview" ? "Interviu · " + dayName(iv).slice(0, 3) + " " + dayLabel(iv) : "Memorie de durată · ~" + cfg().m + " min pe zi";
-    const rg = $("#ring"); if (rg) rg.innerHTML = ringSvg(r.ready);
-    const rv = $("#ring-v"); if (rv) rv.textContent = pc(r.ready) + "%";
-    paintStatus();
-  }
+  // Starea sincronizării, pe loc (fără redesenare): textele din Setări și semnul de pe rândul „Setări” din Progres.
   function paintStatus() {
-    const d = $("#sdot");
-    const js = JSync ? JSync.status().state : "";
-    const st = JOURNAL && (js === "synced" || js === "syncing") ? js : Sync.status;
-    if (d) { d.className = "sync-dot" + (st === "synced" ? " on" : st === "syncing" ? " busy" : ""); d.title = Sync.label(); }
     const s = $("#sync-l"); if (s) s.textContent = Sync.label();
+    const b = $("#set-warn"); if (b) b.hidden = !syncTrouble();
     paintSync();
+  }
+  // O problemă pe care o rezolvă doar Alex: secret greșit, evenimente refuzate, jurnalul șters de pe server, spațiu plin. Lipsa semnalului trece singură.
+  function syncTrouble() {
+    const st = JSync && Conn.configured() ? JSync.status() : null;
+    return st ? st.state === "auth" || st.state === "error" || !!st.wiped : Sync.status === "full";
   }
   function paintSync() {
     const el = $("#jsync-l"); if (el && JSync) el.textContent = JournalSync.label(JSync.status());
     const w = $("#jwiped"); if (w && JSync) w.hidden = !JSync.status().wiped;
   }
-  function paintTabs() { document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.tab === ui.tab ? "page" : "false")); }
+  // Ecranele fără tab propriu țin de tab-ul din care se deschid.
+  const TAB_OF = { quiz: "ex", oral: "ex", jarvis: "ex", cert: "ex", set: "progress" };
+  function paintTabs() { document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[ui.tab] || ui.tab) ? "page" : "false")); }
 
   // ---------- render ----------
+  const jvBusy = () => { const st = jv && jv.getState(); return !!st && st.phase !== "idle" && st.phase !== "ended"; };
+  // Rândul „‹ …” de pe ecranele fără tab propriu; în timpul unei sesiuni sau pe un rezultat nu apare.
+  function backTo() {
+    if (ui.tab === "set") return ["progress", "Progres"];
+    if (ui.tab === "cert") return ["ex", "Exersează"];
+    if (ui.tab === "quiz" && !(ui.run && ui.run.kind === "mcq") && !(ui.result && ui.result.kind === "mcq")) return ["ex", "Exersează"];
+    if (ui.tab === "oral" && !(ui.run && ui.run.kind !== "mcq") && !(ui.result && ui.result.kind !== "mcq")) return ["ex", "Exersează"];
+    if (ui.tab === "jarvis" && !(jv && jv.getState().phase !== "idle")) return ["ex", "Exersează"];
+    return null;
+  }
+  // Ecranul sesiunii în curs, dacă e una.
+  const liveScreen = () => ui.run ? (ui.run.kind === "mcq" ? "quiz" : "oral") : jvBusy() ? "jarvis" : "";
+  function openTab(t) {
+    // Din alt tab, „Exersează” redeschide sesiunea în curs; atins din nou, arată lista (cu „Continuă”).
+    if (t === "ex") { const live = liveScreen(); if (live && TAB_OF[ui.tab] !== "ex" && ui.tab !== "ex") t = live; else ui.result = null; }
+    ui.tab = t; if (t === "set") ui.dlv.key = "";
+    render(); window.scrollTo(0, 0);
+  }
   function render() {
     const main = $("#main");
     let h = "";
@@ -712,22 +722,25 @@
       else if (ui.tab === "jarvis") h = vJarvis();
       else if (ui.tab === "study") h = vStudy();
       else if (ui.tab === "cert") h = vCert();
+      else if (ui.tab === "ex") h = vExercise();
+      else if (ui.tab === "set") h = vSettings();
       else h = vProgress();
+      const bk = backTo(); if (bk) h = '<button class="back" data-a="tab" data-tab="' + bk[0] + '"><span aria-hidden="true">‹</span> ' + bk[1] + "</button>" + h;
     } catch (err) {
-      h = '<div class="card"><h2>Ceva n-a mers</h2><p class="muted small">' + esc(err && err.message) + '</p><button class="btn" data-a="tab" data-tab="plan">Înapoi la plan</button></div>';
+      h = '<div class="card"><h2>Ceva n-a mers</h2><p class="muted small">' + esc(err && err.message) + '</p><button class="btn" data-a="tab" data-tab="plan">Înapoi la Azi</button></div>';
     }
     main.innerHTML = h;
-    paintTabs(); paintHeader();
+    document.body.dataset.scr = ui.tab; paintTabs(); paintStatus();
     if (ui.tab === "jarvis") jvLaser();
-    if (ui.tab === "progress") dlvEnsure();
+    if (ui.tab === "set") dlvEnsure();
   }
-  function softRender() { if (!ui.run) render(); else paintHeader(); }
+  function softRender() { if (!ui.run) render(); else paintStatus(); }
   // Evenimente aduse de la server (alt dispozitiv): S s-a schimbat în jurnal. Ecranul se redesenează ca la vechea sincronizare (`softRender`: o sesiune în curs primește doar antetul),
   // dar nu peste un câmp în care Alex scrie sau peste apelul Jarvis, pe care o redesenare l-ar goli / reseta.
   function repaintRemote() {
     planCache = null;
     const ae = document.activeElement;
-    if (ui.tab === "jarvis" || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) paintHeader(); else softRender();
+    if (ui.tab === "jarvis" || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) paintStatus(); else softRender();
   }
 
   function toast(msg) {
@@ -741,51 +754,75 @@
   const bar = x => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, pc(x))) + '%"></i></div>';
 
   // ---------- views: plan ----------
-  function vPlan() {
-    const d = daysLeft(), r = readiness(), iv = interviewDate(), days = plan(), ti = todayIdx();
-    const tasks = days.flatMap(x => x.tasks), doneN = tasks.filter(t => isDone(t.id)).length;
-    const totalMin = tasks.reduce((a, t) => a + (t.min || 0), 0);
-    const maint = planMode() === "maint";
-    const big = maint ? "Azi" : d > 0 ? "T−" + d : "Azi";
-    const small = maint ? "~" + cfg().m + " min" : d > 1 ? "zile până la interviu" : d === 1 ? "mâine e interviul" : "succes!";
-    let h = maint
-      ? '<section class="card hero"><div class="stack-s"><h1>Întreținere</h1><p class="muted small">Fără dată de interviu: doar ziua de azi. Ce știi revine tot mai rar (o zi, 3, 7, 16, 35, 75 de zile), ca să nu se piardă.</p></div><div class="tminus">' + big + "<small>" + small + "</small></div></section>"
-      : '<section class="card hero"><div class="stack-s"><h1>Interviul tehnic</h1><p class="muted small">' + esc(P.cfg.role) + " · " + esc(dayName(iv) + ", " + dayLabel(iv)) + '</p></div><div class="tminus">' + big + "<small>" + small + "</small></div></section>";
-    h += '<section class="card kpis">' +
-      kpi(pc(r.ready) + "%", "pregătire (stăpânire ponderată)") +
-      kpi(pc(r.cover) + "%", "acoperire (întrebări văzute)") +
-      kpi(doneN + "/" + tasks.length, "sarcini din plan bifate") +
-      kpi(r.ans ? pc(r.cor / r.ans) + "%" : "–", r.ans ? "corecte din " + r.ans + " răspunsuri" : "încă niciun răspuns") + "</section>";
-    h += vCertCard();
-    const dt = dueToday(), dq = dt.q.length, dO = dt.o.length, dX = dt.x.length;
-    const nx = nextTask();
-    if (nx) {
-      h += '<section class="card next"><div class="stack-s"><div class="eyebrow">Următorul pas · ' + esc(nx.d.day) + " " + esc(nx.d.label) + "</div><div>" + fmt(nx.t.text) + ' <span class="xs muted mono">' + nx.t.min + " min</span></div></div>" +
-        (nx.t.go ? '<button class="btn primary" data-a="go" data-id="' + nx.t.id + '">Start</button>' : '<button class="btn" data-a="plan-toggle" data-id="' + nx.t.id + '">Bifează</button>') + "</section>";
+  // Textul unei sarcini, pe două rânduri: titlul scurt și restul. Textele vin din plan („Scadențe: 3 grile…”), nu se schimbă acolo.
+  function taskParts(t) {
+    if (t.key === "due" && isToday(t.id)) {
+      const d = dueToday(), n = d.q.length + d.o.length + d.x.length;
+      return { t: n ? n + " de repetat" : "Nimic de repetat încă", s: (n ? dueCount(d.q.length, d.o.length, d.x.length).split(", ").filter(x => x[0] !== "0").join(", ") + "." : "") + leftNote(d.left) };
     }
-    h += '<section class="card due"><div class="spread"><div class="stack-s"><div class="eyebrow">De repetat acum</div><div class="small">' +
-      (dq + dO + dX ? dueCount(dq, dO, dX, true) + (dt.left ? '<br><span class="xs muted">' + esc(leftNote(dt.left).trim()) + "</span>" : "") : (dt.left ? esc(leftNote(dt.left).trim()) + " " : "") + "Nimic scadent. Ce greșești sau marchezi „Nu știu încă” revine aici după 20 de minute; ce știi, după o zi, apoi după 3, 7, 16 zile și tot mai rar.") + "</div></div>" +
-      '<div class="row" style="flex:none">' + (dq ? '<button class="btn sm primary" data-a="mcq" data-mode="due">Grile</button>' : "") + (dO ? '<button class="btn sm" data-a="oral" data-f="due">Orale</button>' : "") + (dX ? '<button class="btn sm" data-a="open" data-f="due">Deschise</button>' : "") + "</div></div></section>";
-    h += maint ? '<div class="sec-h"><h2>Planul de azi</h2><span class="xs muted mono">~' + totalMin + " min · " + cfg().m + " min/zi</span></div>"
-      : '<div class="sec-h"><h2>Planul pe zile</h2><span class="xs muted mono">~' + Math.round(totalMin / 60) + " h · " + hoursRo(cfg().h) + "/seară</span></div>";
+    if (t.go && t.go.t === "sheet") return { t: MOD[t.go.m].short, s: "Fișa, apoi grilele." };
+    if (t.key === "gap") { const n = gapList().length; return { t: "Ratate la oral", s: n + (n === 1 ? " punct" : " puncte") + ", cu teoria lor și o întrebare." }; }
+    const m = /^(.{3,60}?)(?:: | (?=\())(.+)$/.exec(t.text);
+    return m && (m[1].match(/`|\*\*/g) || []).length % 2 === 0 ? { t: m[1], s: cap1(m[2].replace(/^\(([^)]*)\): (.)/, (_, a, b) => a + ". " + b.toUpperCase())) } : { t: t.text.replace(/\.$/, ""), s: "" };
+  }
+  const isToday = id => { const d = plan()[todayIdx()]; return !!d && d.tasks.some(t => t.id === id); };
+  function vPlan() {
+    const days = plan(), ti = todayIdx(), maint = planMode() === "maint", nx = nextTask(), iv = interviewDate(), td = new Date(now());
+    const when = maint ? cap1(dayName(td)) + ", " + dayLabel(td) : headLabel(daysLeft()) + " · " + dayName(iv) + ", " + dayLabel(iv);
+    let h = '<section class="today"><p id="today-when">' + esc(when) + "</p>";
+    if (nx) {
+      const p = taskParts(nx.t), later = nx.d !== days[ti];
+      h += '<h1' + (p.t.length > 26 ? ' class="long"' : "") + ">" + fmt(p.t) + "</h1><p>" + (later ? esc(cap1(nx.d.day) + " " + nx.d.label) + ". " : "") + (p.s ? fmt(p.s) + " " : "") + "Cam " + nx.t.min + " min.</p>" +
+        (nx.t.go ? '<button class="cta" data-a="go" data-id="' + nx.t.id + '">Începe</button><button class="lnk" data-a="plan-toggle" data-id="' + nx.t.id + '">Bifează ca făcut</button>'
+          : '<button class="cta" data-a="plan-toggle" data-id="' + nx.t.id + '">Bifează ca făcut</button>');
+    } else h += '<h1>Gata pe azi</h1><p>Mai ai chef? Un mix de grile pe nivelul tău, cam 10 min.</p><button class="cta" data-a="mcq" data-mode="smart">Mix inteligent</button>';
+    h += "</section>";
+    const rows = day => day.tasks.filter(t => !nx || t.id !== nx.t.id).map(taskRow).join("");
+    if (maint) {
+      const day = days[ti] || days[0], list = day ? rows(day) : "";
+      if (list) h += '<section class="today-list" id="day-' + day.id + '"><div class="sec-h"><h2>' + (nx ? "Și azi" : "Făcute azi") + '</h2><span class="day-badge">' + day.tasks.filter(t => isDone(t.id)).length + " din " + day.tasks.length + " făcute</span></div>" + list + "</section>";
+      return h;
+    }
+    h += "<h2>Planul pe zile</h2>";
     days.forEach((day, i) => {
       const dn = day.tasks.filter(t => isDone(t.id)).length;
-      h += '<details class="day' + (i === ti ? " today" : "") + '" id="day-' + day.id + '"' + (i === ti ? " open" : "") + ">" +
-        '<summary><span class="day-t">' + esc(day.day) + " " + esc(day.label) + '</span><span class="day-badge">' + dn + "/" + day.tasks.length + '</span><span class="day-s">' + esc(day.when) + "</span></summary>" +
-        '<div class="day-body"><p class="focus">' + fmt(day.focus) + "</p>" + day.tasks.map(taskRow).join("") + "</div></details>";
+      h += '<details class="day' + (i === ti ? " today-d" : "") + '" id="day-' + day.id + '"' + (i === ti ? " open" : "") + ">" +
+        '<summary><span class="day-t">' + (i === ti ? "Azi" : esc(cap1(day.day)) + " " + esc(day.label)) + '</span><span class="day-badge">' + dn + " din " + day.tasks.length + '</span><span class="day-s">' + esc(day.when) + "</span></summary>" +
+        '<div class="day-body"><p class="focus">' + fmt(day.focus) + "</p>" + rows(day) + "</div></details>";
     });
-    h += maint
-      ? '<p class="note">Planul de azi se reface singur din progres: scadențele (cel mult ' + cfg().r + ' min de restanță pe zi), modulul cu nevoia cea mai mare și o sarcină de cod. Pentru un interviu nou, pune data în Progres și planul se face pe zile.</p><button class="btn sm" data-a="tab" data-tab="progress">Pune o dată de interviu</button>'
-      : '<p class="note">Planul se reface singur din progres: modulele intră în ordinea prioritate × cât mai ai de învățat, iar scadențele vin din cutiile Leitner. Bifezi sarcinile tu; data și orele pe seară le schimbi din Progres.</p>';
     return h;
   }
   function kpi(v, l) { return '<div class="kpi"><div class="v">' + v + '</div><div class="l">' + esc(l) + "</div></div>"; }
   function taskRow(t) {
-    const dn = isDone(t.id);
-    return '<div class="task' + (dn ? " done" : "") + '"><button class="check" role="checkbox" aria-checked="' + dn + '" aria-label="Marchează ca făcută" data-a="plan-toggle" data-id="' + t.id + '">' + CHECK + "</button>" +
-      '<div class="task-text">' + fmt(t.text) + '<span class="min">' + t.min + " min</span></div>" +
-      (t.go ? '<button class="btn sm" data-a="go" data-id="' + t.id + '">Start</button>' : "<span></span>") +
+    const dn = isDone(t.id), p = taskParts(t), txt = '<span class="task-text"><b>' + fmt(p.t) + "</b>" + (p.s ? '<span class="sub">' + fmt(p.s) + "</span>" : "") + '</span><span class="min">' + t.min + " min</span>";
+    return '<div class="task' + (dn ? " done" : "") + '"><button class="check" role="checkbox" aria-checked="' + dn + '" aria-label="Marchează ca făcută" data-a="plan-toggle" data-id="' + t.id + '"><span>' + CHECK + "</span></button>" +
+      (t.go ? '<button class="task-go" data-a="go" data-id="' + t.id + '">' + txt + "</button>" : '<div class="task-go">' + txt + "</div>") +
       (t.code ? codeBlock(t.code, true) : "") + "</div>";
+  }
+
+  // ---------- views: Exersează ----------
+  // Un rând de listă: titlul, o explicație scurtă, un număr (opțional) și săgeata. `attrs` = atributele butonului.
+  const row = (attrs, t, sub, v, cls) => '<button class="mr' + (cls ? " " + cls : "") + '" ' + attrs + '><span class="mr-t"><b>' + esc(t) + "</b>" + (sub ? '<span class="sub">' + esc(sub) + "</span>" : "") + "</span>" + (v ? '<span class="mr-v">' + esc(v) + "</span>" : "") + '<span class="ch" aria-hidden="true">›</span></button>';
+  function vExercise() {
+    const live = liveScreen(), fresh = readiness().ans === 0, dQ = dueQ().length, dO = dueO().length, dX = dueX().length, dS = dueS().length, mist = pickMistakes().length;
+    const cta = (attrs, t, sub) => '<button class="cta two-l" ' + attrs + "><b>" + esc(t) + "</b><span>" + esc(sub) + "</span></button>";
+    const rep = n => (n ? n + " de repetat" : "");
+    let h = "<h1>Exersează</h1>";
+    h += live ? cta('data-a="tab" data-tab="' + live + '"', "Continuă", ui.run ? ui.run.title + ", " + (ui.run.i + 1) + " din " + ui.run.items.length : "Jarvis")
+      : fresh ? cta('data-a="mcq" data-mode="diag"', "Test diagnostic", "30 de grile, ~25 min")
+      : cta('data-a="mcq" data-mode="smart"', "Mix inteligent", "15 grile, ~10 min");
+    h += '<div class="list">';
+    if (live || fresh) h += row('data-a="mcq" data-mode="smart"', "Mix inteligent", "15 grile pe nivelul tău");
+    h += row('data-a="tab" data-tab="quiz"', "Grile pe module", dQ ? rep(dQ) : "Alegi modulul sau testul diagnostic") +
+      row('data-a="tab" data-tab="oral"', "Voce tare", dO ? rep(dO) : "Carduri orale și interviul simulat") +
+      row('data-a="tab" data-tab="jarvis"', "Jarvis", "Interviu vorbit și lecții") +
+      row('data-a="open" data-f="' + (dX ? "due" : "smart") + '"', "Întrebări deschise", dX ? rep(dX) : "Fără variante, ~10 min") +
+      row('data-a="mcq" data-mode="mock"', "Simulare", "25 de grile în 25 de minute") +
+      row('data-a="mcq" data-mode="mistakes"', "Greșelile mele", mist ? mist + (mist === 1 ? " grilă" : " grile") : "Nimic de reluat") +
+      vCertRow() +
+      row('data-a="seg" data-seg="katas"', "Live coding", "Kata-uri de scris cu voce tare") +
+      (SKEL.length ? row('data-a="seg" data-seg="skel"', "Schelete", dS ? rep(dS) : "Codul minim, din memorie") : "") + "</div>";
+    return h;
   }
 
   // ---------- views: quiz ----------
@@ -985,7 +1022,7 @@
   function revealFeedback() {
     const fb = $("#fb"); if (!fb) return;
     const end = ($(".navrow") || fb).getBoundingClientRect().bottom + window.scrollY;
-    const headH = ($(".top") || fb).getBoundingClientRect().height, footH = ($(".tabs") || fb).getBoundingClientRect().height;
+    const headH = ($(".sbar") || fb).getBoundingClientRect().height, footH = ($(".tabs") || fb).getBoundingClientRect().height;
     const y = Math.min(end - (window.innerHeight - footH - 12), fb.getBoundingClientRect().top + window.scrollY - headH - 12);
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (y > window.scrollY + 4) window.scrollTo({ top: y, behavior: calm ? "auto" : "smooth" });
@@ -1079,12 +1116,12 @@
   // Comutatorul livrării zilnice de grile (grile-zilnice, tichetul 07; src/delivery.js): starea stă pe server, ecranul o citește de fiecare dată (nu în S).
   const Dlv = ServerDelivery.create({ conn: Conn, fetch: (u, i) => window.fetch(u, i) });
   const AI_MSG = {
-    nokey: "Adaugă mai întâi serverul (sau cheia DeepSeek), în Progres.",
-    srv_auth: "Serverul a refuzat secretul. Verific-l în Progres.",
+    nokey: "Adaugă mai întâi serverul (sau cheia DeepSeek), în Progres › Setări.",
+    srv_auth: "Serverul a refuzat secretul. Verific-l în Progres › Setări.",
     srv_cap: "Ai atins plafonul zilnic de cereri AI. Revine mâine.",
     srv_big: "Cererea e prea mare pentru server.",
     srv_ai: "Niciun model AI nu răspunde acum. Reîncearcă mai târziu.",
-    auth: "Cheia DeepSeek nu e validă. Verific-o în Progres.",
+    auth: "Cheia DeepSeek nu e validă. Verific-o în Progres › Setări.",
     credit: "Contul DeepSeek nu mai are credit.",
     rate: "Prea multe cereri. Așteaptă puțin și reîncearcă.",
     server: "DeepSeek nu răspunde acum. Reîncearcă.",
@@ -1097,7 +1134,7 @@
     unavail: "Claude nu poate răspunde acum. Reîncearcă.",
     cancelled: "Ai oprit cererea. Poți continua sau încheia cu verdictul."
   };
-  const NEED_AI = what => what + " are nevoie de AI: adaugă serverul în Progres (sau deschide aplicația din artifact).";
+  const NEED_AI = what => what + " are nevoie de AI: adaugă serverul în Progres › Setări (sau deschide aplicația din artifact).";
   const aiError = code => { const e = new Error(code); e.code = code; return e; };
   // Un singur POST către DeepSeek; întoarce textul mesajului (poate fi gol) sau aruncă o eroare cu `code`.
   async function dsCall(body, key) {
@@ -1230,11 +1267,9 @@
   function boxOf(id) { return (S.o[id] && S.o[id].b) || 0; }
   function leit(b) { let h = '<span class="leit" title="Cutia ' + b + ' din 5" aria-label="Cutia ' + b + ' din 5">'; for (let i = 1; i <= 5; i++) h += '<i class="' + (b >= i ? "on" : "") + '" style="height:' + (4 + i * 3) + 'px"></i>'; return h + "</span>"; }
   function vOralHome() {
-    const counts = [0, 0, 0, 0, 0, 0];
-    ORAL.forEach(c => { counts[boxOf(c.id)]++; });
     const due = dueO().length, dX = dueX().length, xSeen = OPEN.filter(q => S.x[q.id]).length;
     let h = '<div class="stack-s"><h1>Răspunsuri cu voce tare</h1><p class="muted small">Regula din documentul tău: dacă nu poți răspunde în 3–4 propoziții, cu voce tare, mai ai de lucru. Spui răspunsul, apoi bifezi ce ai acoperit. Cardul urcă o cutie la cel puțin 80% și coboară în cutia 1 sub 50%.</p></div>';
-    h += '<div class="boxes" style="grid-template-columns:repeat(6,1fr)">' + ["noi", "c. 1", "c. 2", "c. 3", "c. 4", "c. 5"].map((l, i) => '<div><div class="v">' + counts[i] + '</div><div class="l">' + l + "</div></div>").join("") + "</div>";
+    h += vBoxes(ORAL, S.o);
     h += '<div class="modes">' +
       '<button class="mode' + (due ? " hot" : "") + '" data-a="oral" data-f="due"><span class="mt">De repetat</span><span class="md">' + (due ? "Cardurile scadente acum, cele mai slabe primele (maximum 8)." : "Nimic scadent. Cardurile revin după 20 min, 4 h, apoi după 1, 3, 7, 16, 35 și 75 de zile, după cutie.") + '</span><span class="mm">' + (due ? due + " carduri" : "–") + "</span></button>" +
       '<button class="mode' + (due ? "" : " hot") + '" data-a="oral" data-f="smart"><span class="mt">Recomandate</span><span class="md">6 carduri, mai multe din cutiile mici și din P1.</span><span class="mm">~12 min</span></button>' +
@@ -1277,7 +1312,7 @@
         (Mic.ok ? '<button class="btn sm' + (Mic.on ? " rec" : "") + '" id="mic-b" data-a="mic" aria-pressed="' + Mic.on + '">' + (Mic.on ? "Oprește" : "Dictează") + "</button>" : "") + "</div>" +
         '<textarea class="ans" id="ans-t" rows="5" maxlength="3000" placeholder="Scrie sau dictează răspunsul, în 3–4 propoziții" aria-label="Răspunsul tău"' + (busy ? " disabled" : "") + ">" + esc(run.ans || "") + "</textarea>";
       if (run.ai && run.ai.s === "err") h += '<p class="ai-err small" role="alert">' + esc(AI_MSG[run.ai.code] || AI_MSG.network) + "</p>";
-      if (!has) h += '<p class="muted small">Vrei verificare automată? Adaugă serverul sau cheia DeepSeek în <button class="btn sm ghost" data-a="tab" data-tab="progress">Progres</button></p>';
+      if (!has) h += '<p class="muted small">Vrei verificare automată? Adaugă serverul sau cheia DeepSeek în <button class="btn sm ghost" data-a="tab" data-tab="set">Setări</button></p>';
       h += "</section>";
       if (has) {
         const iv = IV.ready();
@@ -1673,13 +1708,12 @@
     return h + "</div>";
   }
   // Cardul din Plan: pornește, reia sau arată ultima certificare.
-  function vCertCard() {
+  function vCertRow() {
     const c = ui.cert, busy = !!c && c.step !== "done", last = S.h.filter(e => e.kind === "cert" && e.cert).slice(-1)[0];
     const sec = busy ? CERT_SECS.find(x => x.s === c.step) : null;
-    const sub = busy ? (certStarted(c) ? "În curs: secțiunea „" + sec.t + "”." : "Pregătită: începi cu grilele.")
-      : (last ? "Ultima: " + pc(last.cert.tot) + "% · " + (last.cert.pass ? "trecut" : "netrecut") + " · " + whenStr(last.ts) + ". " : "") + "20 de grile, 6 carduri orale cu intervievatorul și 2 schelete, ~60 min.";
-    return '<section class="card next cert-card"><div class="stack-s"><div class="eyebrow">Certificare integrală</div><div class="small">' + esc(sub) + '</div></div><button class="btn primary" data-a="cert">' +
-      (busy ? (certStarted(c) ? "Continuă" : "Deschide") : c ? "Vezi" : "Start") + "</button></section>";
+    const sub = busy ? (certStarted(c) ? "Continuă cu „" + sec.t + "”" : "Pregătită: începi cu grilele")
+      : last ? "Ultima: " + pc(last.cert.tot) + "%, " + (last.cert.pass ? "trecută" : "netrecută") : "Grile, oral și cod, ~60 min";
+    return row('data-a="cert"', "Certificare", sub, "", "cert-card");
   }
   function vIvDialog(run) {
     const iv = run.iv, last = iv.turns[iv.turns.length - 1], max = ivRules(OBY[run.items[run.i]]).max;
@@ -2229,36 +2263,40 @@
   }
 
   // ---------- views: progress ----------
+  // Câte intrări sunt în fiecare cutie Leitner: neîncepute, apoi 1–8.
+  function vBoxes(items, st) {
+    const n = Array(Journal.BOX_MAX + 1).fill(0); items.forEach(x => { const e = st[x.id]; n[e ? Math.min(Journal.BOX_MAX, e.b) : 0]++; });
+    return '<div class="boxes">' + n.map((v, i) => '<div><div class="v">' + v + '</div><div class="l">' + (i || "noi") + "</div></div>").join("") + "</div>";
+  }
+  const modRow = m => { const st = modStats(m.id); return '<button class="mr mod" data-a="open-sheet" data-m="' + m.id + '"><span class="mr-t">' + esc(m.short) + '</span><span class="mr-v">' + (st.seen ? pc(st.mastery) + "%" : "neînceput") + "</span>" + bar(st.mastery) + "</button>"; };
   function vProgress() {
-    const r = readiness();
-    let h = '<div class="stack-s"><h1>Progres</h1><p class="muted small">Pregătirea e media stăpânirii pe module, ponderată după prioritate (P1 ×3, P2 ×2, P3 ×1). O grilă contează 50% după primul răspuns corect, 75% după două la rând și 100% după patru. O greșeală o readuce la zero.</p></div>';
-    h += '<section class="card kpis">' + kpi(pc(r.ready) + "%", "pregătire") + kpi(pc(r.cover) + "%", "acoperire") + kpi(String(r.ans), "răspunsuri la grile") + kpi(r.ans ? pc(r.cor / r.ans) + "%" : "–", "corecte") + "</section>";
-    h += '<div class="sec-h"><h2>Harta de acoperire</h2><span class="xs muted">atinge un modul</span></div>';
-    h += '<div class="cov">' + MODS.map(m => {
-      const st = modStats(m.id), x = st.mastery;
-      if (!st.seen) return '<button class="tile unseen" data-a="open-sheet" data-m="' + m.id + '"><span class="c">' + m.code + '</span><span class="s">' + esc(m.short) + '</span><span class="p">–</span></button>';
-      const mix = Math.round(14 + x * 86);
-      return '<button class="tile' + (mix >= 58 ? " dark" : "") + '" style="background:color-mix(in srgb, var(--accent) ' + mix + '%, var(--surface))" data-a="open-sheet" data-m="' + m.id + '"><span class="c">' + m.code + '</span><span class="s">' + esc(m.short) + '</span><span class="p">' + pc(x) + "%</span></button>";
-    }).join("") + "</div>";
-    h += '<div class="legend"><i style="background:var(--bg);border-style:dashed"></i>nevăzut<i style="background:color-mix(in srgb, var(--accent) 20%, var(--surface))"></i>început<i style="background:color-mix(in srgb, var(--accent) 60%, var(--surface))"></i>pe drum<i style="background:var(--accent)"></i>stăpânit</div>';
-    const counts = [0, 0, 0, 0, 0, 0]; ORAL.forEach(c => counts[boxOf(c.id)]++);
-    h += '<section class="card stack-s"><h3>Carduri orale pe cutii</h3><div class="boxes" style="grid-template-columns:repeat(6,1fr)">' + ["noi", "c. 1", "c. 2", "c. 3", "c. 4", "c. 5"].map((l, i) => '<div><div class="v">' + counts[i] + '</div><div class="l">' + l + "</div></div>").join("") + "</div></section>";
-    const xc = [0, 0, 0, 0, 0, 0]; OPEN.forEach(q => { const e = S.x[q.id]; xc[e ? e.b : 0]++; });
-    h += '<section class="card stack-s"><h3>Întrebări deschise pe cutii</h3><div class="boxes" style="grid-template-columns:repeat(6,1fr)">' + ["noi", "c. 1", "c. 2", "c. 3", "c. 4", "c. 5"].map((l, i) => '<div><div class="v">' + xc[i] + '</div><div class="l">' + l + "</div></div>").join("") + "</div></section>";
-    const ks = { solo: 0, hint: 0, redo: 0 }; KATAS.forEach(k => { const s = kataStatus(k.id); if (s) ks[s]++; });
-    h += '<section class="card stack-s"><h3>Live coding</h3><p class="small">' + ks.solo + " rezolvate singur · " + ks.hint + " cu indicii · " + ks.redo + " de reluat · " + (KATAS.length - ks.solo - ks.hint - ks.redo) + " neîncepute</p></section>";
-    // schelete: știute = cutia ≥ 3, de repetat = scadente, neîncepute = fără încercare
-    const sk = { known: SKEL.filter(k => S.s[k.id] && S.s[k.id].b >= 3).length, due: dueS().length, fresh: SKEL.filter(k => !S.s[k.id]).length };
-    if (SKEL.length) h += '<section class="card stack-s"><h3>Schelete</h3><p class="small">' + sk.known + " știute · " + sk.due + " de repetat · " + sk.fresh + " neîncepute</p></section>";
+    const r = readiness(), gaps = gapList().length;
+    let h = '<section class="stack-s"><h1 class="plain">Pregătire</h1><div class="huge">' + pc(r.ready) + "%</div>" + bar(r.ready) + "</section>";
+    h += '<section class="kpis">' + kpi(pc(r.cover) + "%", "întrebări văzute") + kpi(r.ans ? pc(r.cor / r.ans) + "%" : "–", r.ans ? "corecte din " + r.ans : "răspunsuri corecte") + "</section>";
+    // module începute, cele mai puțin stăpânite primele; cele neatinse sunt în lista completă
+    const low = MODS.filter(m => m.p < 4 && modStats(m.id).seen).sort((a, b) => modStats(a.id).mastery - modStats(b.id).mastery || a.p - b.p).slice(0, 5);
     // lacunele: grilele P1 (apoi P2) văzute și rămase în cutia 1, cele mai recente primele
     const weak = MCQ.filter(q => MOD[q.m].p < 3 && S.q[q.id] && S.q[q.id].b <= 1).sort((a, b) => MOD[a.m].p - MOD[b.m].p || S.q[b.id].t - S.q[a.id].t).slice(0, 10);
-    if (weak.length) h += '<section class="card stack-s"><div class="spread"><h3>Lacunele de acum</h3><span class="xs muted">P1, apoi P2</span></div>' +
-      weak.map(q => '<div class="weak-r"><span class="chip">' + esc(MOD[q.m].code) + "</span><span>" + fmt(q.q) + "</span></div>").join("") +
-      '<button class="btn primary sm" data-a="redo-weak">Reia cele ' + weak.length + " grile</button></section>";
+    if (low.length || weak.length || gaps) h += '<section class="list"><h2>Cele mai slabe acum</h2>' +
+      (weak.length ? row('data-a="redo-weak"', weak.length === 1 ? "Reia grila greșită" : "Reia " + weak.length + (weak.length < 20 ? "" : " de") + " grile greșite", "Din modulele importante") : "") +
+      (gaps ? row('data-a="seg" data-seg="gaps"', "Ratate la oral", gaps + (gaps === 1 ? " punct" : " puncte") + ", cu teoria lor") : "") + low.map(modRow).join("") + "</section>";
+    h += '<section class="list" id="all-mods"><button class="btn block" data-a="prog-all" aria-expanded="' + !!ui.prog.all + '">' + (ui.prog.all ? "Ascunde modulele" : "Toate modulele") + "</button>" + (ui.prog.all ? MODS.map(modRow).join("") : "") + "</section>";
+    h += '<section class="stack-s"><h2>Cutiile de repetare</h2><p class="muted">Cutia 8 înseamnă că știi de mult.</p><h3>Carduri orale</h3>' + vBoxes(ORAL, S.o) + "<h3>Întrebări deschise</h3>" + vBoxes(OPEN, S.x) + "</section>";
+    const ks = { solo: 0, hint: 0, redo: 0 }; KATAS.forEach(k => { const s = kataStatus(k.id); if (s) ks[s]++; });
+    h += '<section class="stack-s"><h3>Live coding</h3><p>' + ks.solo + " rezolvate singur · " + ks.hint + " cu indicii · " + ks.redo + " de reluat · " + (KATAS.length - ks.solo - ks.hint - ks.redo) + " neîncepute</p></section>";
+    // schelete: știute = cutia ≥ 3, de repetat = scadente, neîncepute = fără încercare
+    const sk = { known: SKEL.filter(k => S.s[k.id] && S.s[k.id].b >= 3).length, due: dueS().length, fresh: SKEL.filter(k => !S.s[k.id]).length };
+    if (SKEL.length) h += '<section class="stack-s"><h3>Schelete</h3><p>' + sk.known + " știute · " + sk.due + " de repetat · " + sk.fresh + " neîncepute</p></section>";
     const hist = S.h.slice().reverse();
     const mcqH = S.h.filter(e => e.kind === "mcq" && e.n);
-    h += '<section class="card stack-s"><h3>Istoric</h3>' + (mcqH.length > 1 ? spark(mcqH.slice(-20).map(e => e.c / e.n)) : "") +
-      (hist.length ? '<div class="hist">' + hist.slice(0, 15).map(e => '<div class="hist-r"><span>' + esc(e.title) + ' <span class="xs muted">' + (e.kind === "oral" ? "oral" : e.kind === "open" ? "deschise" : e.kind === "jarvis" ? "Jarvis" : e.kind === "skel" ? "schelete" : e.kind === "cert" ? "certificare" : "grile") + '</span></span><span class="mono xs">' + (e.lesson ? e.n + " idei" : e.kind === "oral" || e.kind === "open" || e.kind === "jarvis" || e.kind === "cert" ? pc(e.c / e.n) + "%" : e.c + "/" + e.n) + '</span><span class="xs muted">' + whenStr(e.ts) + (e.kind === "cert" ? "" : " · " + Math.max(1, Math.round(e.dur / 60)) + " min") + "</span></div>").join("") + "</div>" : '<p class="small muted">Nicio sesiune încă. Începe cu testul diagnostic.</p>') + "</section>";
+    h += '<section class="stack-s"><h2>Istoric</h2>' + (mcqH.length > 1 ? spark(mcqH.slice(-20).map(e => e.c / e.n)) : "") +
+      (hist.length ? '<div class="hist">' + hist.slice(0, 8).map(e => '<div class="hist-r"><span>' + esc(e.title) + ' <span class="xs muted">' + (e.kind === "oral" ? "oral" : e.kind === "open" ? "deschise" : e.kind === "jarvis" ? "Jarvis" : e.kind === "skel" ? "schelete" : e.kind === "cert" ? "certificare" : "grile") + '</span></span><span class="mono xs">' + (e.lesson ? e.n + " idei" : e.kind === "oral" || e.kind === "open" || e.kind === "jarvis" || e.kind === "cert" ? pc(e.c / e.n) + "%" : e.c + "/" + e.n) + '</span><span class="xs muted">' + whenStr(e.ts) + (e.kind === "cert" ? "" : " · " + Math.max(1, Math.round(e.dur / 60)) + " min") + "</span></div>").join("") + "</div>" : '<p class="small muted">Nicio sesiune încă. Începe cu testul diagnostic.</p>') + "</section>";
+    h += '<div class="list"><button class="mr" data-a="tab" data-tab="set"><span class="mr-t"><b>Setări</b><span class="sub">Planul, serverul, exportul</span></span><span class="chip bad" id="set-warn"' + (syncTrouble() ? "" : " hidden") + '>Sincronizare</span><span class="ch" aria-hidden="true">›</span></button></div>';
+    return h;
+  }
+  // Setările: un ecran separat, deschis din ultimul rând al Progresului.
+  function vSettings() {
+    let h = "<h1>Setări</h1>" + vCfg() + (JSync ? vSync() : "") + vServerSettings() + vDelivery() + vAiSettings();
     h += '<section class="card stack-s"><h3>Salvare</h3><p class="small" id="sync-l">' + esc(Sync.label()) + '</p><div class="row">' +
       '<button class="btn sm" data-a="exp">' + (ui.prog.exp ? "Ascunde exportul" : "Exportă progresul") + "</button>" +
       '<button class="btn sm" data-a="imp">' + (ui.prog.imp ? "Ascunde importul" : "Importă") + "</button>" +
@@ -2267,11 +2305,6 @@
     if (ui.prog.exp) h += '<textarea class="io" id="exp-t" readonly aria-label="Progres exportat">' + esc(JSON.stringify(S)) + '</textarea><button class="btn sm" data-a="copy-exp">Copiază</button>';
     if (ui.prog.imp) h += '<textarea class="io" id="imp-t" aria-label="Lipește progresul exportat" placeholder="Lipește aici textul exportat de pe alt dispozitiv"></textarea><button class="btn sm primary" data-a="do-imp">Importă (îmbină cu progresul de aici)</button>';
     h += "</section>";
-    if (JSync) h += vSync();
-    h += vDelivery();
-    h += vCfg();
-    h += vServerSettings();
-    h += vAiSettings();
     return h;
   }
   // Starea sincronizării jurnalului și butonul „Sincronizează acum”. Adresa și secretul NU se introduc aici: formularul e cardul „Serverul” (`vServerCard`).
@@ -2335,7 +2368,7 @@
       '<input class="keyin" id="jpurge-w" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scrie „sterge” ca să confirmi" value="' + esc(ui.prog.pw) + '" aria-label="Cuvântul de confirmare">' +
       '<div class="row"><button class="btn sm danger" data-a="jpurge-go"' + (ui.prog.busy ? " disabled" : "") + ">" + (ui.prog.busy ? "Se șterge…" : "Șterge definitiv de pe server") + '</button><button class="btn sm" data-a="jpurge-cancel">Renunță</button></div></div>';
   }
-  function jSay(key, msg, bad) { ui.prog[key] = msg; ui.prog[key + "Bad"] = !!bad; if (ui.tab === "progress") render(); }
+  function jSay(key, msg, bad) { ui.prog[key] = msg; ui.prog[key + "Bad"] = !!bad; if (ui.tab === "set") render(); }
   function jExport() {
     J.events().then(evs => {
       const doc = Journal.exportDoc(evs, { device: J.info().device }), text = JSON.stringify(doc);
@@ -2549,7 +2582,8 @@
       case "listen": ui.tab = "jarvis"; render(); window.scrollTo(0, 0); jvAct("jv-lesson", b); break;
       case "ask-open": case "ask-close": case "ask-new": case "ask-send": case "ask-sug": askAct(a, b); break;
       case "dz": case "dz-map": case "dz-all": dzAct(a, b); break;
-      case "tab": ui.tab = b.dataset.tab; if (ui.tab === "progress") ui.dlv.key = ""; if (ui.tab === "study" && ui.study.seg === "katas") { /* păstrează kata deschis */ } render(); window.scrollTo(0, 0); break;
+      case "tab": openTab(b.dataset.tab); break;
+      case "prog-all": ui.prog.all = !ui.prog.all; render(); break;
       case "go": goTask(b.dataset.id); break;
       case "plan-toggle": { const id = b.dataset.id; add({ type: "plan", item: id, done: !isDone(id) }); commit(); render(); break; }
       case "mcq": startMcq(b.dataset.mode); break;
@@ -2587,7 +2621,7 @@
       case "cert-copy": { const t = $("#cert-sum"); if (t) copyText(t.value, t); break; }
       case "cert-quit":
         if (!ui.certQuit) { ui.certQuit = true; render(); setTimeout(() => { if (ui.certQuit) { ui.certQuit = false; if (ui.tab === "cert") render(); } }, 4000); }
-        else { ui.cert = null; ui.certQuit = false; Cert.save(); ui.tab = "plan"; render(); window.scrollTo(0, 0); toast("Certificarea s-a oprit. Răspunsurile date rămân în progres."); }
+        else { ui.cert = null; ui.certQuit = false; Cert.save(); ui.tab = "ex"; render(); window.scrollTo(0, 0); toast("Certificarea s-a oprit. Răspunsurile date rămân în progres."); }
         break;
       case "th-open": if (ui.run) { ui.run.th = true; render(); } break;
       case "th-explain": gapExplain(b.dataset.c, +b.dataset.i); break;
@@ -2693,7 +2727,7 @@
         break;
       }
       case "reset":
-        if (!ui.prog.reset) { ui.prog.reset = true; render(); setTimeout(() => { if (ui.prog.reset) { ui.prog.reset = false; if (ui.tab === "progress") render(); } }, 4000); }
+        if (!ui.prog.reset) { ui.prog.reset = true; render(); setTimeout(() => { if (ui.prog.reset) { ui.prog.reset = false; if (ui.tab === "set") render(); } }, 4000); }
         else { add({ type: "reset" }); ui.prog.reset = false; ui.result = null; commit(); render(); toast("Progres resetat"); }
         break;
     }
@@ -2887,7 +2921,7 @@
   };
   const askEngine = Ask.create({ model: AskModel, role: P.cfg.role, note: () => addrNote() });
   const ASK_MSG = Object.assign({}, AI_MSG, {
-    nokey: "Adaugă serverul în Progres sau o cheie Gemini în tab-ul Jarvis (sau DeepSeek în Progres).", auth: "Cheia nu e validă. Verific-o în Jarvis (Gemini) sau în Progres (DeepSeek).",
+    nokey: "Adaugă serverul în Progres › Setări sau o cheie Gemini în Exersează › Jarvis (sau DeepSeek în Setări).", auth: "Cheia nu e validă. Verific-o în Exersează › Jarvis (Gemini) sau în Progres › Setări (DeepSeek).",
     network: "Nu pot ajunge la serverul AI (rețea sau restricție a paginii).", empty: "Scrie o întrebare.", refused: "Modelul a refuzat cererea. Încearcă altfel.",
     timeout: "Modelul n-a răspuns la timp. Reîncearcă.", format: "Răspunsul modelului n-a avut formatul așteptat. Reîncearcă."
   });
@@ -2946,7 +2980,7 @@
   function vAsk(key, extra) {
     const st = ui.ask[key] || (ui.ask[key] = { open: false, draft: "", hist: [], busy: false, err: null });
     if (extra) Object.assign(st, extra);            // același obiect la fiecare randare: askSend îl modifică în timp ce se așteaptă răspunsul
-    if (!AskModel.ready()) return '<p class="xs muted ask-hint">Ca să poți întreba, adaugă serverul în Progres sau o cheie Gemini în tab-ul Jarvis (sau DeepSeek în Progres).</p>';
+    if (!AskModel.ready()) return '<p class="xs muted ask-hint">Ca să poți întreba, adaugă serverul în Progres › Setări sau o cheie Gemini în Exersează › Jarvis (sau DeepSeek în Setări).</p>';
     const k = esc(key);
     if (!st.open) return '<button class="btn sm ask-open" data-a="ask-open" data-k="' + k + '">Întreabă despre asta</button>';
     const kind = key.split(":")[0], full = st.hist.length >= ASK_MAX, ctx = askCtx(key), topic = ctx ? ctx.topic : "";
@@ -3082,7 +3116,7 @@
     const viaServer = Conn.configured(), hasKey = viaServer || !!set.key, mods = MODS.filter(m => ORAL_BY_M[m.id].length);
     if (!ui.jv.module || !MOD[ui.jv.module]) ui.jv.module = (mods[0] || {}).id || "";
     let h = '<div class="eyebrow">Jarvis · interviu vorbit</div>';
-    h += '<section class="card stack-s"><h2>Vorbește cu Jarvis</h2><p class="small muted">Îți pune întrebări ca la interviu, te întreabă mai departe și îți notează răspunsurile ca în Oral. După ce începi, nu mai atingi ecranul.</p></section>';
+    h += '<section class="card stack-s"><h2>Vorbește cu Jarvis</h2><p class="small muted">Îți pune întrebări ca la interviu, te întreabă mai departe și îți notează răspunsurile ca la cardurile orale. După ce începi, nu mai atingi ecranul.</p></section>';
     if (st.error) h += '<p class="jv-err" role="alert">' + esc(st.error.message) + "</p>";
     if (st.needKey && !hasKey) h += '<p class="jv-err" role="alert">Ca să pornești, adaugă mai întâi serverul (adresa și secretul) sau, dacă nu ai server, cheia Gemini.</p>';
     // Cu server configurat, nu mai există câmp pentru cheia Gemini: Jarvis pornește cu un jeton de la server. Fără server rămâne cheia veche, ca rezervă.

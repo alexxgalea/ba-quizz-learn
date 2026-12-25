@@ -1,5 +1,6 @@
 # PWA: the page served from dist/app is installable (manifest, icons), registers its service worker, works offline, and the artifact build stays free of PWA parts.
 import asyncio, json, pathlib, subprocess, time, urllib.request
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "dist" / "app"
@@ -46,8 +47,8 @@ async def main():
             check("after a reload the page is controlled by it", await pg.evaluate("!!navigator.serviceWorker.controller"))
             await ctx.set_offline(True)
             await pg.reload(); await pg.wait_for_timeout(500)
-            check("offline the app still opens", await pg.locator("#main").inner_text() != "" and await pg.locator(".tab").count() == 6)
-            await pg.click('.tab[data-tab="jarvis"]'); await pg.wait_for_timeout(150)
+            check("offline the app still opens", await pg.locator("#main").inner_text() != "" and await pg.locator(".tab").count() == 4)
+            await tab(pg, 'jarvis'); await pg.wait_for_timeout(150)
             check("offline the Jarvis tab shows the key setup", await pg.locator("#jv-key").count() == 1)
             await ctx.set_offline(False)
             check("no page errors", not errs, errs)

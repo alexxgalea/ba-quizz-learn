@@ -2,6 +2,7 @@
 # interview sentence) and code that fits 360 px, the confusions with bold names, the open state surviving a re-render,
 # the practice button (5 oral cards o-pat-*, with the interviewer when `sample` exists) and the PWA link in the artifact.
 import asyncio, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -25,7 +26,7 @@ async def main():
             pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "fonts" not in m.text and "Failed to load resource" not in m.text else None)
             await pg.route("**/fonts.*", lambda r: r.abort())
             await pg.goto(PAGE); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(400)
-            await pg.click('.tab[data-tab="study"]'); await pg.click('button[data-a="seg"][data-seg="patterns"]'); await pg.wait_for_timeout(100)
+            await tab(pg, 'study'); await pg.click('button[data-a="seg"][data-seg="patterns"]'); await pg.wait_for_timeout(100)
             if scheme == "light":
                 D = await pg.evaluate("window.PREP.extra.patterns")
                 n = len(D["items"])
@@ -37,7 +38,7 @@ async def main():
                 check("an open pattern has problem, why, when, when not, code, React/TS, link, interview", all(x in body.upper() for x in ["PROBLEMA", "DE CE", "CÂND", "CÂND NU", "ÎN REACT / TS", "LEGĂTURĂ", "LA INTERVIU"]) and await pg.locator('details.pat[data-k="pat:adapter"] pre.code').count() == 1, body[:200])
                 wide = await pg.evaluate("[...document.querySelectorAll('details.pat pre.code')].filter(e => e.scrollWidth > e.clientWidth + 1).length")
                 check("no code block scrolls sideways at 360 px", wide == 0, wide)
-                await pg.evaluate("window.__prep.setState(window.__prep.state())"); await pg.click('.tab[data-tab="study"]'); await pg.wait_for_timeout(80)
+                await pg.evaluate("window.__prep.setState(window.__prep.state())"); await tab(pg, 'study'); await pg.wait_for_timeout(80)
                 check("the open pattern stays open after a re-render", await pg.locator('details.pat[data-k="pat:adapter"][open]').count() == 1)
                 await pg.screenshot(path=str(SHOTS / "pat1-adapter.png"), full_page=True)
                 await pg.click('[data-a="pat-oral"] >> nth=0'); await pg.wait_for_timeout(100)
@@ -45,7 +46,7 @@ async def main():
                 q = await pg.inner_text('.icard-q')
                 ids = await pg.evaluate("window.PREP.oral.filter(c => c.id.startsWith('o-pat-')).map(c => c.q.replace(/`/g, ''))")
                 check("practice: an oral run over the 5 pattern cards, interviewer offered", len(ids) == 5 and any(q.replace("\n", " ").strip() == x for x in ids) and "1/5" in await pg.inner_text('.eyebrow') and await pg.locator('[data-a="iv-start"]').count() == 1, q)
-                await pg.click('.tab[data-tab="study"]'); await pg.wait_for_timeout(50)
+                await tab(pg, 'study'); await pg.wait_for_timeout(50)
                 await pg.click('button[data-a="seg"][data-seg="sheets"]'); await pg.wait_for_timeout(50)
                 await pg.click('details.sheet[data-m="asyncio"] > summary'); await pg.wait_for_timeout(100)
                 href = await pg.get_attribute('#sheet-asyncio a[data-lesson-link]', "href")

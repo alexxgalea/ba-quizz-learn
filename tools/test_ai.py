@@ -1,6 +1,7 @@
 # Checks the DeepSeek verification on oral cards: key storage, verdict parsing, pre-ticked points, error fallback, dictation.
 # DeepSeek is mocked at the network layer; nothing leaves the machine.
 import asyncio, pathlib, json, re
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -96,14 +97,14 @@ async def main():
         check("request body: model, json mode, thinking off, points and answer", logic["body"] == {"model": "deepseek-flash", "fmt": "json_object", "think": "disabled", "stream": False, "hasPts": True, "hasAns": True, "sysJson": True}, logic["body"])
 
         # 2) no key: card shows the plain flow and a pointer to settings
-        await pg.click('.tab[data-tab="oral"]')
+        await tab(pg, 'oral')
         await pg.click('[data-a="oral"][data-f="smart"]'); await pg.wait_for_timeout(100)
         check("no key: no AI button, plain reveal stays primary", await pg.locator('[data-a="oral-ai"]').count() == 0 and await pg.locator('[data-a="oral-reveal"].primary').count() == 1)
-        check("no key: pointer to Progres", await pg.locator('.card [data-a="tab"][data-tab="progress"]').count() == 1)
+        check("no key: pointer to Setări", await pg.locator('.card [data-a="tab"][data-tab="set"]').count() == 1)
         check("answer box and mic button present", await pg.locator('#ans-t').count() == 1 and await pg.locator('#mic-b').count() == 1)
 
         # 3) key goes to settings; stays out of state, export and the progress key
-        await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'set'); await pg.wait_for_timeout(100)
         await pg.fill('#ds-key', "short"); await pg.click('[data-a="ds-save"]')
         check("short key rejected", await pg.evaluate("localStorage.getItem('onapsis-deepseek-v1')") is None)
         await pg.fill('#ds-key', KEY); await pg.click('[data-a="ds-save"]'); await pg.wait_for_timeout(100)
@@ -119,7 +120,7 @@ async def main():
         check("key absent from state, export and progress storage", not leaked)
 
         # 4) with key: verify an answer, points get pre-ticked
-        await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'oral'); await pg.wait_for_timeout(100)
         check("run survives tab switch", await pg.locator('#ans-t').count() == 1)
         check("with key: AI button is primary, reveal becomes secondary", await pg.locator('[data-a="oral-ai"].primary').count() == 1 and await pg.locator('[data-a="oral-reveal"].primary').count() == 0)
         await pg.fill('#ans-t', "scurt"); await pg.click('[data-a="oral-ai"]'); await pg.wait_for_timeout(150)
@@ -174,12 +175,12 @@ async def main():
         check("blocked mic: toast, answer box untouched", "blocat" in await pg.inner_text('#toast') and await pg.input_value('#ans-t') == txt)
 
         # 7) deleting the key restores the plain flow
-        await pg.click('.tab[data-tab="progress"]'); await pg.click('[data-a="ds-del"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'set'); await pg.click('[data-a="ds-del"]'); await pg.wait_for_timeout(100)
         check("key deleted", await pg.evaluate("localStorage.getItem('onapsis-deepseek-v1')") is None)
 
         # 8) dark theme shots
         await pg.emulate_media(color_scheme="dark")
-        await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'oral'); await pg.wait_for_timeout(100)
         await pg.screenshot(path=str(SHOTS / "ai5-dark.png"), full_page=True)
 
         check("no page errors", not errs, errs)
@@ -194,10 +195,10 @@ async def main():
             ds_hits.append(route.request.url); await route.abort()
         await pg2.route("https://api.deepseek.com/**", ds_spy)
         await pg2.goto(PAGE); await pg2.wait_for_timeout(500)
-        await pg2.click('.tab[data-tab="progress"]'); await pg2.wait_for_timeout(100)
+        await tab(pg2, 'set'); await pg2.wait_for_timeout(100)
         check("sample: settings explain Claude, no key form", await pg2.locator('#ds-key').count() == 0 and "Claude" in await pg2.inner_text('main'))
         await pg2.screenshot(path=str(SHOTS / "ai6-sample-settings.png"))
-        await pg2.click('.tab[data-tab="oral"]'); await pg2.click('[data-a="oral"][data-f="smart"]'); await pg2.wait_for_timeout(100)
+        await tab(pg2, 'oral'); await pg2.click('[data-a="oral"][data-f="smart"]'); await pg2.wait_for_timeout(100)
         check("sample: AI button without any key, labelled Claude", "Claude" in await pg2.inner_text('[data-a="oral-ai"]'))
         await pg2.fill('#ans-t', answer); await pg2.click('[data-a="oral-ai"]'); await pg2.wait_for_selector('.ai-v', timeout=5000)
         sent = await pg2.evaluate("window.__samplePrompts")

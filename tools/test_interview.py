@@ -1,6 +1,7 @@
 # Checks the written interviewer on oral cards: follow-up cap, 1 / 0.5 scoring, memory between sessions, rewrite step, errors and stop.
 # `window.claude.sample` is scripted: every call is recorded (kind, tier, cache, prompt) and answers come from per-kind queues.
 import asyncio, pathlib, json
+from nav import tab
 from playwright.async_api import async_playwright
 from fixed_day import pin
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -47,7 +48,7 @@ async def seed(pg, cid, entry):
     await pg.evaluate("([id, e]) => { const s = window.__prep.state(); s.o[id] = e; window.__prep.setState(s); }", [cid, entry])
 
 async def start_gil(pg):
-    await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'oral'); await pg.wait_for_timeout(100)
     await pg.click('[data-a="oral-mod"][data-m="gil"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
     return await pg.evaluate("""() => {
       const q = document.querySelector('.icard-q').textContent.replace(/\\s+/g, ' ').trim();
@@ -285,7 +286,7 @@ async def main():
         check("pickTechMock: the frontend slot can draw from every frontend module that has oral cards (js included)", fe["drawn"] == fe["reach"] and "js" in fe["reach"], fe)
         snip = await pg.evaluate("() => { const ids = new Set(); const mods = new Set(); for (let i = 0; i < 600; i++) { const c = window.__prep.pickTechMock()[5]; mods.add(c.m); if (c.m === 'fedebug') ids.add(c.id); } return { fd: [...ids].sort(), mods: [...mods].sort(), have: window.PREP.oral.filter(c => c.m === 'fedebug' && c.code).length }; }")
         check("pickTechMock: the snippet slot can draw a broken snippet from fedebug (cards with code only)", "fedebug" in snip["mods"] and len(snip["fd"]) >= 1 and snip["have"] == 10 and all(i.startswith("o-fd-") for i in snip["fd"]), snip)
-        await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'oral'); await pg.wait_for_timeout(100)
         check("oral home offers the technical simulated interview", await pg.locator('[data-a="iv-mock"]').count() == 1 and "Interviu tehnic simulat" in await pg.inner_text('[data-a="iv-mock"]'))
         await pg.screenshot(path=str(SHOTS / "iv8-home.png"), full_page=True)
         await pg.click('[data-a="iv-mock"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
@@ -322,7 +323,7 @@ async def main():
         check("design prompt: 3 left and design rules; snippet prompt: the code and snippet rules; plain card: neither", "rămase: 3" in R["desTurn"] and "system design" in R["desTurn"] and R["code1"] in R["snpTurn"] and "snippet de cod" in R["snpTurn"] and "snippet" not in R["plainTurn"] and "system design" not in R["plainTurn"])
         check("verdict prompts carry the code and the design/snippet scoring note", R["code1"] in R["snpVerdict"] and "criterii de raționament" in R["desVerdict"])
         await fresh(pg)
-        await pg.click('.tab[data-tab="oral"]'); await pg.click('[data-a="oral-mod"][data-m="design"]'); await pg.wait_for_selector('#ans-t')
+        await tab(pg, 'oral'); await pg.click('[data-a="oral-mod"][data-m="design"]'); await pg.wait_for_selector('#ans-t')
         await queue(pg, "turn", [tj(act="followup", say="Ce volum ai?"), tj(act="followup", say="Ce se întâmplă dacă pică brokerul?"), tj(act="followup", say="Cum scalezi?")])
         await answer_and_start(pg, "Aș începe cu cerințele: volum, latență, câți clienți, apoi aș pune o coadă între API și workeri.")
         for k in range(3):
@@ -350,7 +351,7 @@ async def main():
           return { oral: (tasks.find(t => t.key === 'oral') || {}).text || '', m: m && { go: m.go, min: m.min } };
         }""")
         check("plan: oral task recommends the interviewer, morning has a 2-card warm-up", "intervievatorului" in P["oral"] and P["m"] and P["m"]["go"] == {"t": "ivmock", "n": 2} and P["m"]["min"] == 10, P)
-        await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'plan'); await pg.wait_for_timeout(100)
         await pg.evaluate("document.querySelector('[data-a=\"go\"][data-id$=\"-m-iv\"]').click()"); await pg.wait_for_selector('#ans-t', timeout=3000)
         check("warm-up task opens a 2-card interview", "1/2" in await pg.text_content('.eyebrow') and "Interviu simulat" in await pg.text_content('.eyebrow'))
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(100)
@@ -376,9 +377,9 @@ async def main():
         pg2.on("pageerror", lambda e: errs2.append(str(e)))
         await pg2.route("**/fonts.*", lambda r: r.abort())
         await pg2.goto(PAGE); await pg2.wait_for_timeout(400)
-        await pg2.click('.tab[data-tab="oral"]'); await pg2.click('[data-a="oral-mod"][data-m="gil"]'); await pg2.wait_for_selector('#ans-t')
+        await tab(pg2, 'oral'); await pg2.click('[data-a="oral-mod"][data-m="gil"]'); await pg2.wait_for_selector('#ans-t')
         check("no sample: no interviewer button, plain reveal stays primary", await pg2.locator('[data-a="iv-start"]').count() == 0 and "Răspunde intervievatorului" not in await pg2.inner_text('main') and await pg2.locator('[data-a="oral-reveal"].primary').count() == 1)
-        await pg2.click('.tab[data-tab="oral"]'); await pg2.click('[data-a="tab"][data-tab="oral"]'); await pg2.wait_for_timeout(100)
+        await tab(pg2, 'study'); await tab(pg2, 'oral'); await pg2.wait_for_timeout(100)
         await pg2.click('[data-a="quit"]'); await pg2.click('[data-a="quit"]'); await pg2.wait_for_timeout(100)
         check("no sample: no simulated-interview mode on the oral home", await pg2.locator('[data-a="iv-mock"]').count() == 0)
         P2 = await pg2.evaluate("(window.__prep.genPlan().flatMap(d => d.tasks).find(t => t.key === 'oral') || {}).text || ''")
