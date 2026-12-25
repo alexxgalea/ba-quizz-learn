@@ -43,9 +43,9 @@ const html = page(app), htmlPwa = page(appPwa);
 // PWA (dist/app): aceeași pagină ca document întreg, cu manifest, iconițe și service worker. Artifactul rămâne fără ele.
 const split = htmlPwa.indexOf("</style>") + "</style>".length;
 const pwaHtml = '<!doctype html>\n<html lang="ro">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="theme-color" content="#2c4fd3">\n' +
-  '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n' + htmlPwa.slice(0, split) +
+  '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<meta name="apple-mobile-web-app-title" content="Apprep">\n<link rel="apple-touch-icon" href="icon-192.png">\n' + htmlPwa.slice(0, split) +
   '\n</head>\n<body>\n' + htmlPwa.slice(split) + '\n<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});</script>\n</body>\n</html>\n';
-const manifest = { name: "Pregătire Onapsis", short_name: "Pregătire", description: "Grile, carduri orale, Jarvis (interviu vorbit) și plan pe zile pentru interviul tehnic Onapsis.", lang: "ro", start_url: "./", scope: "./", display: "standalone", orientation: "portrait",
+const manifest = { name: "Apprep", short_name: "Apprep", description: "Grile, carduri orale, Jarvis (interviu vorbit) și plan pe zile pentru interviul tehnic Onapsis.", lang: "ro", start_url: "./", scope: "./", display: "standalone", orientation: "portrait",
   background_color: "#0e121a", theme_color: "#2c4fd3", icons: [192, 512].map(n => ({ src: "icon-" + n + ".png", sizes: n + "x" + n, type: "image/png", purpose: "any maskable" })) };
 const appDir = new URL("./dist/app/", root);
 fs.mkdirSync(appDir, { recursive: true });

@@ -1,4 +1,4 @@
-# ba-quizz-learn
+# Apprep (repo: ba-quizz-learn)
 
 Aplicație de pregătire pentru interviul tehnic de la Onapsis (Software Engineer – Python, echipa Defend). Conține grile cu explicații, carduri pentru răspunsuri orale, întrebări deschise, exerciții de live coding și un plan pe zile generat din progres. Totul se construiește într-un singur fișier HTML, fără dependențe, publicat ca artifact Claude, cu progresul sincronizat între dispozitive.
 

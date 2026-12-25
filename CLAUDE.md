@@ -1,4 +1,4 @@
-# ba-quizz-learn: instrucțiuni pentru Claude
+# Apprep (repo: ba-quizz-learn): instrucțiuni pentru Claude
 
 **Acum (13 decembrie 2026):** interviul a trecut, iar Alex lucrează la Onapsis, pe backend Python și frontend React/TS. Aplicația îl ajută să înțeleagă conceptele pe care le folosește zilnic. Misiunea e în `docs/misiune.md`, profilul de cunoștințe în `docs/profil-cunostinte.md`; explicațiile se scriu cu skill-ul `profesor` (mai jos). Repo-ul e public: despre Onapsis se scrie doar ce e public, nimic din interiorul firmei. Paragraful de mai jos descrie perioada interviului și rămâne pentru context (datele din teste depind de el).
 
