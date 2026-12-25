@@ -1483,3 +1483,14 @@ Rulat cu pytest 9.1.1 și Python 3.13, git 2.43.0 și Playwright 1.63.0 pentru N
 - ✅ **pt-24**: „Once you start ignoring a regression test failure, then that test is useless” (https://martinfowler.com/articles/nonDeterminism.html). Aritmetica: 1 − (1/2)³ = 7/8.
 - ✅ Limite și practici: „Should anyone in the team accidentally introduce a bug, the detector goes off” (SelfTestingCode, pt-18); `retry` = „When and how many times a job can be auto-retried in case of a failure” (https://docs.gitlab.com/ci/yaml/#retry, pt-22).
 - Erori de fapt în întrebările sau variantele pt-17 – pt-24: niciuna.
+
+## 63. Lot 2026-12-25: pytest, pt-17 și pt-19 în forma nouă, grilele noi pt-25 – pt-27 (livrarea zilnică; verificat 25 decembrie 2026)
+
+Rulat cu pytest 9.1.1, pytest-xdist și Playwright pentru Python (Chromium din mediu).
+
+- ✅ **pt-17**: rulat: toast apărut după 2,1 s, `is_visible()` după `sleep(2)` dă `False`, `expect(...).to_be_visible()` trece. „CSS and XPath are not recommended as the DOM can often change leading to non resilient tests” (https://playwright.dev/python/docs/locators). `is_visible`, timeout-ul de 5 s și actionability: secțiunea 62.
+- ✅ **pt-19**: „Push your tests as far down the test pyramid as you can” (https://martinfowler.com/articles/practical-test-pyramid.html). Rulat: `risk(7)` → `high`, `risk(6)` → `low`.
+- ✅ **pt-25**: „run the failures first and then the rest of the tests” (`--ff`, https://docs.pytest.org/en/stable/how-to/cache.html). Rulat pe 6 teste cu 2 picate: `--lf -x` deselectează 4 și se oprește la primul eșec; `-k failed` și `-m failed` deselectează toate; fără eșecuri anterioare, `--lf` rulează toată suita.
+- ✅ **pt-26**: „Page objects … simplify maintenance by capturing element selectors in one place” (https://playwright.dev/python/docs/pom).
+- ✅ **pt-27**: rulat: `total([10, 20], 5)` cu `+ off` dă `35`, `total([10], 0)` dă `10`. Valorile implicite: https://docs.python.org/3/tutorial/controlflow.html#default-argument-values ; suita prinde doar cazurile scrise: https://martinfowler.com/bliki/SelfTestingCode.html (secțiunea 62).
+- Erori de fapt în întrebările sau variantele pt-17 și pt-19: niciuna.
