@@ -133,7 +133,7 @@ CloudTrail: AuthorizeSecurityGroupIngress
 investigație: cine, când, de unde
 ```
 Aplicare: Configurezi un trail pentru toate regiunile, cu logurile într-un bucket S3 protejat (de preferat în alt cont, fără drept de ștergere), și trimiți evenimentele în SIEM, cu alerte pe acțiunile sensibile.
-Legătură: E exact tipul de sursă pe care un SIEM (DOM-05) o corelează cu restul: auditul infrastructurii cloud, așa cum Defend acoperă SAP.
+Legătură: E exact tipul de sursă pe care un SIEM (DOM-05) o corelează cu restul: auditul infrastructurii cloud, așa cum un produs de detecție SAP acoperă SAP.
 Limită: Implicit, CloudTrail înregistrează acțiunile de management (creare, ștergere, configurare), nu și accesul la date, de exemplu fiecare `GetObject` din S3. Evenimentele de date se activează separat și costă.
 La interviu: „CloudTrail e jurnalul de audit al apelurilor API din cont: cine, ce, când, de unde. Îl folosesc în investigații de securitate, cu logurile păstrate într-un bucket protejat și trimise în SIEM. CloudWatch e pentru metrici, loguri de aplicație și alarme.”
 Verificare: Un bucket S3 a fost făcut public azi-noapte. Unde cauți cine a făcut-o?

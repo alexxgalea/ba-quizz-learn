@@ -1,4 +1,4 @@
-# Pregătirea pentru Onapsis
+# Apprep
 
 Aplicația cu care Alex se pregătește pentru interviul tehnic Onapsis: grile, carduri orale, fișe de teorie și Jarvis, intervievatorul vocal.
 

@@ -186,9 +186,9 @@
     "dk-07": [1, "Ai lucrat cu Docker Swarm: servicii, replici, rolling updates. Amândouă sunt orchestratoare de containere. Diferența ține de complexitate, de ecosistem și de cât de răspândite sunt."],
     "dk-08": [1, "Docker Compose pune serviciile din același fișier într-o rețea comună, cu DNS intern. Fiecare container are propriul `localhost`, care înseamnă containerul însuși."],
 
-    // ---- Onapsis, SAP & detecție ----
-    "dom-01": [1, "Onapsis vinde securitate pentru aplicațiile SAP ale companiilor mari. Produsele lor acoperă scanarea vulnerabilităților, analiza codului ABAP și monitorizarea în timp real. Defend e produsul pe care ai lucra."],
-    "dom-02": [1, "SAP e compania germană care face cele mai folosite sisteme ERP (Enterprise Resource Planning). Pe ele rulează procesele de bază ale marilor companii, de aceea Onapsis le numește „business-critical applications”."],
+    // ---- Securitate SAP & detecție ----
+    "dom-01": [1, "Un client își ține facturile și salariile în SAP. Securitatea lui acoperă scanarea vulnerabilităților, analiza codului ABAP și monitorizarea în timp real. Aici contează să afle repede că cineva abuzează de sistem."],
+    "dom-02": [1, "SAP e compania germană care face cele mai folosite sisteme ERP (Enterprise Resource Planning). Pe ele rulează procesele de bază ale marilor companii, de aceea li se spune „business-critical applications”."],
     "dom-03": [1, "Regulile de detecție caută un tipar în evenimente. Uită-te la ingrediente: un număr minim („cel puțin 5”), o perioadă („2 minute”) și o succesiune de evenimente diferite (eșuate, apoi reușit)."],
     "dom-04": [1, "Fals-pozitiv = alertă pentru ceva ce nu era un atac. Alertele sunt citite de oameni, analiștii din SOC (Security Operations Center), care au timp limitat pentru fiecare."],
     "dom-05": [1, "Companiile mari au zeci de surse de loguri de securitate: firewall-uri, servere, aplicații, Active Directory. Un SIEM (Security Information and Event Management) e locul în care aceste loguri se întâlnesc."],

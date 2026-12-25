@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8">
+<title>Redesign telefon</title>
+<meta name="claude:search" content="Prototip de aplicație de învățare pentru telefon, în trei variante de structură. Comuți între variante sus și încerci ecranele Azi, Grilă și Progres. Fundal închis sau deschis, text mare, mock-up de interfață mobilă.">
+<!-- PROTOTIP de aruncat. Întrebarea: ce structură face aplicația lizibilă la 320 px? Trei variante (#a, #b, #c), trei ecrane fiecare. Fără persistență. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e121a);--sf:light-dark(#eef1f6,#1a2130);--ink:light-dark(#141a27,#f0f3f9);--mu:light-dark(#4d576b,#adb7ca);--ln:light-dark(#d2d9e5,#2f394c);--ac:light-dark(#2c4fd3,#8ea2ff);--on:light-dark(#fff,#0e121a);--as:light-dark(#dce3fb,#24305a);--ok:light-dark(#1a7a4b,#55cf92);--oks:light-dark(#ddf2e6,#173326);--bad:light-dark(#c2382d,#ff8a7e);--bads:light-dark(#fbe2df,#3a1e1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left;cursor:pointer;min-height:44px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2,h3,.big{font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.12}
+h1{font-size:32px}h2{font-size:22px}.mu{color:var(--mu)}.s{font-size:15px}
+#sw{flex:none;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;background:#ffd84d;color:#1b1600;text-align:center}
+#sw button{text-align:center;font-size:24px}#sw b{display:block;font-size:15px;line-height:1.2}#sw span{display:block;font-size:13px;line-height:1.2}
+#app{flex:1;overflow-y:auto;width:100%;max-width:520px;margin:auto}
+#nav{flex:none}
+.p{padding:20px 16px 28px;display:flex;flex-direction:column;gap:20px}
+.cta{display:block;width:100%;min-height:56px;border-radius:16px;background:var(--ac);color:var(--on);font-weight:600;font-size:18px;text-align:center}
+.bar{height:8px;border-radius:9px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--sf);border-top:1px solid var(--ln)}
+.tabs button{min-height:60px;text-align:center;font-size:14px;font-weight:500;color:var(--mu)}
+.tabs button[aria-current=page]{color:var(--ac);font-weight:600;box-shadow:inset 0 3px var(--ac)}
+.o{display:block;width:100%;padding:14px 16px;border-radius:14px;background:var(--sf);border:2px solid transparent;line-height:1.4}
+.o.ok{border-color:var(--ok);background:var(--oks)}.o.no{border-color:var(--bad);background:var(--bads)}
+.opts{display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;gap:12px}.top .bar{flex:1}.top button{font-size:24px;width:44px;text-align:center}
+.q{font-size:20px;line-height:1.4;font-weight:500}
+/* A */
+.hero{background:var(--as);padding:28px 16px 24px;display:flex;flex-direction:column;gap:18px}.hero .big{font-size:40px}
+.st{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;padding:14px 0;width:100%}.st+.st{border-top:1px solid var(--ln)}
+.dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--mu);display:grid;place-items:center}.dot.d{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.num{font-size:72px;line-height:.95}
+.mr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;width:100%}.mr .bar{grid-column:1/-1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two .big{font-size:28px}
+/* B */
+.b{background:var(--sf)}.b.p{gap:26px;min-height:100%}
+.grp{background:var(--bg);border-radius:14px;overflow:hidden}.grp button,.grp>div{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;min-height:56px}.grp>*+*{border-top:1px solid var(--ln)}
+.grp span:first-child{flex:1;line-height:1.3}.grp .v{color:var(--mu);font-variant-numeric:tabular-nums}.ch::after{content:"›";color:var(--mu);font-size:22px}
+.lb{padding:0 16px 8px;font-size:15px;color:var(--mu)}.grp .go{color:var(--ac);font-weight:600}
+.b .o{background:var(--bg);border-radius:0;border:0}.b .o.ok{background:var(--oks)}.b .o.no{background:var(--bads)}
+/* C */
+.fd{height:100%;overflow-y:auto;scroll-snap-type:y proximity}.fd section{min-height:88%;scroll-snap-align:start;padding:28px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.fd section:nth-child(1){background:var(--ac);color:var(--on)}.fd section:nth-child(2){background:var(--as)}.fd section:nth-child(3){background:var(--sf)}
+.fd .big{font-size:38px}.fd section:nth-child(1) .cta{background:var(--on);color:var(--ac)}
+.dock{display:grid;grid-template-columns:1fr auto;gap:10px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--ln)}.dock .cta{min-height:52px}.dock .m{padding:0 18px;border-radius:16px;background:var(--sf);font-weight:600}
+dialog{border:0;padding:20px 16px 28px;margin:auto 0 0;width:100%;max-width:none;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog button{display:block;width:100%;padding:12px 4px;font-size:20px;font-weight:600;border-bottom:1px solid var(--ln)}
+.heat{display:flex;flex-direction:column;gap:6px}.heat button{position:relative;overflow:hidden;border-radius:12px;background:var(--sf);display:flex;justify-content:space-between;align-items:center;padding:0 14px;min-height:50px;font-weight:500}.heat i{position:absolute;inset:0 auto 0 0;background:var(--as)}.heat span{position:relative}
+</style></head><body>
+<div id="sw"><button id="prev" aria-label="Varianta anterioară">‹</button><div><b id="vn"></b><span>prototip, cifre de probă</span></div><button id="next" aria-label="Varianta următoare">›</button></div>
+<div id="app"></div><div id="nav"></div><dialog id="menu"></dialog>
+<script>{
+const $=s=>document.querySelector(s),names={a:"A: o singură acțiune",b:"B: liste, ca în iOS",c:"C: ecrane întregi"};
+const Q={q:"Ai de descărcat 500 de fișiere prin HTTP, apoi de parsat milioane de linii în Python pur. Ce combinație alegi?",
+o:["Procese pentru amândouă, ca să ocolești GIL-ul peste tot","Threads (sau asyncio) pentru download, procese pentru parsare","asyncio pentru amândouă, pentru că rulează corutinele pe mai multe core-uri","Threads pentru amândouă, pentru că GIL-ul se eliberează la fiecare linie"],a:1,
+e:"Download-ul așteaptă rețeaua, iar cât așteaptă, GIL-ul e liber. Parsarea în Python pur ține procesorul ocupat: threadurile s-ar bate pe GIL, procesele rulează pe core-uri diferite."};
+const M=[["asyncio",8],["OOP",12],["React/TS",14],["FastAPI",22],["GIL & threads",31],["Pytest",35],["PostgreSQL",41],["Docker",58]];
+let v="a",s="azi",pick=null;
+const bar=x=>`<div class="bar"><i style="width:${x}%"></i></div>`;
+const go=(t,l,c="")=>`<button class="${c}" data-go="${t}">${l}</button>`;
+const opts=()=>Q.o.map((o,i)=>`<button class="o ${pick===null?"":i===Q.a?"ok":i===pick?"no":""}" data-o="${i}">${o}</button>`).join("");
+const why=()=>pick===null?"":`<div id="why"><h2>${pick===Q.a?"Corect":"Nu încă"}</h2><p style="margin-top:8px">${Q.e}</p></div>`;
+const V={
+a:{azi:()=>`<div class="hero"><p>Vineri, 25 decembrie</p><p class="big">12 grile de repetat</p><p>Cam 10 minute. Mai ai două lucruri după.</p>${go("grila","Începe","cta")}</div>
+<div class="p"><div><h2>Azi</h2>${[["Repetă ce e scadent","10 min"],["Fișa și grilele asyncio","15 min"],["Un schelet din memorie","10 min"]].map(([t,m])=>`<button class="st" data-go="grila"><span class="dot"></span><span>${t}</span><span class="mu s">${m}</span></button>`).join("")}</div></div>`,
+ex:()=>`<div class="p"><h1>Exersează</h1><div>${[["Grile","mix inteligent, 15"],["Voce tare","carduri orale"],["Jarvis","interviu vorbit"],["Întrebări deschise","fără variante"],["Simulare","25 în 25 de minute"]].map(([t,m])=>`<button class="mr" data-go="grila"><span><b>${t}</b><br><span class="mu s">${m}</span></span><span class="mu">›</span></button>`).join("")}</div></div>`,
+grila:()=>`<div class="p"><div class="top">${go("azi","×")}${bar(25)}<span class="s">3/12</span></div><p class="q">${Q.q}</p><div class="opts">${opts()}</div>${why()}${pick===null?"":go("azi","Mai departe","cta")}</div>`,
+progres:()=>`<div class="p"><div><p>Pregătire</p><p class="big num">20%</p></div>${bar(20)}<div class="two"><div><p class="big">27%</p><p class="mu s">întrebări văzute</p></div><div><p class="big">92%</p><p class="mu s">răspunsuri corecte</p></div></div><div><h2>Cele mai slabe acum</h2>${M.slice(0,5).map(([n,x])=>`<button class="mr"><span>${n}</span><span>${x}%</span>${bar(x)}</button>`).join("")}</div><button class="cta" style="background:var(--sf);color:var(--ink)">Toate modulele</button></div>`,
+nav:()=>tabs([["azi","Azi"],["ex","Exersează"],["st","Studiu"],["progres","Progres"]])},
+b:{azi:()=>`<div class="p b"><h1>Azi</h1><div><p class="lb">De făcut, 35 de minute</p><div class="grp">${[["Repetă ce e scadent","12"],["Fișa asyncio","15 min"],["Un schelet","10 min"]].map(([t,m])=>`<button class="ch" data-go="grila"><span>${t}</span><span class="v">${m}</span></button>`).join("")}${go("grila",'<span class="go">Începe cu primul</span>')}</div></div><div><p class="lb">Unde ești</p><div class="grp"><button class="ch" data-go="progres"><span>Pregătire</span><span class="v">20%</span></button><button class="ch"><span>Certificare</span><span class="v">60 min</span></button></div></div></div>`,
+grila:()=>`<div class="p b"><div class="top"><button data-go="azi" style="width:auto;font-size:17px;color:var(--ac)">‹ Azi</button><span style="flex:1;text-align:right" class="mu">3 din 12</span></div><p class="q">${Q.q}</p><div class="grp">${opts()}</div>${why()}${pick===null?"":go("azi","Mai departe","cta")}</div>`,
+progres:()=>`<div class="p b"><h1>Progres</h1><div class="grp">${[["Pregătire","20%"],["Întrebări văzute","27%"],["Răspunsuri corecte","92%"]].map(([t,x])=>`<div><span>${t}</span><span class="v">${x}</span></div>`).join("")}</div><div><p class="lb">Module, de la cel mai slab</p><div class="grp">${M.map(([n,x])=>`<button class="ch"><span>${n}</span><span class="v">${x}%</span></button>`).join("")}</div></div><div class="grp"><button class="ch"><span>Istoric</span></button><button class="ch"><span>Setări și sincronizare</span></button></div></div>`,
+nav:()=>tabs([["azi","Azi"],["gr","Grile"],["vo","Voce"],["st","Studiu"],["progres","Progres"]])},
+c:{azi:()=>`<div class="fd"><section><p>Acum</p><p class="big">12 grile revin azi</p><div><p style="margin-bottom:16px">Le-ai mai văzut. Cam 10 minute.</p>${go("grila","Începe","cta")}</div></section><section><p>Apoi</p><p class="big">asyncio e cel mai slab modul</p><div><p style="margin-bottom:16px">Fișa și 6 grile, 15 minute.</p>${go("grila","Deschide fișa","cta")}</div></section><section><p>La final</p><p class="big">Un schelet scris din memorie</p>${go("grila","Scrie","cta")}</section></div>`,
+grila:()=>`<div class="p">${bar(25)}${pick===null?`<p class="q" style="font-size:22px">${Q.q}</p><div class="opts">${opts()}</div>`:`${why()}<div class="opts">${[...new Set([Q.a,pick])].filter(i=>i>=0).map(i=>`<div class="o ${i===Q.a?"ok":"no"}">${Q.o[i]}</div>`).join("")}</div>`}</div>`,
+progres:()=>`<div class="p"><h1>Știi 20% din ce ai de știut</h1><p>Ai văzut 27% din întrebări și ai răspuns corect la 92% din ele. Te ține în loc ce n-ai văzut încă.</p><div class="heat">${M.map(([n,x])=>`<button><i style="width:${x}%"></i><span>${n}</span><span>${x}%</span></button>`).join("")}</div></div>`,
+nav:()=>`<div class="dock">${go(s==="grila"&&pick!==null?"azi":"grila",s==="grila"?(pick===null?"Nu știu încă":"Mai departe"):"Continuă","cta")}<button class="m" id="mb">Meniu</button></div>`}};
+const tabs=t=>s==="grila"?"":`<nav class="tabs">${t.map(([k,l])=>`<button data-go="${k}" ${k===s?'aria-current="page"':""}>${l}</button>`).join("")}</nav>`;
+function draw(){$("#vn").textContent=names[v];const f=V[v][s];$("#app").innerHTML=f?f():`<div class="p"><h1>Aici nu e nimic încă</h1><p>Prototipul are doar Azi, o grilă și Progres.</p></div>`;$("#nav").innerHTML=V[v].nav();}
+function sw(d){const k="abc";v=k[(k.indexOf(v)+d+3)%3];if(!V[v][s])s="azi";history.replaceState(null,"","#"+v);draw();$("#app").scrollTop=0}
+$("#prev").onclick=()=>sw(-1);$("#next").onclick=()=>sw(1);
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")sw(-1);if(e.key==="ArrowRight")sw(1)});
+$("#menu").innerHTML=["Azi:azi","Grile:grila","Voce și Jarvis:vo","Studiu:st","Progres:progres"].map(x=>go(x.split(":")[1],x.split(":")[0])).join("");
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]"),o=e.target.closest("[data-o]");
+if(e.target.closest("#mb"))return $("#menu").showModal();if(e.target===$("#menu"))return $("#menu").close();
+if(o&&pick===null){pick=+o.dataset.o;draw();if(v==="c")$("#app").scrollTop=0;else $("#why").scrollIntoView({block:"nearest"});}
+else if(g){if(v==="c"&&s==="grila"&&g.dataset.go==="grila"&&pick===null&&g.closest(".dock")){pick=-1;return draw()}$("#menu").close();s=g.dataset.go;pick=null;draw();$("#app").scrollTop=0}});
+const h=location.hash.slice(1);if(names[h])v=h;draw();
+}</script></body></html>

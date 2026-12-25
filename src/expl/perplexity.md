@@ -461,19 +461,19 @@ Varianta greșită: „`-15` repornește procesul, `-9` îl oprește definitiv�
 
 ### dom-02
 
-Context: Onapsis securizează sisteme critice folosite de companii mari. Înainte de a vorbi despre detecție, trebuie clar ce fel de software monitorizează și de ce un SIEM generic nu este suficient.
+Context: SAP e folosit de companii mari pentru procesele lor critice. Înainte de a vorbi despre detecție, trebuie clar ce fel de software e monitorizat și de ce un SIEM generic nu este suficient.
 
-Pe scurt: SAP este un ERP folosit pentru procese business critice — finanțe, supply chain, HR — iar Onapsis monitorizează și detectează amenințări asupra acestor sisteme.
+Pe scurt: SAP este un ERP folosit pentru procese business critice — finanțe, supply chain, HR —, deci o compromitere lovește direct operațiunile companiei.
 
 Scop: Înțelegi domeniul produsului: nu monitorizezi orice server generic, ci aplicații business-critical în care un atac sau o modificare neautorizată poate afecta operațiunile companiei.
 
-Mecanism: SAP este o suită de aplicații enterprise. Onapsis Defend colectează și corelează activitate din sistemele SAP, aplică reguli și anomalii, apoi generează alerte care pot ajunge în SIEM-ul clientului.
+Mecanism: SAP este o suită de aplicații enterprise. Un produs de detecție colectează și corelează activitate din sistemele SAP, aplică reguli și anomalii, apoi generează alerte care pot ajunge în SIEM-ul clientului.
 
 Pas cu pas:
 ```text
 Sistem SAP
   -> evenimente / loguri / schimbări
-  -> Onapsis Defend
+  -> colectare
   -> reguli + anomalii
   -> alertă
   -> SIEM / SOC
@@ -485,9 +485,9 @@ Legătură: Gândește-te la un sistem de detecție pentru video analytics: ai e
 
 Limită: SAP nu este doar o bază de date sau un server. Este un ecosistem de aplicații business; ABAP este limbajul folosit frecvent pentru dezvoltare în SAP, iar S/4HANA este generația curentă.
 
-La interviu: „SAP este un ERP folosit pentru procese critice de business. Onapsis Defend monitorizează continuu aceste sisteme, detectează schimbări neautorizate și abuz, și trimite alerte cu context către SOC/SIEM.”
+La interviu: „SAP este un ERP folosit pentru procese critice de business. Un produs de detecție monitorizează continuu aceste sisteme, detectează schimbări neautorizate și abuz, și trimite alerte cu context către SOC/SIEM.”
 
-Verificare: Un utilizator face cinci login-uri eșuate pe același sistem SAP în două minute, apoi un login reușit. De ce este relevant pentru Onapsis?
+Verificare: Un utilizator face cinci login-uri eșuate pe același sistem SAP în două minute, apoi un login reușit. De ce contează pentru detecție?
 
 Răspuns verificare: Este un tipar posibil de brute force reușit. Regula de detecție corelează evenimentele în fereastră de timp și generează o alertă pentru investigare.
 

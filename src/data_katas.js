@@ -194,7 +194,7 @@ def parse_duration(text):
     },
     {
       id: "k12", n: 12, title: "Motor de reguli de detecție", level: "mediu",
-      why: "OOP pe un caz Onapsis: reguli noi fără să atingi motorul (open/closed), ușor de testat.",
+      why: "OOP pe un caz de detecție: reguli noi fără să atingi motorul (open/closed), ușor de testat.",
       prompt: "Definește `Rule` (clasă abstractă) cu `rule_id`, `severity` și `match(event) -> bool`. Un decorator `@register` pune regulile într-un registry, iar `Engine.default()` le instanțiază pe toate. `Engine.run(events)` produce `Alert(rule_id, severity, event)`. Scrie două reguli: profil critic acordat (`SAP_ALL`, `SAP_NEW`) și login în afara orelor 8–20. O regulă care aruncă excepție nu trebuie să oprească motorul.",
       example: R`events = [
   {"type": "profile_grant",

@@ -34,7 +34,7 @@ O corelație leagă ideea de ceva ce Alex știe, cu **același mecanism**, nu do
 Cauți în această ordine și scrii doar ce trece testul:
 
 1. **Experiența lui Alex:** Django/DRF, React, Elasticsearch, Docker Swarm, Keycloak, Celery, computer vision.
-2. **Munca de la Onapsis, doar ce e public** (regula din `CLAUDE.md`, sus): site, documentație, produse, cu link. Cum arată munca lui Alex nu ghicești.
+2. **Domeniul muncii lui**: securitate și detecție pe SAP, în general, fără numele firmei sau al produselor ei (`validate.mjs` pică la numele firmei). Cum arată munca lui Alex nu ghicești.
 3. **Alte grile și puncte:** id-uri ca CEL-07, PG-02, sau „punctul 3 din `oop`”.
 4. **C++** (nivel C++11/17: clase, `virtual`, RAII, smart pointers, STL, thread-uri; fără corutine), doar cu un echivalent real și mereu cu `Unde nu ține`: prietenii falși sunt tocmai folosul (`__del__` nu e destructor, `__init__` nu alocă obiectul). La GraphQL, Celery, Docker și design nu forța comparația. Faptele C++ le verifici în draftul standardului (eel.is/c++draft) sau pe cppreference și, unde se poate, compilând cu `g++ -std=c++17`.
 

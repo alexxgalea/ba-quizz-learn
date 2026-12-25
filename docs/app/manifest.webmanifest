@@ -1,7 +1,7 @@
 {
-  "name": "Pregătire Onapsis",
-  "short_name": "Pregătire",
-  "description": "Grile, carduri orale, Jarvis (interviu vorbit) și plan pe zile pentru interviul tehnic Onapsis.",
+  "name": "Apprep",
+  "short_name": "Apprep",
+  "description": "Grile, carduri orale, Jarvis (interviu vorbit) și plan pe zile pentru backend Python și frontend React.",
   "lang": "ro",
   "start_url": "./",
   "scope": "./",

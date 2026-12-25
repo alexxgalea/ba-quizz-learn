@@ -1,9 +1,9 @@
-<!-- Domeniu: Onapsis, SAP, detecție. Variantele greșite: B, C, D = ordinea din sursă (A e cea corectă). -->
+<!-- Domeniu: securitate SAP, detecție. Variantele greșite: B, C, D = ordinea din sursă (A e cea corectă). -->
 
 ### dom-01
-Pe scurt: Onapsis Defend monitorizează continuu sistemele SAP, detectează amenințări în timp real și trimite alerte cu context în SIEM-ul clientului.
-Scop: Dacă știi exact ce face produsul la care ai lucra, arăți interes real și poți lega întrebările tehnice de domeniu.
-Mecanism: Defend colectează loguri și evenimente din componentele SAP (ABAP, Java, HANA, SAProuter, plus cloud: RISE, BTP) și le trece prin reguli de detecție: peste 2.000 în datasheet, peste 2.600 pe pagina actuală a produsului, inclusiv pentru exploit-uri zero-day. Alertele pleacă spre SIEM-ul clientului (Splunk, Microsoft Sentinel, QRadar) cu context: user, sistem, gravitate, recomandări.
+Pe scurt: Îi trebuie un produs care monitorizează continuu sistemele SAP, detectează amenințări în timp real și trimite alerte cu context în SIEM-ul clientului.
+Scop: Dacă știi ce face un astfel de produs, poți lega întrebările despre cozi, stare și ordine de o problemă reală.
+Mecanism: Produsul colectează loguri și evenimente din componentele SAP (ABAP, Java, HANA, SAProuter, plus cloud: RISE, BTP) și le trece prin reguli de detecție, inclusiv pentru exploit-uri zero-day. Alertele pleacă spre SIEM-ul clientului (Splunk, Microsoft Sentinel, QRadar) cu context: user, sistem, gravitate, recomandări.
 Pas cu pas:
 ```text
 sisteme SAP -> loguri, evenimente
@@ -12,15 +12,15 @@ sisteme SAP -> loguri, evenimente
   -> alertă cu context
   -> SIEM-ul clientului
 ```
-Aplicare: Rolul tău ar fi în serviciile Python din spatele detecției: ingestia evenimentelor, rularea regulilor, corelarea și trimiterea alertelor. Întrebările despre cozi, idempotență și ordine se leagă direct de asta.
+Aplicare: Serviciile din spatele detecției fac ingestia evenimentelor, rularea regulilor, corelarea și trimiterea alertelor. Întrebările despre cozi, idempotență și ordine se leagă direct de asta.
 Legătură: Seamănă cu un pipeline de loguri spre Elasticsearch, doar că la capăt nu stă un dashboard, ci reguli care decid dacă un comportament e un atac.
 Limită: Accentul e pe detecție și alertare: răspunsul la incident îl coordonează echipa SOC a clientului, de obicei prin SIEM sau prin unelte de automatizare (SOAR).
-La interviu: „Defend monitorizează continuu sistemele SAP, rulează mii de reguli de detecție pe evenimentele lor, inclusiv pentru zero-day, și trimite alerte cu context în SIEM-ul clientului. M-ar interesa partea de servicii Python: ingestie, corelare și livrarea alertelor.”
+La interviu: „Un produs de detecție pentru SAP monitorizează continuu sistemele, rulează reguli pe evenimentele lor și trimite alerte cu context în SIEM-ul clientului. Backend-ul face ingestia, corelarea și livrarea alertelor.”
 Verificare: Intervievatorul te întreabă de ce nu ajunge un SIEM generic pentru SAP. Ce răspunzi?
-Răspuns verificare: SIEM-ul generic primește logurile, dar nu știe ce înseamnă o tranzacție SAP periculoasă, un apel RFC riscant sau o schimbare critică de rol. Defend aduce regulile specifice SAP și trimite în SIEM alerte deja interpretate.
-Varianta greșită B: Antivirusul pentru stații e alt tip de produs (endpoint). Defend monitorizează aplicațiile SAP, nu laptopurile angajaților.
-Varianta greșită C: Un firewall filtrează traficul de rețea, pe când Defend analizează ce se întâmplă în interiorul aplicațiilor SAP.
-Varianta greșită D: Backup-ul și restaurarea țin de operare, nu de securitate. Defend detectează amenințări.
+Răspuns verificare: SIEM-ul generic primește logurile, dar nu știe ce înseamnă o tranzacție SAP periculoasă, un apel RFC riscant sau o schimbare critică de rol. Un produs specializat aduce regulile specifice SAP și trimite în SIEM alerte deja interpretate.
+Varianta greșită B: Antivirusul pentru stații e alt tip de produs (endpoint). Aici trebuie urmărite aplicațiile SAP, nu laptopurile angajaților.
+Varianta greșită C: Un firewall filtrează traficul de rețea, dar nu vede ce se întâmplă în interiorul aplicațiilor SAP.
+Varianta greșită D: Backup-ul și restaurarea țin de operare, nu de detecție. Un backup te ajută după atac, dar nu îți spune că are loc.
 
 ### dom-03
 Pe scurt: E o detecție cu prag (cel puțin 5 eșecuri), fereastră de timp (2 minute) și corelare (eșecuri urmate de un succes): tiparul unui brute force reușit.
@@ -79,20 +79,20 @@ Varianta greșită D: Închiderea automată ascunde și cazurile reale care seam
 
 ### dom-05
 Pe scurt: Un SIEM (Security Information and Event Management) e platforma care adună evenimentele de securitate din toată compania, le corelează și generează alerte pentru echipa SOC.
-Scop: Defend își trimite alertele în SIEM-ul clientului, deci trebuie să știi unde ajunge munca ta și cine o folosește.
+Scop: Un produs de detecție își trimite alertele în SIEM-ul clientului, deci trebuie să știi unde ajunge munca ta și cine o folosește.
 Mecanism: SIEM-ul colectează loguri din zeci de surse (firewall-uri, servere, Active Directory, aplicații), le aduce la un format comun, le păstrează și rulează peste ele reguli de corelare. Analiștii din SOC lucrează în SIEM: văd alertele, investighează și răspund.
 Pas cu pas:
 ```text
-firewall, AD, servere, Defend
+firewall, AD, servere, SAP
   -> SIEM: colectare, normalizare
   -> corelare între surse
   -> alerte pentru SOC
   -> investigație, răspuns
 ```
-Aplicare: Alertele trimise de Defend trebuie să fie ușor de consumat de SIEM: format standard (CEF, LEEF sau JSON, prin syslog), câmpuri stabile, identificatori de eveniment și context suficient pentru corelare.
-Legătură: Seamănă cu Elasticsearch plus Kibana pentru loguri, doar că specializat pe securitate: reguli de corelare, alerte și fluxuri de lucru pentru analiști. Elastic chiar apare printre SIEM-urile cu care se integrează Defend.
+Aplicare: Alertele trimise de un produs de detecție trebuie să fie ușor de consumat de SIEM: format standard (CEF, LEEF sau JSON, prin syslog), câmpuri stabile, identificatori de eveniment și context suficient pentru corelare.
+Legătură: Seamănă cu Elasticsearch plus Kibana pentru loguri, doar că specializat pe securitate: reguli de corelare, alerte și fluxuri de lucru pentru analiști.
 Limită: Un SIEM generic nu înțelege contextul SAP: vede loguri, dar nu știe ce înseamnă o tranzacție sau un RFC periculos. De aceea un produs specializat face detecția și trimite în SIEM alerte deja interpretate.
-La interviu: „Un SIEM, ca Splunk sau Microsoft Sentinel, adună și corelează evenimentele de securitate din toată compania. Defend face detecția specifică SAP și trimite în SIEM alerte curate, cu context, ca SOC-ul să le poată corela cu restul.”
+La interviu: „Un SIEM, ca Splunk sau Microsoft Sentinel, adună și corelează evenimentele de securitate din toată compania. Un produs specializat face detecția specifică SAP și trimite în SIEM alerte curate, cu context, ca SOC-ul să le poată corela cu restul.”
 Verificare: De ce contează ca alertele trimise în SIEM să aibă un format standard și câmpuri stabile?
 Răspuns verificare: Pentru că SIEM-ul le parsează și le corelează automat cu alte surse; un format care se schimbă strică regulile și dashboard-urile clientului.
 Varianta greșită B: Un firewall filtrează traficul. SIEM-ul nu blochează nimic: adună, corelează și alertează.
@@ -145,14 +145,14 @@ Varianta greșită D: Sortarea zilnică întârzie detecția cu până la o zi, 
 ### dom-08
 Pe scurt: Pre-patch protection înseamnă că detectezi încercările de a exploata o vulnerabilitate cât timp sistemul încă nu e patch-uit: înainte să existe patch sau până îl aplică clientul.
 Scop: Clienții SAP aplică patch-urile cu săptămâni sau luni de întârziere, iar în acest timp vulnerabilitatea e cunoscută și exploatabilă. Detecția acoperă exact această fereastră.
-Mecanism: Când apare o vulnerabilitate (sau chiar înainte, pentru zero-day-urile descoperite de cercetătorii Onapsis), echipa de cercetare scrie reguli care recunosc tiparul exploatării. Regulile ajung în Defend, care alertează la orice încercare de exploatare, până când clientul aplică patch-ul.
+Mecanism: Când apare o vulnerabilitate (sau chiar înainte, pentru un zero-day descoperit de cercetători), echipa de cercetare scrie reguli care recunosc tiparul exploatării. Regulile ajung în produsul de detecție, care alertează la orice încercare de exploatare, până când clientul aplică patch-ul.
 Pas cu pas:
 ```text
 vulnerabilitate descoperită
-  -> regulă de detecție în Defend
+  -> regulă de detecție nouă
 SAP publică security note-ul
 clientul: mentenanță peste 2 luni
-  -> între timp, Defend alertează
+  -> între timp, regula alertează
 patch aplicat -> fereastra se închide
 ```
 Aplicare: Pentru serviciile din spate, asta înseamnă că regulile noi trebuie livrate repede și sigur: versionate, testate pe evenimente reale (PT-04) și actualizate fără să oprești detecția.
@@ -161,6 +161,6 @@ Limită: Detecția nu repară vulnerabilitatea, doar o face vizibilă când e at
 La interviu: „Pre-patch protection înseamnă că detectăm exploatarea unei vulnerabilități înainte ca sistemul să fie patch-uit, inclusiv pentru zero-day-uri. Clienții SAP patch-uiesc greu, iar regulile de detecție acoperă fereastra până la patch.”
 Verificare: De ce nu ajunge să-i spui clientului „aplicați patch-ul imediat”?
 Răspuns verificare: Sistemele SAP sunt critice pentru business: un patch cere testare și o fereastră de mentenanță, uneori la luni distanță. Până atunci, sistemul rămâne expus, iar detecția e protecția activă.
-Varianta greșită B: Defend nu aplică patch-uri: patch-urile SAP le aplică echipele clientului, în ferestre de mentenanță planificate.
+Varianta greșită B: Un produs de detecție nu aplică patch-uri: patch-urile SAP le aplică echipele clientului, în ferestre de mentenanță planificate.
 Varianta greșită C: Nu e vorba să blochezi patch-urile, ci să protejezi sistemul până când patch-ul e aplicat.
 Varianta greșită D: Testarea patch-urilor într-un mediu izolat e o practică bună de operare, dar nu asta înseamnă pre-patch protection.

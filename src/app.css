@@ -50,6 +50,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
+  margin: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -65,7 +66,8 @@ code, pre, .mono { font-family: var(--font-mono); }
 /* ---------- shell ---------- */
 .top {
   position: sticky;
-  top: env(safe-area-inset-top, 0px);
+  top: 0;
+  padding-top: env(safe-area-inset-top, 0px); /* antetul acoperă și zona barei de stare; altfel conținutul derulat se vede deasupra lui */
   z-index: 20;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
@@ -107,16 +109,16 @@ main > * { min-width: 0; }
   padding-left: max(8px, env(safe-area-inset-left, 0px));
   padding-right: max(8px, env(safe-area-inset-right, 0px));
 }
-.tabs-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); }
+.tabs-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } /* minmax(0): altfel lățimea minimă a tab-urilor scoate „Progres” din ecran sub 388 px */
 .tab {
-  appearance: none; border: 0; background: none; cursor: pointer;
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 0;
   height: var(--tabbar-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   color: var(--muted); font: 600 11.5px/1 var(--font-body); letter-spacing: .01em;
 }
 .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current="page"] { color: var(--accent); }
 .tab[aria-current="page"] .tab-pill { background: var(--accent-soft); }
-.tab-pill { padding: 3px 14px; border-radius: 999px; display: flex; }
+.tab-pill { padding: 3px clamp(8px, 3.4vw, 14px); border-radius: 999px; display: flex; }
 
 /* ---------- typography ---------- */
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }

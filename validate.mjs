@@ -1,4 +1,5 @@
 // Loads the data files the way the page does and checks the schema.
+import fs from "node:fs";
 import { loadData, loadCode, buildExplanations, buildDesf, readDesfFiles, DESF_FE_MODULES, checkPoints, ptDone, checkCues } from "./lib.mjs";
 
 const root = new URL("./", import.meta.url);
@@ -128,6 +129,13 @@ const pts = checkPoints(P, { done: ptDone(P) });
 pts.errors.forEach(e => errors.push(e));
 if (pts.warnings.length) console.log(pts.warnings.map(w => w + " (warning)").join("\n"));
 for (const [m, r] of Object.entries(pts.report)) console.log("puncte " + m + " (" + r.points + "): fără grilă " + (r.noMcq.join(", ") || "–") + " · fără formă de producție " + (r.noProd.join(", ") || "–"));
+// Aplicația nu numește firma (hotărârea lui Alex, 25 decembrie 2026): nici în date, explicații, glosar sau desfășurări, nici în interfață. Cheile de stocare `onapsis-…` rămân (altfel s-ar pierde datele).
+{
+  const strip = t => t.replace(/onapsis-[a-z]+(-[a-z0-9]+)*|pregatire-onapsis/g, "");
+  const texts = { "date": JSON.stringify(P), "explicații": JSON.stringify(ex), "desfășurări": JSON.stringify(dz) };
+  for (const f of ["src/shell.html", "src/app.js", "src/jarvis.js", "src/ask.js", "build.mjs"]) texts[f] = fs.readFileSync(new URL(f, root), "utf8");
+  for (const [name, t] of Object.entries(texts)) for (const m of strip(t).matchAll(/.{0,40}onapsis.{0,40}/gi)) errors.push("numele firmei în " + name + ": " + m[0]);
+}
 // Indiciile de formă (`.scratch/grile-fara-tipar/`): lungimea variantelor și cuvintele absolute.
 const cues = checkCues(P);
 cues.errors.forEach(e => errors.push(e));

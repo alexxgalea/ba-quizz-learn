@@ -24,7 +24,7 @@ async def main():
         st, ct, body = get("manifest.webmanifest")
         m = json.loads(body)
         sizes = {i["sizes"] for i in m.get("icons", [])}
-        check("the manifest names the app, opens standalone and has 192 and 512 icons", st == 200 and m["name"] and m["short_name"] and m["display"] == "standalone" and m["start_url"] == "./" and {"192x192", "512x512"} <= sizes and m["theme_color"] and m["lang"] == "ro", m)
+        check("the manifest names the app, opens standalone and has 192 and 512 icons", st == 200 and m["name"] == m["short_name"] == "Apprep" and m["display"] == "standalone" and m["start_url"] == "./" and {"192x192", "512x512"} <= sizes and m["theme_color"] and m["lang"] == "ro", m)
         for icon in m["icons"]:
             st, ct, body = get(icon["src"])
             w = int.from_bytes(body[16:20], "big")
