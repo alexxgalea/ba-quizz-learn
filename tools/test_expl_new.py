@@ -18,7 +18,7 @@ async def goto_q(pg, target, mod):
     await tab(pg, 'quiz')
     await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
     for _ in range(40):
-        if (await pg.inner_text('.chip.acc')).strip() == target: return True
+        if (await pg.inner_text('.q-id')).strip() == target: return True
         await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(30)
     return False
 
@@ -28,6 +28,9 @@ async def pick(pg, qid, oi):
         return [...document.querySelectorAll('.opt')].findIndex(b => b.querySelector('span:nth-child(2)').textContent.trim() === q.o[oi].replace(/`/g, '').trim()
             || b.textContent.includes(q.o[oi].replace(/`/g, '').slice(0, 25))); }""", [qid, oi])
     await pg.click(f'.opt >> nth={pos}'); await pg.wait_for_timeout(500)
+
+async def more(pg):
+    await pg.click('[data-a="xp-more"]'); await pg.wait_for_timeout(100)
 
 async def heads(pg):
     return await pg.evaluate("[...document.querySelectorAll('#fb .xp-h')].map(e => e.textContent)")
@@ -50,13 +53,15 @@ async def run(p, scheme):
     for qid, mod, wrong in (("oop-04", "oop", 1), ("aio-08", "asyncio", 1)):
         check(tag + qid + " found", await goto_q(pg, qid.upper(), mod))
         await pick(pg, qid, wrong)
+        check(tag + qid + " before 'Pe larg': only the chosen variant", len(await heads(pg)) == 1 and (await heads(pg))[0].startswith("De ce nu „"), await heads(pg))
+        await more(pg)
         h = await heads(pg)
         # ordinea secțiunilor: toate cele din forma nouă, în ordinea din spec (fără benzile glosarului)
         idx = [next((i for i, t in enumerate(h) if t.startswith(n)), -1) for n in NEW_ORDER if n != "Verifică-te"]
         check(tag + qid + " section order", all(i >= 0 for i in idx) and idx == sorted(idx), h)
         first = await pg.evaluate("[...document.querySelectorAll('#fb .xp > *')].slice(0, 2).map(e => e.className)")
         check(tag + qid + " lead, then the chosen variant", first[0] == "xp-lead" and "warn" in first[1], first)
-        check(tag + qid + " no gloss bands, no old 'xp-more'", await pg.evaluate("!document.querySelector('#fb .gs-band') && !document.querySelector('[data-a=xp-more]')"))
+        check(tag + qid + " no gloss bands, 'Pe larg' gone once opened", await pg.evaluate("!document.querySelector('#fb .gs-band') && !document.querySelector('[data-a=xp-more]')"))
         lists = await pg.evaluate("({ voc: document.querySelectorAll('#fb .gs-voc > div').length, steps: document.querySelectorAll('#fb .gs-steps > li').length, an: !!document.querySelector('#fb .xp-sec.gs-an') })")
         check(tag + qid + " words, numbered steps, analogy", lists["voc"] >= 4 and lists["steps"] >= 4 and lists["an"], lists)
         # strâns până la atingere: Cum o spui și răspunsul de la Verifică-te
@@ -78,17 +83,17 @@ async def run(p, scheme):
         await pg.click('[data-a="close-result"]'); await pg.wait_for_timeout(100)
 
     # răspuns corect pe oop-04
-    await goto_q(pg, "OOP-04", "oop"); await pick(pg, "oop-04", 0)
+    await goto_q(pg, "OOP-04", "oop"); await pick(pg, "oop-04", 0); await more(pg)
     h = await heads(pg)
     check(tag + "correct answer: no chosen-variant block, all others explained", not any(t.startswith("De ce nu „") for t in h) and "De ce nu celelalte variante" in h and h[0] == "Problema", h)
     await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(150)
     await pg.click('[data-a="close-result"]'); await pg.wait_for_timeout(100)
 
-    # explicația veche (py-01) rămâne cum era: Arată-mi concret, De ce nu, Cum o spui (ex-La interviu)
+    # explicația veche (py-01) are aceleași două trepte: ideea și varianta aleasă, apoi „Pe larg”
     check(tag + "py-01 found", await goto_q(pg, "PY-01", "python"))
     await pick(pg, "py-01", 1)
     old = await pg.evaluate("({ more: !!document.querySelector('[data-a=xp-more]'), heads: [...document.querySelectorAll('#fb .xp-h')].map(e => e.textContent), bands: !!document.querySelector('#fb .gs-band') })")
-    check(tag + "old form: 'Arată-mi concret', De ce nu, no bands", old["more"] and any(t.startswith("De ce nu „") for t in old["heads"]) and not old["bands"], old)
+    check(tag + "old form: 'Pe larg', De ce nu, no bands", old["more"] and any(t.startswith("De ce nu „") for t in old["heads"]) and not old["bands"], old)
     await pg.click('[data-a="xp-more"]'); await pg.wait_for_timeout(120)
     btn = await pg.evaluate("(document.querySelector('[data-a=xp-intv]') || {}).textContent")
     check(tag + "old form: button says 'Cum o spui'", btn == "Cum o spui", btn)

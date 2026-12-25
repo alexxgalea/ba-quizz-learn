@@ -99,7 +99,7 @@ async def main():
         # 2) no key: card shows the plain flow and a pointer to settings
         await tab(pg, 'oral')
         await pg.click('[data-a="oral"][data-f="smart"]'); await pg.wait_for_timeout(100)
-        check("no key: no AI button, plain reveal stays primary", await pg.locator('[data-a="oral-ai"]').count() == 0 and await pg.locator('[data-a="oral-reveal"].primary').count() == 1)
+        check("no key: no AI button, plain reveal stays primary", await pg.locator('[data-a="oral-ai"]').count() == 0 and await pg.locator('[data-a="oral-reveal"].cta').count() == 1)
         check("no key: pointer to Setări", await pg.locator('.card [data-a="tab"][data-tab="set"]').count() == 1)
         check("answer box and mic button present", await pg.locator('#ans-t').count() == 1 and await pg.locator('#mic-b').count() == 1)
 
@@ -122,7 +122,7 @@ async def main():
         # 4) with key: verify an answer, points get pre-ticked
         await tab(pg, 'oral'); await pg.wait_for_timeout(100)
         check("run survives tab switch", await pg.locator('#ans-t').count() == 1)
-        check("with key: AI button is primary, reveal becomes secondary", await pg.locator('[data-a="oral-ai"].primary').count() == 1 and await pg.locator('[data-a="oral-reveal"].primary').count() == 0)
+        check("with key: AI button is primary, reveal becomes secondary", await pg.locator('[data-a="oral-ai"].cta').count() == 1 and await pg.locator('[data-a="oral-reveal"].cta').count() == 0)
         await pg.fill('#ans-t', "scurt"); await pg.click('[data-a="oral-ai"]'); await pg.wait_for_timeout(150)
         check("too-short answer sends nothing", len(reqs) == 1)   # only the connection test so far
         answer = "GIL-ul lasă un singur thread să execute bytecode, deci pentru CPU-bound folosesc procese."

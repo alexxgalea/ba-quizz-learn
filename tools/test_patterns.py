@@ -45,7 +45,7 @@ async def main():
                 run = await pg.evaluate("(() => { const s = window.__prep.state(); return null; })()")
                 q = await pg.inner_text('.icard-q')
                 ids = await pg.evaluate("window.PREP.oral.filter(c => c.id.startsWith('o-pat-')).map(c => c.q.replace(/`/g, ''))")
-                check("practice: an oral run over the 5 pattern cards, interviewer offered", len(ids) == 5 and any(q.replace("\n", " ").strip() == x for x in ids) and "1/5" in await pg.inner_text('.eyebrow') and await pg.locator('[data-a="iv-start"]').count() == 1, q)
+                check("practice: an oral run over the 5 pattern cards, interviewer offered", len(ids) == 5 and any(q.replace("\n", " ").strip() == x for x in ids) and "1/5" in await pg.inner_text('.run-h') and await pg.locator('[data-a="iv-start"]').count() == 1, q)
                 await tab(pg, 'study'); await pg.wait_for_timeout(50)
                 await pg.click('button[data-a="seg"][data-seg="sheets"]'); await pg.wait_for_timeout(50)
                 await pg.click('details.sheet[data-m="asyncio"] > summary'); await pg.wait_for_timeout(100)

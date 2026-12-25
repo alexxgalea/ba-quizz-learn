@@ -40,7 +40,7 @@ async def goto_q(pg, target, mod):
     await tab(pg, 'quiz')
     await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
     for _ in range(40):
-        if (await pg.inner_text('.chip.acc')).strip() == target: return True
+        if (await pg.inner_text('.q-id')).strip() == target: return True
         await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(30)
     return False
 
@@ -54,6 +54,7 @@ async def leave(pg):
     await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(150)
     await pg.click('[data-a="close-result"]'); await pg.wait_for_timeout(100)
 
+async def more(pg): await pg.click('[data-a="xp-more"]'); await pg.wait_for_timeout(100)
 async def heads(pg): return await pg.evaluate("[...document.querySelectorAll('#fb .xp-h')].map(e => e.textContent)")
 async def wide(pg):
     return await pg.evaluate("""() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -87,7 +88,7 @@ async def run(p, scheme, with_lot, retired):
     check(tag + new_id + " apare în quiz-ul modulului", await goto_q(pg, new_id.upper(), "django"))
     code = await pg.evaluate("document.querySelector('pre.code, .code') && document.querySelector('pre.code, .code').textContent")
     check(tag + "grila nouă își arată codul și contextul", code and "Order.objects.filter" in code and "QuerySet leneș" in await pg.inner_text("#main"), code)
-    await pick(pg, new_id, 1)
+    await pick(pg, new_id, 1); await more(pg)
     h = await heads(pg); txt = await pg.inner_text("#fb")
     check(tag + "explicația grilei noi e în forma nouă, cu varianta aleasă prima", h[0].startswith("De ce nu „") and NEW_PROBLEM in txt and h.index("Problema") == 1, h)
     first = await pg.evaluate("[...document.querySelectorAll('#fb .xp > *')].slice(0, 2).map(e => e.className)")
@@ -99,9 +100,9 @@ async def run(p, scheme, with_lot, retired):
     await leave(pg)
 
     check(tag + "dj-01 apare în quiz", await goto_q(pg, "DJ-01", "django"))
-    await pick(pg, "dj-01", 1)
+    await pick(pg, "dj-01", 1); await more(pg)
     h = await heads(pg); txt = await pg.inner_text("#fb")
-    check(tag + "dj-01 are explicația rescrisă (forma nouă), nu cea veche", "Problema" in h and REWRITE_PROBLEM in txt and OLD_SCURT not in txt and not await pg.query_selector('[data-a="xp-more"]'), h)
+    check(tag + "dj-01 are explicația rescrisă (forma nouă), nu cea veche", "Problema" in h and REWRITE_PROBLEM in txt and OLD_SCURT not in txt, h)
     lot_of = await pg.evaluate("window.PREP.expl['dj-01'].lot")
     check(tag + "rescrierea poartă lotul", lot_of == LOT_DATE, lot_of)
     w = await wide(pg)
@@ -110,8 +111,8 @@ async def run(p, scheme, with_lot, retired):
     await leave(pg)
     # o grilă din modul care nu e în lot rămâne cu explicația ei veche
     check(tag + "dj-02 (fără rescriere) rămâne cu explicația veche", await goto_q(pg, "DJ-02", "django"))
-    await pick(pg, "dj-02", 1)
-    check(tag + "dj-02: forma veche (Arată-mi concret)", bool(await pg.query_selector('[data-a="xp-more"]')))
+    await pick(pg, "dj-02", 1); await more(pg)
+    h = await heads(pg); check(tag + "dj-02: forma veche", "Cum funcționează" in h and "Problema" not in h, h)
     await leave(pg)
     state = await pg.evaluate("window.__prep.state()")
     check(tag + "progresul pe grila nouă și pe cea rescrisă e în stare", new_id in state["q"] and "dj-01" in state["q"] and state["q"][new_id]["n"] >= 1 and state["q"]["dj-01"]["n"] >= 1, list(state["q"]))
@@ -136,9 +137,9 @@ async def run(p, scheme, with_lot, retired):
         if "Ceva n-a mers" in txt or "NaN" in txt or "undefined" in txt: bad.append(t)
     check(tag + "toate tab-urile se desenează cu progresul rămas (fără NaN / undefined)", not bad, bad)
     check(tag + "dj-01 la reluare: explicația veche, cu progresul păstrat", await goto_q(pg, "DJ-01", "django"))
-    await pick(pg, "dj-01", 1)
+    await pick(pg, "dj-01", 1); await more(pg)
     h = await heads(pg); txt = await pg.inner_text("#fb")
-    check(tag + "după retragere dj-01 arată forma veche", bool(await pg.query_selector('[data-a="xp-more"]')) and "Problema" not in h and REWRITE_PROBLEM not in txt, h)
+    check(tag + "după retragere dj-01 arată forma veche", "Cum funcționează" in h and "Problema" not in h and REWRITE_PROBLEM not in txt, h)
     w = await wide(pg)
     check(tag + "după retragere: fără depășire la 360 px", w["doc"] <= 0 and not w["pre"], w)
     await leave(pg)

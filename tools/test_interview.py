@@ -108,7 +108,7 @@ async def main():
         # 1) full dialog: two follow-ups, then the verdict without another question; 1 / 0.5 scoring; memory saved
         await fresh(pg)
         card = await start_gil(pg); n = card["n"]
-        check("with sample: the interviewer button is primary, the direct check secondary", await pg.locator('[data-a="iv-start"].primary').count() == 1 and await pg.locator('[data-a="oral-ai"].primary').count() == 0 and "direct" in await pg.inner_text('[data-a="oral-ai"]'))
+        check("with sample: the interviewer button is primary, the direct check secondary", await pg.locator('[data-a="iv-start"].cta').count() == 1 and await pg.locator('[data-a="oral-ai"].cta').count() == 0 and "direct" in await pg.inner_text('[data-a="oral-ai"]'))
         await pg.screenshot(path=str(SHOTS / "iv1-ask.png"))
         await pg.fill('#ans-t', "scurt"); await pg.click('[data-a="iv-start"]'); await pg.wait_for_timeout(150)
         check("too-short answer starts nothing", len(await calls(pg)) == 0 and await pg.locator('#ans-t').count() == 1)
@@ -273,7 +273,7 @@ async def main():
         await queue(pg, "turn", ["HANG"])
         await answer_and_start(pg); await pg.wait_for_selector('[data-a="iv-stop"]', timeout=3000)
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(200)
-        check("quit mid-request: back to the oral home, no leftover dialog", await pg.locator('.modrow').count() > 0 and await pg.locator('.iv').count() == 0)
+        check("quit mid-request: back to the oral home, no leftover dialog", await pg.locator('[data-a="oral-mod"]').count() > 0 and await pg.locator('.iv').count() == 0)
 
         # 5b) technical mock: 7 fixed slots (threading/asyncio, OOP, testing/generators, FastAPI, frontend, snippet, design), persona adapts, no model between cards
         await fresh(pg)
@@ -290,7 +290,7 @@ async def main():
         check("oral home offers the technical simulated interview", await pg.locator('[data-a="iv-mock"]').count() == 1 and "Interviu tehnic simulat" in await pg.inner_text('[data-a="iv-mock"]'))
         await pg.screenshot(path=str(SHOTS / "iv8-home.png"), full_page=True)
         await pg.click('[data-a="iv-mock"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
-        check("starts at 1/7 with the greeting", "1/7" in await pg.text_content('.eyebrow') and "Bună!" in await pg.inner_text('.iv-m.int') and "Interviu tehnic simulat" in await pg.text_content('.eyebrow'))
+        check("starts at 1/7 with the greeting", "1/7" in await pg.text_content('.run-h') and "Bună!" in await pg.inner_text('.iv-m.int') and "Interviu tehnic simulat" in await pg.text_content('.run-h'))
         check("mock ask phase: only the interviewer button (no timer, no direct check, no reveal)", await pg.locator('[data-a="iv-start"]').count() == 1 and await pg.locator('[data-a="oral-ai"], [data-a="oral-reveal"], [data-a="oral-timer"]').count() == 0)
         await pg.screenshot(path=str(SHOTS / "iv9-mock-ask.png"))
         for i in range(7):
@@ -353,7 +353,7 @@ async def main():
         check("plan: oral task recommends the interviewer, morning has a 2-card warm-up", "intervievatorului" in P["oral"] and P["m"] and P["m"]["go"] == {"t": "ivmock", "n": 2} and P["m"]["min"] == 10, P)
         await tab(pg, 'plan'); await pg.wait_for_timeout(100)
         await pg.evaluate("document.querySelector('[data-a=\"go\"][data-id$=\"-m-iv\"]').click()"); await pg.wait_for_selector('#ans-t', timeout=3000)
-        check("warm-up task opens a 2-card interview", "1/2" in await pg.text_content('.eyebrow') and "Interviu simulat" in await pg.text_content('.eyebrow'))
+        check("warm-up task opens a 2-card interview", "1/2" in await pg.text_content('.run-h') and "Interviu simulat" in await pg.text_content('.run-h'))
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(100)
 
         # 6) dark theme shots of the dialog and the review
@@ -378,7 +378,7 @@ async def main():
         await pg2.route("**/fonts.*", lambda r: r.abort())
         await pg2.goto(PAGE); await pg2.wait_for_timeout(400)
         await tab(pg2, 'oral'); await pg2.click('[data-a="oral-mod"][data-m="gil"]'); await pg2.wait_for_selector('#ans-t')
-        check("no sample: no interviewer button, plain reveal stays primary", await pg2.locator('[data-a="iv-start"]').count() == 0 and "Răspunde intervievatorului" not in await pg2.inner_text('main') and await pg2.locator('[data-a="oral-reveal"].primary').count() == 1)
+        check("no sample: no interviewer button, plain reveal stays primary", await pg2.locator('[data-a="iv-start"]').count() == 0 and "Răspunde intervievatorului" not in await pg2.inner_text('main') and await pg2.locator('[data-a="oral-reveal"].cta').count() == 1)
         await tab(pg2, 'study'); await tab(pg2, 'oral'); await pg2.wait_for_timeout(100)
         await pg2.click('[data-a="quit"]'); await pg2.click('[data-a="quit"]'); await pg2.wait_for_timeout(100)
         check("no sample: no simulated-interview mode on the oral home", await pg2.locator('[data-a="iv-mock"]').count() == 0)

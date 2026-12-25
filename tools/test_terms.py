@@ -14,7 +14,7 @@ async def main():
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
         await tab(pg, 'quiz'); await pg.click('[data-a="mcq-mod"][data-m="gil"]'); await pg.wait_for_timeout(100)
         for _ in range(20):
-            if (await pg.inner_text('.chip.acc')).strip() == "GIL-03": break
+            if (await pg.inner_text('.q-id')).strip() == "GIL-03": break
             await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)
         ctx_terms = await pg.evaluate("[...document.querySelectorAll('.ctx .term')].map(e => e.textContent)")
         print("context terms before answer:", ctx_terms)

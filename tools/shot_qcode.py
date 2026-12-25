@@ -18,7 +18,7 @@ async def main():
         await tab(pg, 'quiz')
         await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
         for _ in range(25):
-            if (await pg.inner_text('.chip.acc')).strip() == target: break
+            if (await pg.inner_text('.q-id')).strip() == target: break
             await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)
         el = await pg.query_selector('pre.code')
         await el.screenshot(path=str(SHOTS / f"qcode-{target.lower()}.png"))
