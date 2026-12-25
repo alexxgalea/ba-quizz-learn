@@ -20,6 +20,7 @@ Structura A din `prototype.html` (`prototip.md`): următorul pas domină ecranul
 6. **Grila:** după răspuns se văd ideea principală și explicația variantei alese; restul stă sub „Pe larg”. „Mai departe” e fix jos. Textele explicațiilor nu se schimbă.
 7. **Livrare pe bucăți:** fiecare tichet e un PR pe care Alex îl vede pe telefon înaintea următorului.
 8. **Numele:** Apprep. Repo-ul, adresa și cheile de stocare rămân (altfel s-ar pierde datele).
+9. **Fără numele firmei:** aplicația nu numește firma sau produsele ei; `validate.mjs` păzește regula. Făcut în tichetul 01.
 
 ## Reguli de interfață
 

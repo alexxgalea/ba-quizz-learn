@@ -100,7 +100,7 @@ async def main():
         check("synced", await wait_status(A, "La zi."), await status(A))
         name, path = await export_file(A, tmp, "a.json")
         raw = path.read_text(encoding="utf-8"); doc = json.loads(raw)
-        check("the download is a dated .json file", name.startswith("jurnal-onapsis-") and name.endswith(".json"), name)
+        check("the download is a dated .json file", name.startswith("jurnal-apprep-") and name.endswith(".json"), name)
         check("format, version, device ids and count", doc["format"] == "ba-journal" and doc["version"] == 1 and doc["count"] == len(doc["events"]) == 4 and doc["device"] and doc["device"] in doc["devices"], {k: doc[k] for k in ("format", "version", "count", "device", "devices")})
         check("it holds Alex's own text", any(e.get("text") == TEXT for e in doc["events"]))
         check("it never holds the server secret or address", SECRET not in raw and URL not in raw and "fake.test" not in raw)

@@ -1,4 +1,4 @@
-<!-- Desfășurările fișei `behav` (5 puncte). Format și reguli: lib.mjs (checkDesf), .scratch/desfasurari/spec.md. Faptele: research/interview-facts.md, secțiunea 40. Conținutul vine doar din fișă, din Studiu → Comportamental (P.extra.behav) și din cardurile o-beh-1…5; ce ține de Onapsis e verificat pe onapsis.com. Fără C++ și fără cod: exemplele sunt răspunsuri-model în blocuri `text`, cu cifrele reale lăsate în paranteze pătrate pentru Alex. -->
+<!-- Desfășurările fișei `behav` (5 puncte). Format și reguli: lib.mjs (checkDesf), .scratch/desfasurari/spec.md. Faptele: research/interview-facts.md, secțiunea 40. Conținutul vine doar din fișă, din Studiu → Comportamental (P.extra.behav) și din cardurile o-beh-1…5. Fără C++ și fără cod: exemplele sunt răspunsuri-model în blocuri `text`, cu cifrele reale lăsate în paranteze pătrate pentru Alex. -->
 
 ### harta
 Problema: Ți se spune „Spune-mi câte ceva despre tine” sau „Povestește-mi un incident”. Dacă improvizezi, pierzi firul, povestești ce a făcut echipa și uiți rezultatul. Modulul răspunde la patru întrebări: cum te prezinți în 90 de secunde, cum spui o poveste, ce povești ai gata și cum răspunzi când nu ai folosit o tehnologie sau când ți se dă cuvântul la final.
@@ -10,7 +10,7 @@ Grupuri:
 
 ### 1
 Problema: La „Spune-mi câte ceva despre tine” începi cu liceul, treci prin fiecare job și după patru minute n-ai ajuns la ce faci acum.
-Ideea: Pitch-ul de 90 de secunde are trei părți, în ordinea asta: prezent, trecut, de ce rolul ăsta. Prezentul spune ce construiești și cu ce stack. Trecutul alege două-trei realizări, nu tot CV-ul. Ultima parte leagă ce ai făcut de ce construiește Onapsis: detecție de amenințări pentru sisteme SAP. Îl repeți cu voce tare până sună natural, nu recitat.
+Ideea: Pitch-ul de 90 de secunde are trei părți, în ordinea asta: prezent, trecut, de ce rolul ăsta. Prezentul spune ce construiești și cu ce stack. Trecutul alege două-trei realizări, nu tot CV-ul. Ultima parte leagă ce ai făcut de ce construiește echipa, de exemplu detecție de amenințări pentru sisteme SAP. Îl repeți cu voce tare până sună natural, nu recitat.
 Exemplu:
 ```text
 Prezent: full-stack, platformă
@@ -68,7 +68,7 @@ trece pe server: N+1, limite
 de adâncime. Aș începe cu
 Strawberry pe FastAPI.
 ```
-Legătură: harta „Stack-ul Onapsis ↔ experiența ta” din Studiu → Comportamental și GQL-03.
+Legătură: harta „Stack-ul de lucru ↔ experiența ta” din Studiu → Comportamental și GQL-03.
 
 ### 5
 Problema: La final auzi „Aveți întrebări pentru noi?” și răspunzi „Nu, mi-ați spus tot.” Interviul se termină fără să fi arătat ce te interesează la rol.
@@ -77,7 +77,7 @@ Exemplu:
 ```text
 1. Cum ajunge o detecție nouă
    de la cercetare la client?
-2. Unde rulează Defend: la
+2. Unde rulează produsul: la
    client sau în cloud? Cum
    testați?
 3. Cum arată succesul în rol

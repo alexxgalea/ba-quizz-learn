@@ -227,7 +227,7 @@ error budget: 0,1% ≈ 43 min pe lună
 buget consumat -> prioritate: stabilitate
 ```
 Aplicare: Alegi SLO-uri pentru câteva drumuri critice (ingestia evenimentelor, livrarea alertelor), pui alerte pe ritmul în care se consumă error budget-ul (burn rate) și folosești bugetul la decizii de prioritizare.
-Legătură: Pentru un produs ca Defend, un SLO natural ar fi pe latența de la eveniment la alertă: de exemplu, 99% din alerte livrate în SIEM în mai puțin de 2 minute.
+Legătură: Pentru un produs de detecție, un SLO natural ar fi pe latența de la eveniment la alertă: de exemplu, 99% din alerte livrate în SIEM în mai puțin de 2 minute.
 Limită: Un SLO prea strict (99,999%) costă enorm și blochează schimbările, iar unul prea lax nu protejează userii. Iar 100% nu e o țintă realistă.
 La interviu: „SLI e ce măsor, SLO e ținta internă, de exemplu 99,9% din request-uri sub 300 ms pe 30 de zile, iar SLA e angajamentul contractual. Error budget-ul îmi spune cât pot risca și când trebuie să prioritizez stabilitatea.”
 Verificare: Ai consumat tot error budget-ul lunii în prima săptămână. Ce înseamnă asta practic?

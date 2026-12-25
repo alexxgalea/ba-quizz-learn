@@ -12,22 +12,22 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
     { id: "pytest", code: "PT", name: "Pytest & testare", short: "Pytest", p: 1, src: "Interviu manager" },
     { id: "asgi", code: "ASGI", name: "FastAPI, WSGI/ASGI, Gunicorn, Uvicorn", short: "FastAPI/ASGI", p: 1, src: "Interviu manager" },
     { id: "design", code: "DES", name: "System design & microservicii", short: "System design", p: 1, src: "Interviu manager" },
-    { id: "sqlalchemy", code: "SQA", name: "SQLAlchemy 2.0 & Alembic", short: "SQLAlchemy", p: 2, src: "Onapsis" },
-    { id: "postgres", code: "PG", name: "PostgreSQL în producție", short: "PostgreSQL", p: 2, src: "Onapsis" },
-    { id: "celery", code: "CEL", name: "Celery", short: "Celery", p: 2, src: "Lateral + Onapsis" },
+    { id: "sqlalchemy", code: "SQA", name: "SQLAlchemy 2.0 & Alembic", short: "SQLAlchemy", p: 2, src: "Stack-ul de lucru" },
+    { id: "postgres", code: "PG", name: "PostgreSQL în producție", short: "PostgreSQL", p: 2, src: "Stack-ul de lucru" },
+    { id: "celery", code: "CEL", name: "Celery", short: "Celery", p: 2, src: "Lateral + stack-ul de lucru" },
     { id: "index", code: "IDX", name: "Indexuri în baze de date", short: "Indexuri", p: 2, src: "Lacună Lateral" },
     { id: "runtime", code: "RT", name: "Cum rulează Python", short: "Runtime Python", p: 2, src: "Lacună Lateral" },
-    { id: "security", code: "SEC", name: "Securitate în backend (AppSec)", short: "Securitate", p: 2, src: "Onapsis" },
-    { id: "rabbitmq", code: "RMQ", name: "RabbitMQ & mesagerie", short: "RabbitMQ", p: 3, src: "Onapsis" },
-    { id: "redis", code: "RD", name: "Redis", short: "Redis", p: 3, src: "Onapsis" },
-    { id: "docker", code: "DK", name: "Docker & orchestrare", short: "Docker", p: 3, src: "Onapsis" },
-    { id: "domain", code: "DOM", name: "Onapsis, SAP & detecție", short: "Domeniu Onapsis", p: 3, src: "Onapsis" },
-    { id: "perf", code: "PF", name: "Performanță & pipeline-uri de date", short: "Performanță", p: 3, src: "Onapsis" },
-    { id: "ops", code: "OBS", name: "Observabilitate & GitLab CI", short: "Observabilitate", p: 3, src: "Onapsis" },
-    { id: "linux", code: "LX", name: "Linux pentru backend", short: "Linux", p: 3, src: "Onapsis" },
-    { id: "behav", code: "BEH", name: "Comportamental: pitch, motivație, povești", short: "Comportamental", p: 3, src: "Onapsis" },
+    { id: "security", code: "SEC", name: "Securitate în backend (AppSec)", short: "Securitate", p: 2, src: "Stack-ul de lucru" },
+    { id: "rabbitmq", code: "RMQ", name: "RabbitMQ & mesagerie", short: "RabbitMQ", p: 3, src: "Stack-ul de lucru" },
+    { id: "redis", code: "RD", name: "Redis", short: "Redis", p: 3, src: "Stack-ul de lucru" },
+    { id: "docker", code: "DK", name: "Docker & orchestrare", short: "Docker", p: 3, src: "Stack-ul de lucru" },
+    { id: "domain", code: "DOM", name: "Securitate SAP & detecție", short: "SAP & detecție", p: 3, src: "Stack-ul de lucru" },
+    { id: "perf", code: "PF", name: "Performanță & pipeline-uri de date", short: "Performanță", p: 3, src: "Stack-ul de lucru" },
+    { id: "ops", code: "OBS", name: "Observabilitate & GitLab CI", short: "Observabilitate", p: 3, src: "Stack-ul de lucru" },
+    { id: "linux", code: "LX", name: "Linux pentru backend", short: "Linux", p: 3, src: "Stack-ul de lucru" },
+    { id: "behav", code: "BEH", name: "Comportamental: pitch, motivație, povești", short: "Comportamental", p: 3, src: "Stack-ul de lucru" },
     { id: "dbmodels", code: "DBM", name: "Relațional vs nerelațional", short: "SQL vs NoSQL", p: 4, src: "Lacună Lateral" },
-    { id: "aws", code: "AWS", name: "AWS esențial", short: "AWS", p: 4, src: "Onapsis" },
+    { id: "aws", code: "AWS", name: "AWS esențial", short: "AWS", p: 4, src: "Stack-ul de lucru" },
     { id: "graphql", code: "GQL", name: "GraphQL", short: "GraphQL", p: 3, src: "Anunț" },
     { id: "django", code: "DJ", name: "Django ORM → SQLAlchemy", short: "Django ORM", p: 4, src: "Experiența ta" },
     { id: "frontend", code: "FE", name: "React & TypeScript", short: "React/TS", p: 1, src: "Anunț + panel FE", fe: true }
@@ -277,16 +277,16 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
       ]
     },
     domain: {
-      lead: "Onapsis securizează aplicațiile pe care rulează companiile mari (SAP, Oracle), unde un SIEM generic nu înțelege contextul.",
+      lead: "Companiile mari își țin procesele de bază în aplicații ca SAP și Oracle, iar un SIEM generic nu înțelege contextul lor.",
       points: [
-        "Onapsis: securitate pentru aplicații business-critical. Onapsis Research Labs a descoperit și ajutat la remedierea a peste 1.000 de vulnerabilități zero-day în aplicații de business.",
-        "Zonele de produs pe care lucrează inginerii: Threat Detection & Response, Vulnerability Management, Compliance Automation.",
-        "Defend = monitorizare continuă și detecție pentru SAP: un sistem de avertizare timpurie pentru schimbări neautorizate, abuz sau atacuri.",
-        "Defend: peste 2.600 de reguli de detecție (după pagina produsului), inclusiv zero-day, pe ABAP, Java, HANA, SAProuter, plus cloud (RISE, BTP); scoruri de anomalie și analiză de comportament.",
+        "Aplicațiile business-critical (SAP, Oracle) țin facturile, salariile și stocurile unei companii. Se apără la nivel de aplicație: firewall-ul și antivirusul nu văd ce se întâmplă în ele.",
+        "Trei nevoi diferite: detecție și răspuns (un atac în desfășurare), managementul vulnerabilităților (breșe deschise), compliance (dovezi pentru audit).",
+        "Monitorizarea continuă a unui sistem SAP e un sistem de avertizare timpurie pentru schimbări neautorizate, abuz sau atacuri.",
+        "O regulă de detecție e o condiție pe evenimente. Regulile rulează peste ABAP, Java, HANA, SAProuter și cloud (RISE, BTP); lângă ele stau scorurile de anomalie și analiza de comportament.",
         "Alertele SAP ajung în SIEM-ul clientului (SOC). „Pre-patch protection” = monitorizezi exploatarea unei vulnerabilități înainte să aplici patch-ul.",
-        "Platforma e „SAP-endorsed”; după onapsis.com, Control e „the only SAP-endorsed automated SAP application security testing software”. Vulnerabilități celebre raportate de Onapsis: RECON (2020) și ICMAD (2022).",
-        "Actual (sept. 2026): OVERPASS, CVE-2026-44756, vulnerabilitate CVSS 10 în kernelul SAP, exploatabilă de la distanță fără autentificare, descoperită de Onapsis Research Labs; Defend detecta încercările de exploatare înainte de patch. Exemplul tău pentru „pre-patch protection”.",
-        "Platforma de azi: Assess (vulnerabilități), Defend (detecție), Control (cod și transporturi), Security Advisor (ghidare cu AI), iar peste ele „Agentic AI Fabric”. Anunțul cere explicit AI în livrare: Cursor, Copilot, Claude Code, LLM APIs.",
+        "Vulnerabilități SAP celebre: RECON (CVE-2020-6287, iulie 2020) și ICMAD (CVE-2022-22536, februarie 2022), amândouă cu CVSS 10.",
+        "Exemplu din septembrie 2026: OVERPASS, CVE-2026-44756, vulnerabilitate CVSS 10 în kernelul SAP, exploatabilă de la distanță fără autentificare. Arată de ce contează „pre-patch protection”.",
+        "AI în livrare: Cursor, GitHub Copilot, Claude Code și LLM APIs scriu mai repede, dar ce au scris verifici tu, prin teste, review și surse.",
         "SAP = ERP: finanțe, supply chain, HR. ABAP e limbajul SAP; S/4HANA e generația curentă.",
         "Vocabular SOC: SIEM, IoC, MITRE ATT&CK, false positive, alert fatigue, MTTD/MTTR.",
         "Inginerie: ingestie de loguri → normalizare → reguli → alerte → integrare SIEM; ordine per sistem, idempotență, multi-tenant, reguli testate pe loguri reale anonimizate."
@@ -298,7 +298,7 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
       points: [
         "Pitch de 90 s: prezent → trecut → de ce rolul ăsta. Textul complet e în Studiu → Comportamental.",
         "STAR: Situație, Task, Acțiune (ce ai făcut tu, cu verbe la persoana I), Rezultat (cu un număr, dacă există).",
-        "Poveștile tale cele mai potrivite pentru Onapsis: incidentul Swarm, analiza de injecție în Elasticsearch, dashboard builder-ul, integrarea Milestone.",
+        "Poveștile tale cele mai potrivite: incidentul Swarm, analiza de injecție în Elasticsearch, dashboard builder-ul, integrarea Milestone.",
         "Pentru o tehnologie din stack pe care n-ai folosit-o: punte onestă către ce ai folosit și ce diferă.",
         "Încheie cu 2–3 întrebări pentru ei; arată că te interesează cum se construiește detecția."
       ]
@@ -400,7 +400,7 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
   // ---------- interviu & plan ----------
   // Planul pe zile se generează în aplicație (app.js: genPlan) din data interviului, orele pe seară și progres.
   // Data și orele se pot schimba din Progres › Interviul; valorile de aici sunt cele implicite.
-  P.cfg = { interview: "2026-11-10", hours: 2.5, company: "Onapsis", role: "SDET III – Python & JavaScript · Onapsis" };
+  P.cfg = { interview: "2026-11-10", hours: 2.5, role: "SDET III – Python & JavaScript" };
   // go: { t: "diag" | "smart" | "mock" | "mistakes" | "due" | "open" | "mcq" (m | ms) | "sheet" (m) | "oral" (ms | due) | "ivmock" (n carduri; fără `sample` cade pe oral due) | "kata" (id) | "study" (tab) }
   P.planTpl = {
     // dimineața interviului: încălzire, nimic nou
@@ -485,7 +485,7 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
     pitch: {
       h: "Pitch: „Spune-mi câte ceva despre tine” (~90 s)",
       note: "Prezent → trecut → de ce rolul ăsta. Adaptează-l cu vocea ta și verifică statusul lucrării înainte de interviu.",
-      text: "Sunt full-stack engineer, cu peste trei ani de experiență, și lucrez la un institut de tehnologii avansate pe sisteme de producție, nu pe prototipuri de cercetare. Proiectul meu principal e o platformă de video analytics: backend în Django REST Framework, Elasticsearch pentru căutare și agregări, Keycloak pentru controlul accesului pe roluri, frontend în React, totul pe Docker Swarm. Am dus de la cap la coadă mai multe bucăți: un dashboard builder care transformă configurații salvate în agregări Elasticsearch, integrarea cu identity provider-ul unui sistem extern de management video și readucerea clusterului Swarm după ce își pierduse quorum-ul. Pe cont propriu am construit o platformă de management pentru studiouri de sport, cu Django, Celery și Redis. Am un master în inteligență artificială și o lucrare, ca unic autor, despre tracking cu SAM2. La Onapsis mă atrage combinația dintre backend Python la volum mare și securitate: să construiesc detecție pentru sisteme fără de care companiile nu pot funcționa."
+      text: "Sunt full-stack engineer, cu peste trei ani de experiență, și lucrez la un institut de tehnologii avansate pe sisteme de producție, nu pe prototipuri de cercetare. Proiectul meu principal e o platformă de video analytics: backend în Django REST Framework, Elasticsearch pentru căutare și agregări, Keycloak pentru controlul accesului pe roluri, frontend în React, totul pe Docker Swarm. Am dus de la cap la coadă mai multe bucăți: un dashboard builder care transformă configurații salvate în agregări Elasticsearch, integrarea cu identity provider-ul unui sistem extern de management video și readucerea clusterului Swarm după ce își pierduse quorum-ul. Pe cont propriu am construit o platformă de management pentru studiouri de sport, cu Django, Celery și Redis. Am un master în inteligență artificială și o lucrare, ca unic autor, despre tracking cu SAM2. La rolul ăsta mă atrage combinația dintre backend Python la volum mare și securitate: să construiesc detecție pentru sisteme fără de care companiile nu pot funcționa."
     },
     map: [
       ["Python, Django/DRF", "Platforma video analytics, în producție"],
@@ -516,7 +516,7 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
         s: "Utilizatorii voiau dashboard-uri configurabile, gen Kibana.",
         t: "Să proiectezi modelul de date și pipeline-ul de randare.",
         a: "Schemă JSON în Postgres: `dashboard_types` ca template-uri care generează formularul din frontend, `dashboards.value` cu `axes`, `params`, `datasource`. La randare, intenția din `datasource` devine agregări Elasticsearch `_async_search`.",
-        r: "Dashboard-uri noi fără cod nou. Paralela cu Onapsis: module de detecție configurabile peste un pipeline comun."
+        r: "Dashboard-uri noi fără cod nou. Paralela cu un produs de detecție: module de detecție configurabile peste un pipeline comun."
       },
       {
         h: "Integrare cu o platformă enterprise: Milestone",
@@ -556,11 +556,11 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
     ],
     questions: [
       "Cum arată drumul unei detecții noi, de la descoperirea din cercetare până la rularea la un client?",
-      "Defend rulează mai ales în mediul clientului, în cloud-ul vostru sau hibrid? Cum influențează asta deploy-ul și testarea?",
+      "Produsul rulează mai ales în mediul clientului, în cloud-ul vostru sau hibrid? Cum influențează asta deploy-ul și testarea?",
       "Ce volume de evenimente procesați azi și unde sunt acum bottleneck-urile?",
       "Cum e împărțită munca între București și celelalte centre de inginerie?",
       "Cum folosiți Grafana și New Relic în fiecare zi? Există o rotație de on-call?",
-      "Cât de aproape lucrează inginerii cu Onapsis Research Labs?",
+      "Cât de aproape lucrează inginerii cu echipa de cercetare?",
       "Cum ar arăta succesul în rolul ăsta după trei–șase luni?",
       "Cât lucrez pe funcționalități noi (backend, frontend) și cât pe automatizarea testelor? Cine scrie testele E2E?",
       "Ce stack de frontend folosiți: React cu TypeScript, ce bibliotecă pentru date, ce teste?",
@@ -571,7 +571,7 @@ window.PREP = window.PREP || { modules: [], mcq: [], oral: [], sheets: {}, katas
 
   P.extra.design = {
     title: "Design: detecție în timp real pe logurile SAP",
-    intro: "Întrebarea probabilă, în stilul Defend: „Proiectează backend-ul care primește logurile sistemelor SAP ale clienților și generează alerte în câteva secunde.”",
+    intro: "O întrebare tipică de design: „Proiectează backend-ul care primește logurile sistemelor SAP ale clienților și generează alerte în câteva secunde.”",
     steps: [
       { h: "1 · Clarifici", list: ["Câte sisteme și clienți? Evenimente pe secundă, medie și vârf?", "Latența acceptată de la eveniment la alertă (secunde? minute?).", "Retenție, cerințe de conformitate, on-prem vs cloud, multi-tenant."] },
       { h: "2 · Estimezi (exemplu)", list: ["1.000 de sisteme × 50 evenimente/s = 50.000 ev/s ≈ 4,3 miliarde/zi.", "La ~500 B/eveniment ≈ 2 TB/zi brut → ingestie în loturi, partiționare pe timp, arhivă în S3 cu lifecycle."] },

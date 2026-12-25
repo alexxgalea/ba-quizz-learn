@@ -681,7 +681,7 @@
   function paintHeader() {
     const r = readiness(), iv = interviewDate();
     const t = $("#hdr-t"); if (t) t.textContent = headLabel(daysLeft());
-    const k = $("#hdr-k"); if (k) k.textContent = planMode() === "interview" ? P.cfg.company + " · " + dayName(iv).slice(0, 3) + " " + dayLabel(iv) : "Memorie de durată · ~" + cfg().m + " min pe zi";
+    const k = $("#hdr-k"); if (k) k.textContent = planMode() === "interview" ? "Interviu · " + dayName(iv).slice(0, 3) + " " + dayLabel(iv) : "Memorie de durată · ~" + cfg().m + " min pe zi";
     const rg = $("#ring"); if (rg) rg.innerHTML = ringSvg(r.ready);
     const rv = $("#ring-v"); if (rv) rv.textContent = pc(r.ready) + "%";
     paintStatus();
@@ -750,7 +750,7 @@
     const small = maint ? "~" + cfg().m + " min" : d > 1 ? "zile până la interviu" : d === 1 ? "mâine e interviul" : "succes!";
     let h = maint
       ? '<section class="card hero"><div class="stack-s"><h1>Întreținere</h1><p class="muted small">Fără dată de interviu: doar ziua de azi. Ce știi revine tot mai rar (o zi, 3, 7, 16, 35, 75 de zile), ca să nu se piardă.</p></div><div class="tminus">' + big + "<small>" + small + "</small></div></section>"
-      : '<section class="card hero"><div class="stack-s"><h1>Interviul tehnic ' + esc(P.cfg.company) + '</h1><p class="muted small">' + esc(P.cfg.role) + " · " + esc(dayName(iv) + ", " + dayLabel(iv)) + '</p></div><div class="tminus">' + big + "<small>" + small + "</small></div></section>";
+      : '<section class="card hero"><div class="stack-s"><h1>Interviul tehnic</h1><p class="muted small">' + esc(P.cfg.role) + " · " + esc(dayName(iv) + ", " + dayLabel(iv)) + '</p></div><div class="tminus">' + big + "<small>" + small + "</small></div></section>";
     h += '<section class="card kpis">' +
       kpi(pc(r.ready) + "%", "pregătire (stăpânire ponderată)") +
       kpi(pc(r.cover) + "%", "acoperire (întrebări văzute)") +
@@ -2210,7 +2210,7 @@
   function vBehav() {
     const b = P.extra.behav;
     let h = '<section class="card stack"><h2>' + esc(b.pitch.h) + '</h2><p class="muted small">' + fmt(b.pitch.note) + '</p><p style="line-height:1.65">' + fmt(b.pitch.text) + '</p><button class="btn primary" data-a="oral-mod" data-m="behav">Exersează cu voce tare (4 carduri)</button></section>';
-    h += '<section class="card stack-s"><h3>Stack-ul Onapsis ↔ experiența ta</h3><div style="overflow-x:auto"><table class="map">' + b.map.map(r => "<tr><td>" + esc(r[0]) + "</td><td>" + fmt(r[1]) + "</td></tr>").join("") + "</table></div></section>";
+    h += '<section class="card stack-s"><h3>Stack-ul de lucru ↔ experiența ta</h3><div style="overflow-x:auto"><table class="map">' + b.map.map(r => "<tr><td>" + esc(r[0]) + "</td><td>" + fmt(r[1]) + "</td></tr>").join("") + "</table></div></section>";
     h += '<div class="sec-h"><h2>Povești STAR</h2></div>';
     h += b.stories.map(s => '<section class="card stack-s"><h3>' + esc(s.h) + '</h3><div class="star"><b>S</b><span>' + fmt(s.s) + "</span><b>T</b><span>" + fmt(s.t) + "</span><b>A</b><span>" + fmt(s.a) + "</span><b>R</b><span>" + fmt(s.r) + "</span></div></section>").join("");
     h += '<div class="sec-h"><h2>Întrebări delicate</h2></div>';
@@ -2340,7 +2340,7 @@
     J.events().then(evs => {
       const doc = Journal.exportDoc(evs, { device: J.info().device }), text = JSON.stringify(doc);
       const d = new Date(now()), pad = n => String(n).padStart(2, "0");
-      const name = "jurnal-onapsis-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".json";
+      const name = "jurnal-apprep-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".json";
       const url = URL.createObjectURL(new Blob([text], { type: "application/json" })), a = document.createElement("a");
       a.href = url; a.download = name; a.hidden = true; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);

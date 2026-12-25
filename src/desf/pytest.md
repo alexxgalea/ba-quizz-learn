@@ -483,7 +483,7 @@ def base_url(request):
         "--env")
     return URLS[env]
 ```
-Legătură: PT-05 pentru `conftest.py`. Rolul din anunț (RO-1186) cere un framework de teste, nu doar teste.
+Legătură: PT-05 pentru `conftest.py`. Un rol de SDET cere un framework de teste, nu doar teste.
 Tablă:
 - problema: 400 teste, login repetat
 - ideea: straturi; configurare din CLI

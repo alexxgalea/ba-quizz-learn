@@ -1,4 +1,4 @@
-/* MCQ bank 4: securitate, domeniul Onapsis, system design, performanță, SQL vs NoSQL, React/TS bonus. */
+/* MCQ bank 4: securitate, securitate SAP, system design, performanță, SQL vs NoSQL, React/TS bonus. */
 (function (P) {
   const R = String.raw;
   const Q = (m, list) => list.forEach(q => P.mcq.push(Object.assign({ m }, q)));
@@ -70,13 +70,13 @@ session = pickle.loads(data)`, o: [
   ]);
 
   Q("domain", [
-    { id: "dom-01", q: "Ce face, pe scurt, Onapsis Defend?", o: [
+    { id: "dom-01", q: "Un client vrea să afle repede că cineva abuzează de sistemul lui SAP. Ce tip de produs îi trebuie?", o: [
       "Monitorizare continuă și detecție de amenințări pentru SAP",
       "Antivirus pentru stațiile angajaților care folosesc SAP",
       "Firewall de rețea pentru data center-ele clienților",
       "Backup și restore pentru bazele de date SAP"], a: 0,
-      e: "Peste 2.600 de reguli de detecție, pe ABAP, Java, HANA, SAProuter și cloud (RISE, BTP), cu alerte trimise în SIEM-ul clientului. Rolul tău: serviciile Python din spatele detecției." },
-    { id: "dom-02", q: "Ce e SAP, în contextul Onapsis?", o: [
+      e: "Reguli de detecție pe ABAP, Java, HANA, SAProuter și cloud (RISE, BTP), cu alerte trimise în SIEM-ul clientului. În spate stau servicii de ingestie, corelare și livrare a alertelor." },
+    { id: "dom-02", q: "Ce e SAP, pentru o companie care îl folosește?", o: [
       "Un ERP: finanțe, supply chain și HR în companii mari",
       "Un limbaj de programare pentru microservicii enterprise în cloud",
       "Un sistem de operare pentru serverele din data center",
@@ -112,7 +112,7 @@ session = pickle.loads(data)`, o: [
       "Ignori ordinea; corelarea o face analistul în UI",
       "Sortezi toate evenimentele o dată pe zi, înainte de detecție"], a: 0,
       e: "Paralelismul rămâne între sisteme. Același principiu ca partițiile Kafka sau routing-ul consistent pe cozi RabbitMQ. Plus timestamp-uri de la sursă și toleranță la evenimente întârziate." },
-    { id: "dom-08", q: "Ce înseamnă „pre-patch protection” în Defend?", o: [
+    { id: "dom-08", q: "Ce înseamnă „pre-patch protection”?", o: [
       "Detectezi exploatarea vulnerabilității până la patch",
       "Aplici automat patch-urile SAP în producție, fără downtime",
       "Blochezi instalarea patch-urilor neverificate",

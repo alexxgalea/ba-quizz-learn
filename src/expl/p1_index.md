@@ -263,7 +263,7 @@ Aplicare: B-tree-ul ajută la egalitate (`=`), intervale (`<`, `BETWEEN`), `ORDE
 Legătură: E indexul de la finalul unei cărți: lista sortată a termenilor, cu pagina fiecăruia. Elasticsearch folosește pentru text altă structură, indexul inversat.
 Limită: Indexul costă spațiu și încetinește scrierile, pentru că fiecare INSERT și majoritatea UPDATE-urilor îl actualizează (IDX-04).
 La interviu: „Un B-tree ține valorile sortate, cu trimiteri la rânduri, într-un arbore echilibrat: căutarea costă O(log n) în loc de O(n). Ajută la egalitate, intervale și sortare, iar costul e la scrieri și spațiu.”
-Verificare: Ai un B-tree pe `email`, iar query-ul e `WHERE email LIKE '%@onapsis.com'`. Îl folosește?
+Verificare: Ai un B-tree pe `email`, iar query-ul e `WHERE email LIKE '%@example.com'`. Îl folosește?
 Răspuns verificare: Nu: indexul e sortat după începutul valorii, iar o căutare după sfârșit nu știe de unde să înceapă. Pentru așa ceva există indexurile trigram (`pg_trgm`, cu GIN).
 Varianta greșită B: Indexul nu comprimă coloana: e o structură în plus, care ocupă spațiu suplimentar.
 Varianta greșită C: Indexul nu copiază tabela în memorie și nu accelerează toate query-urile, doar pe cele care filtrează sau sortează după `email`.

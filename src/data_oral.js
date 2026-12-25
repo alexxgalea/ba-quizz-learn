@@ -257,13 +257,13 @@
   ]);
 
   O("domain", [
-    { id: "o-dom-1", q: "Ce știi despre Onapsis și Defend? Unde ar intra munca ta?", k: [
-      "Onapsis: securitate pentru aplicații business-critical (SAP, Oracle); Research Labs: peste 1.000 de zero-day",
-      "Defend: monitorizare continuă și detecție pentru SAP (ABAP, Java, HANA, BTP), peste 2.600 de reguli de detecție",
+    { id: "o-dom-1", q: "Cum funcționează un produs de detecție pentru SAP și unde intră backend-ul Python?", k: [
+      "De ce: aplicațiile business-critical (SAP, Oracle) țin procesele de bază, iar firewall-ul nu vede în ele",
+      "Ce face: monitorizare continuă și reguli de detecție peste ABAP, Java, HANA, BTP",
       "Alerte trimise în SIEM-ul clientului; pre-patch protection",
-      "Munca ta: servicii Python pentru ingestie, procesare, module de detecție, integrări",
+      "Backend-ul: servicii Python pentru ingestie, procesare, module de detecție, integrări",
       "Provocări: volum, latență, fals-pozitive, ordine per sistem, multi-tenant"],
-      model: "Onapsis securizează aplicațiile business-critical pe care rulează companiile, în principal SAP și Oracle, iar Research Labs a descoperit și a ajutat la remedierea a peste o mie de vulnerabilități zero-day în zona asta. Defend e produsul de monitorizare continuă și detecție: urmărește sistemele SAP — ABAP, Java, HANA, BTP — pe mii de indicatori de amenințare, inclusiv pre-patch protection pentru vulnerabilități cunoscute, și trimite alerte curate în SIEM-ul clientului. Din ce înțeleg, aș lucra la serviciile Python din spatele lui: ingestia și procesarea evenimentelor la volum, module de detecție și integrări cu platformele clienților, unde greul stă în throughput, ordinea evenimentelor și ținerea fals-pozitivelor la un nivel scăzut." }
+      model: "Companiile mari își țin facturile, salariile și stocurile în aplicații ca SAP și Oracle, iar un firewall nu vede ce se întâmplă în interiorul lor. Un produs de detecție pentru SAP le monitorizează continuu: adună evenimente din ABAP, Java, HANA și BTP, le trece prin reguli și trimite alerte curate în SIEM-ul clientului. Cu pre-patch protection, urmărește și încercările de exploatare cât timp patch-ul nu e aplicat. Backend-ul Python stă în spatele acestui flux: ingestia și procesarea evenimentelor la volum, modulele de detecție și integrările cu platformele clienților. Greul e în throughput și latență, în ordinea evenimentelor pe sistem, în separarea clienților și în ținerea fals-pozitivelor la un nivel scăzut." }
   ]);
 
   O("perf", [
@@ -322,15 +322,15 @@
       "2–3 realizări concrete (dashboard builder, integrarea Milestone, incidentul Swarm)",
       "Proiect propriu: Oaktimize (Django, Celery, Redis)",
       "Formare: master în AI, lucrarea despre tracking cu SAM2",
-      "De ce Onapsis: backend Python la volum + securitate"],
+      "De ce rolul ăsta: backend Python la volum + securitate"],
       get model() { return P.extra.behav.pitch.text; } },
-    { id: "o-beh-2", q: "„De ce Onapsis?”", k: [
+    { id: "o-beh-2", q: "„De ce rolul ăsta?”", k: [
       "Domeniul: sisteme de care depind companiile (SAP) → impact real",
       "Tipul de inginerie: servicii Python la volum, pipeline-uri, detecție",
       "Legătura cu experiența ta: platformă de procesare, Elasticsearch, securitate (Keycloak, analiza de injecție)",
-      "Centrul din București în creștere: construiești, nu doar întreții",
+      "Echipa în creștere: construiești, nu doar întreții",
       "Ce vrei să înveți: securitate SAP, detection engineering"],
-      model: "Trei motive. Domeniul: Onapsis protejează sisteme fără de care companiile pur și simplu nu pot funcționa, deci munca are consecințe reale. Ingineria: servicii Python la volum mare, pipeline-uri de procesare și logică de detecție, exact partea de backend care îmi place cel mai mult și apropiată de ce am construit pe platforma noastră, cu Elasticsearch. Și momentul: un centru de inginerie în creștere la București, unde pot ajuta la construit, nu doar la întreținut, învățând securitate SAP și detection engineering de la oamenii care sunt referința în domeniu." },
+      model: "Trei motive. Domeniul: detecția protejează sisteme fără de care companiile pur și simplu nu pot funcționa, deci munca are consecințe reale. Ingineria: servicii Python la volum mare, pipeline-uri de procesare și logică de detecție, exact partea de backend care îmi place cel mai mult și apropiată de ce am construit pe platforma noastră, cu Elasticsearch. Și momentul: o echipă în creștere, unde pot ajuta la construit, nu doar la întreținut, învățând securitate SAP și detection engineering de la oameni cu experiență în domeniu." },
     { id: "o-beh-3", q: "„Povestește-mi un incident de producție pe care l-ai gestionat.”", k: [
       "S: un manager Docker Swarm și-a schimbat IP-ul → quorum pierdut",
       "T: clusterul înapoi într-o stare gestionabilă, serviciile funcționale",

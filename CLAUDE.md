@@ -6,6 +6,7 @@ Aplicația de pregătire a lui Alex pentru interviurile de la Onapsis. Rolul e c
 
 ## Reguli
 
+- Aplicația nu numește firma la care lucrează Alex, nici produsele ei (hotărârea lui, 25 decembrie 2026): nici în conținut, nici în interfață, nici în prompturi. `validate.mjs` pică la numele firmei. Cheile de stocare `onapsis-…` rămân: schimbarea lor ar pierde datele de pe telefon.
 - Tot textul din aplicație e în română. Termenii tehnici rămân în engleză (thread, worker, broker, commit, endpoint).
 - Nu schimba ordinea variantelor în `src/data_*.js`: varianta corectă e la indexul 0 (`a: 0`), iar explicațiile folosesc literele B, C și D pentru indexurile 1–3.
 - După orice modificare de date sau explicații: `node validate.mjs` (trebuie să se termine cu „OK”), `node build.mjs`, `node --check dist/bundle-check.js`.
