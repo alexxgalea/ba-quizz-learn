@@ -66,6 +66,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
+  margin: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -81,7 +82,8 @@ code, pre, .mono { font-family: var(--font-mono); }
 /* ---------- shell ---------- */
 .top {
   position: sticky;
-  top: env(safe-area-inset-top, 0px);
+  top: 0;
+  padding-top: env(safe-area-inset-top, 0px); /* antetul acoperă și zona barei de stare; altfel conținutul derulat se vede deasupra lui */
   z-index: 20;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
@@ -123,16 +125,16 @@ main > * { min-width: 0; }
   padding-left: max(8px, env(safe-area-inset-left, 0px));
   padding-right: max(8px, env(safe-area-inset-right, 0px));
 }
-.tabs-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); }
+.tabs-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } /* minmax(0): altfel lățimea minimă a tab-urilor scoate „Progres” din ecran sub 388 px */
 .tab {
-  appearance: none; border: 0; background: none; cursor: pointer;
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 0;
   height: var(--tabbar-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   color: var(--muted); font: 600 11.5px/1 var(--font-body); letter-spacing: .01em;
 }
 .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current="page"] { color: var(--accent); }
 .tab[aria-current="page"] .tab-pill { background: var(--accent-soft); }
-.tab-pill { padding: 3px 14px; border-radius: 999px; display: flex; }
+.tab-pill { padding: 3px clamp(8px, 3.4vw, 14px); border-radius: 999px; display: flex; }
 
 /* ---------- typography ---------- */
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
@@ -11748,7 +11750,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = ServerDeli
     if (!dlvVisible()) return "";
     const d = ui.dlv, st = d.st;
     return '<section class="card stack-s" id="dlv-card"><h3>Livrarea zilnică</h3>' +
-      '<p class="small">În fiecare zi, un job pregătește un lot de grile și explicații noi; îl primești pe Telegram și accepți ce vrei. Cât livrarea e oprită, jobul iese imediat. Același comutator merge din Telegram: /opreste, /porneste și /stare.</p>' +
+      '<p class="small">În fiecare zi, un job pregătește un lot de grile și explicații noi; îl primești pe Telegram și accepți ce vrei. Cât livrarea e oprită, jobul nici nu pornește. Același comutator merge din Telegram: /opreste, /porneste și /stare.</p>' +
       '<p class="small" id="dlv-st" role="status">' + (st ? "<b>" + (st.on ? "Pornită" : "Oprită") + "</b>" : d.err ? "Starea nu s-a putut citi." : "Se citește starea…") + "</p>" +
       (st ? '<p class="small">Ultimul lot: ' + (st.last_batch ? esc(dlvDate(st.last_batch)) : "încă niciunul") + ".</p>" : "") +
       (st && st.pending ? '<p class="small" id="dlv-pending">Lot în așteptare: ' + esc(dlvDate(st.pending.date)) + ", " + st.pending.left + " din " + st.pending.total + " itemi nehotărâți. Cât așteaptă, jobul nu face alt lot; amintiri trimise: " + st.pending.reminders + " din 3 (la a treia, livrarea se oprește).</p>" : "") +
@@ -12483,7 +12485,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = ServerDeli
   // ---------- Jarvis: ecranul vocal (spec §6) ----------
   // Ecranul doar desenează starea din Jarvis.getState(). Sesiunea, apelul și protocolul stau în src/jarvis.js, call.js, live.js și audio.js.
   const PWA_URL = "https://alexxgalea.github.io/ba-quizz-learn/docs/app/";   // GitHub Pages servește rădăcina ramurii main, deci aplicația e în /docs/app/
-  const BUILD = "c91edec";                                          // înlocuit la build (build.mjs): hash scurt al codului, afișat în ecranul Jarvis
+  const BUILD = "1184e4e";                                          // înlocuit la build (build.mjs): hash scurt al codului, afișat în ecranul Jarvis
   const jvFakes = window.__jarvisFakes || {};                         // înlocuitori pentru teste (tools/jarvis_fakes.js)
   const JV_STATE = { connecting: "Se conectează…", listening: "Te ascult", thinking: "Se gândește…", speaking: "Jarvis vorbește", paused: "Pauză" };
   const JV_MODE = { train: "Antrenament", mock: "Interviu tehnic simulat", topic: "Pe o temă", lesson: "Lecție" };

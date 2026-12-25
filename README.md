@@ -66,6 +66,7 @@ node tools/livrare.mjs --toate     # modulul și planul rulării zilnice de azi 
 node tools/orb.mjs 2026-12-14      # promptul rezolvitorului orb și cheia, pe grilele noi ale unui lot
 python3 tools/test_lot.py          # un lot de probă pe ecran și retragerea lui (copie temporară a surselor; nu atinge src/loturi)
 python3 tools/test_lot_plan.py     # „Lotul de azi” în planul de întreținere, cu „azi” fixat (același lot de probă, copie temporară)
+python3 tools/test_phone.py        # încadrarea pe iPhone (320, 360, 375, 393 px, cu zone sigure): cele șase tab-uri încap, fără derulare orizontală, antetul acoperă bara de stare
 node tools/tagpoints.mjs asyncio   # propune legăturile item–punct pentru un modul (doar propuneri; vezi „Legăturile cu punctele”)
 pip install -r katas/requirements-skel-ops.txt   # opțional: pachetele testelor de schelete (docker, ops, graphql, django)
 python3 -m pip install -r katas/requirements-dev.txt   # pytest, celery, PyJWT (doar pentru teste)
