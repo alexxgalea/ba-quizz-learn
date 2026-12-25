@@ -3,6 +3,7 @@
 # grile without context or feedback, the oral cards with the interviewer, the skeletons with the AI check, quitting and resuming a section,
 # resuming after a reload, the certificate, the history entry and the summary. `window.claude.sample` is scripted (as in test_interview.py).
 import asyncio, pathlib, json
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -112,9 +113,10 @@ async def main():
         check("gaps: below 80% only, production before recognition (oral, code, then grile)", [(g["t"], g["id"]) for g in a["gaps"]] == [("o", R["ids"]["gil"]), ("s", R["ids"]["sk"]), ("q", R["ids"]["mq"])], a["gaps"])
 
         # 1) entry point on the Plan
-        check("plan: the certification card with a start button", await pg.locator('.cert-card [data-a="cert"]').count() == 1 and "Certificare" in (await pg.text_content('.cert-card') or "") and "Start" in await pg.inner_text('.cert-card [data-a="cert"]'))
+        await tab(pg, 'ex')
+        check("Exersează: the certification row", await pg.locator('.cert-card').count() == 1 and "Certificare" in (await pg.text_content('.cert-card') or "") and "60 min" in await pg.inner_text('.cert-card'))
         await pg.screenshot(path=str(SHOTS / "cert0-plan.png"))
-        await pg.click('.cert-card [data-a="cert"]'); await pg.wait_for_timeout(100)
+        await pg.click('.cert-card'); await pg.wait_for_timeout(100)
         check("start: the certification screen explains the three sections", await pg.locator('.cert .cert-sec').count() == 3 and await pg.locator('[data-a="cert-go"]').count() == 1)
         await pg.screenshot(path=str(SHOTS / "cert1-intro.png"), full_page=True)
 
@@ -131,8 +133,9 @@ async def main():
 
         # 3) reload: the certification resumes at the next section
         await pg.reload(); await pg.wait_for_timeout(400)
-        check("after a reload the plan offers to continue", "Continuă" in await pg.inner_text('.cert-card [data-a="cert"]'))
-        await pg.click('.cert-card [data-a="cert"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'ex')
+        check("after a reload Exersează offers to continue", "Continuă" in await pg.inner_text('.cert-card'))
+        await pg.click('.cert-card'); await pg.wait_for_timeout(100)
         check("resumed: grile done, oral next", "85%" in await pg.inner_text('.cert-sec[data-s="q"]') and await ui(pg, "ui.cert.step") == "o")
         await pg.screenshot(path=str(SHOTS / "cert2-hub.png"), full_page=True)
 
@@ -182,11 +185,11 @@ async def main():
         await pg.emulate_media(color_scheme="light")
 
         # 7) back on the plan: the last result; history row; a new certification starts clean
-        await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
-        check("plan shows the last certificate", (str(round(exp["tot"] * 100)) + "%") in await pg.inner_text('.cert-card'))
-        await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'ex'); await pg.wait_for_timeout(100)
+        check("Exersează shows the last certificate", (str(round(exp["tot"] * 100)) + "%") in await pg.inner_text('.cert-card'))
+        await tab(pg, 'progress'); await pg.wait_for_timeout(100)
         check("progress history labels the certification", "certificare" in await pg.inner_text('.hist'))
-        await pg.click('.tab[data-tab="plan"]'); await pg.click('.cert-card [data-a="cert"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'ex'); await pg.click('.cert-card'); await pg.wait_for_timeout(100)
         await pg.click('[data-a="cert-new"]'); await pg.wait_for_timeout(100)
         check("a new certification starts from the grile section", await ui(pg, "ui.cert.step") == "q" and await ui(pg, "ui.cert.res.o.length") == 0)
 
@@ -194,7 +197,7 @@ async def main():
         ctx2 = await b.new_context(viewport={"width": 360, "height": 740})
         pg2 = await ctx2.new_page(); await pg2.route("**/fonts.*", lambda r: r.abort())
         await pg2.goto(PAGE); await pg2.evaluate("localStorage.clear()"); await pg2.reload(); await pg2.wait_for_timeout(400)
-        await pg2.click('.cert-card [data-a="cert"]'); await pg2.wait_for_timeout(100)
+        await tab(pg2, 'ex'); await pg2.click('.cert-card'); await pg2.wait_for_timeout(100)
         check("without sample: no certification starts, a message explains", await pg2.evaluate("window.__prep.ui().cert") is None and "serverul" in (await pg2.text_content('#toast') or ""))
         await ctx2.close()
 

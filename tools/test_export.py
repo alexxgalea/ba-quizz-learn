@@ -3,6 +3,7 @@
 # și ce vede al doilea dispozitiv după o ștergere (epoca). Serverul e un fals prin rutele Playwright, cu același contract ca server/ba_server (epoch, POST /events/purge).
 import asyncio, json, pathlib, tempfile
 from urllib.parse import urlparse, parse_qs
+from nav import tab
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -57,7 +58,7 @@ async def new_device(b, srv, page=None):
     return ctx, pg
 
 async def status(pg): return (await pg.inner_text("#jsync-l")).strip()
-async def to_progress(pg): await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(200)
+async def to_progress(pg): await tab(pg, 'set'); await pg.wait_for_timeout(200)
 async def connect(pg, url=URL, secret=SECRET):
     await to_progress(pg)
     await pg.fill("#srv-url", url); await pg.fill("#srv-secret", secret)

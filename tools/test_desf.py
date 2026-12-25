@@ -3,6 +3,7 @@
 # se injectează în pagină (window.PREP.desf, același obiect pe care îl citește aplicația) o desfășurare de probă la modulul frontend (care are acum date reale: fixture-ul le suprascrie).
 # "Întreabă despre asta" primește harta și desfășurările în context: modelul e un `sample` fals care reține cererile.
 import asyncio, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -45,7 +46,7 @@ async def new_page(b, scheme="light", init=None):
     return ctx, pg
 
 async def open_sheet(pg, mod):
-    await pg.click('.tab[data-tab="study"]'); await pg.click('[data-a="seg"][data-seg="sheets"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="sheets"]'); await pg.wait_for_timeout(100)
     if not await pg.evaluate(f"!!document.querySelector('#sheet-{mod}[open]')"):
         await pg.evaluate(f"document.querySelector('#sheet-{mod} summary').click()"); await pg.wait_for_timeout(250)
 

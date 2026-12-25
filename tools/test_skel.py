@@ -2,6 +2,7 @@
 # self-grading on the essential points with the oral-card Leitner thresholds, "Arată referința" before an attempt → 0,
 # and the new state key (normalize / merge / prune / reset; readiness unchanged).
 import asyncio, json, pathlib, subprocess, tempfile
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -15,8 +16,12 @@ def check(name, ok, extra=""):
 async def fresh(pg):
     await pg.goto(PAGE); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(400)
 
+async def open_all(pg):
+    await tab(pg, 'progress')
+    if not await pg.locator('#all-mods [data-m]').count(): await pg.click('[data-a="prog-all"]')
+
 async def open_seg(pg):
-    await pg.click('nav button[data-tab="study"]')
+    await tab(pg, 'study')
     await pg.click('button[data-a="seg"][data-seg="skel"]')
 
 async def open_skel(pg, sid=SID):
@@ -228,7 +233,7 @@ async def main():
         check("... even after the skeletons were done and nothing is due", done_plan == [sch["id"]], done_plan)
         # the task opens the skeleton screen in the app
         await pg.evaluate("""([m, iso]) => { const T = window.__prep, s = T.state(); s.s = m; s.p = {}; s.c = { d: iso, h: 2.5, t: Date.now() }; T.setState(s); }""", [have_due, iso_in2])
-        await pg.click('nav button[data-tab="progress"]'); await pg.click('nav button[data-tab="plan"]')
+        await tab(pg, 'progress'); await tab(pg, 'plan')
         await pg.click('[data-a="go"][data-id$="-sch"]')
         await pg.wait_for_timeout(100)
         check("the task opens Schelete at the first due skeleton", (await pg.locator("#main h2").first.text_content()) == title and await pg.locator('textarea[data-skel-code]').count() == 1)
@@ -280,8 +285,8 @@ async def main():
         third = next((i for i in ids if i not in cons), None)
         if third: cons[third] = {"b": 2, "n": 1, "s": 60, "t": t_now - 10 * 60000}          # started, not due, not known
         await set_skels(cons)
-        await pg.click('nav button[data-tab="progress"]')
-        sec = pg.locator("section.card", has=pg.locator("h3", has_text="Schelete"))
+        await tab(pg, 'progress')
+        sec = pg.locator("section", has=pg.locator("h3", has_text="Schelete"))
         want_line = "1 știute · %d de repetat · %d neîncepute" % (1 + (1 if other else 0), len(ids) - len(cons))
         check("Progres shows X știute · Y de repetat · Z neîncepute", await sec.count() == 1 and want_line in (await sec.text_content()), await sec.text_content() if await sec.count() else "no section")
         row = pg.locator(".hist-r").first
@@ -292,8 +297,8 @@ async def main():
         per_mod = await pg.evaluate("() => { const c = {}; window.PREP.skel.forEach(k => { c[k.m] = (c[k.m] || 0) + 1; }); return c; }")
         no_skel = await pg.evaluate("() => window.PREP.modules.map(m => m.id).filter(id => !window.PREP.skel.some(k => k.m === id))")
         for mid, cnt in list(per_mod.items())[:2]:
-            await pg.click('nav button[data-tab="progress"]')
-            await pg.click('.tile[data-m="%s"]' % mid)
+            await open_all(pg)
+            await pg.click('#all-mods [data-m="%s"]' % mid)
             lk = pg.locator('details.sheet[open] button[data-a="skel-mod"]')
             check("sheet %s has the link 'Schelete (%d)'" % (mid, cnt), await lk.count() == 1 and (await lk.text_content()).strip() == "Schelete (%d)" % cnt, await lk.count())
             await lk.click()
@@ -301,7 +306,7 @@ async def main():
             vis = await pg.evaluate("m => { const e = document.querySelector('[data-skel-mod=' + m + ']'); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }", mid)
             check("the link opens Schelete scrolled to module %s" % mid, on_skel == "skel" and vis, (on_skel, vis))
         if no_skel:
-            await pg.click('nav button[data-tab="progress"]'); await pg.click('.tile[data-m="%s"]' % no_skel[0])
+            await open_all(pg); await pg.click('#all-mods [data-m="%s"]' % no_skel[0])
             check("a sheet without skeletons has no link", await pg.locator('details.sheet[open] button[data-a="skel-mod"]').count() == 0)
 
         # --- the Perplexity brief: counts per module and the missed skeletons ---
@@ -346,7 +351,7 @@ async def main():
         r0 = await pg.evaluate("""(id) => { const T = window.__prep, s = T.state(); delete s.s[id]; T.setState(s); return T.readiness().ready; }""", SID)
         r1 = await pg.evaluate("""(id) => { const T = window.__prep, s = T.state(); s.s[id] = { b: 5, n: 9, s: 100, t: Date.now() }; T.setState(s); return T.readiness().ready; }""", SID)
         check("skeletons do not change the readiness score", r0 == r1, (r0, r1))
-        await pg.click('nav button[data-tab="progress"]')
+        await tab(pg, 'set')
         await pg.click('button[data-a="reset"]')
         await pg.click('button[data-a="reset"]')
         await pg.wait_for_timeout(200)

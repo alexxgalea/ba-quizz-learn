@@ -5,6 +5,7 @@
 # 7-card technical mock, and a whole certification (grile -> 6 oral cards -> 2 skeletons) with the result in the history, on both builds.
 # The interview date is set from the state (Progres › Interviul does the same), so the test does not depend on P.cfg.
 import asyncio, json, pathlib, re
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PWA = (ROOT / "dist" / "app" / "index.html").as_uri()                 # journal in IndexedDB
@@ -92,7 +93,7 @@ def count(pg, kind): return sum(1 for x in pg.log if x["kind"] == kind)
 async def ui(pg, expr): return await pg.evaluate("(() => { const ui = window.__prep.ui(); return " + expr + "; })()")
 
 async def start_gil(pg):
-    await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'oral'); await pg.wait_for_timeout(100)
     await pg.click('[data-a="oral-mod"][data-m="gil"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
     return await pg.evaluate("""() => {
       const q = document.querySelector('.icard-q').textContent.replace(/\\s+/g, ' ').trim();
@@ -220,7 +221,7 @@ async def main():
 
         # ================= rewrite and the technical mock =================
         pg.log.clear(); pg.q = {}
-        await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'oral'); await pg.wait_for_timeout(100)
         check("mock: the technical interview is offered with the server", await pg.locator('[data-a="iv-mock"]').count() == 1)
         await pg.click('[data-a="iv-mock"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
         total = await ui(pg, "ui.run.items.length")
@@ -247,9 +248,9 @@ async def main():
         # ================= Certificare end to end, on both builds =================
         for tag, url in [("PWA", PWA), ("artifact build", ART)]:
             ctx, pg = await new_page(b, url)
-            await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
-            check(tag + ": the certification card is on the plan", await pg.locator('.cert-card [data-a="cert"]').count() == 1)
-            await pg.click('.cert-card [data-a="cert"]'); await pg.wait_for_timeout(100)
+            await tab(pg, 'ex'); await pg.wait_for_timeout(100)
+            check(tag + ": the certification row is in Exersează", await pg.locator('.cert-card').count() == 1)
+            await pg.click('.cert-card'); await pg.wait_for_timeout(100)
             check(tag + ": it starts with a server and no sample", await ui(pg, "!!ui.cert && ui.cert.step") == "q")
             await pg.click('[data-a="cert-go"]'); await pg.wait_for_timeout(100)
             await answer_mcq(pg, 17)
@@ -281,7 +282,7 @@ async def main():
             ce = [h for h in st["h"] if h["kind"] == "cert"]
             check(tag + ": the result is in S.h as kind cert, with the scores and no duration", len(ce) == 1 and abs(ce[0]["cert"]["tot"] - exp["tot"]) < 1e-9 and not ce[0].get("dur"), ce)
             check(tag + ": the oral section scored 5 full cards and 1 with 2 ticks (the manual one)", abs(exp["o"] - (5 + 2 / (await pg.evaluate("id => window.PREP.oral.find(c => c.id === id).k.length", o["items"][1]))) / 6) < 1e-9, exp["o"])
-            await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(100)
+            await tab(pg, 'progress'); await pg.wait_for_timeout(100)
             check(tag + ": the history labels the certification", "certificare" in await pg.inner_text('.hist'))
             if tag == "PWA":
                 await pg.reload(); await pg.wait_for_timeout(500)
@@ -298,9 +299,9 @@ async def main():
         pg = await ctx.new_page(); await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PWA); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(400)
         await pg.evaluate("() => { const s = window.__prep.state(); s.c = { d: '2027-06-01', h: 2.5, t: Date.now() }; window.__prep.setState(s); }")
-        await pg.click('.tab[data-tab="plan"]'); await pg.click('.cert-card [data-a="cert"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'ex'); await pg.click('.cert-card'); await pg.wait_for_timeout(100)
         check("no server: certification does not start and the message names the server", await ui(pg, "ui.cert") is None and "serverul" in (await pg.text_content('#toast') or ""))
-        await pg.click('.tab[data-tab="oral"]'); await pg.wait_for_timeout(100)
+        await tab(pg, 'oral'); await pg.wait_for_timeout(100)
         check("no server: no interviewer and no simulated interview", await pg.locator('[data-a="iv-mock"]').count() == 0)
         await ctx.close()
 

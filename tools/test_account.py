@@ -3,6 +3,7 @@
 # Covers: "Conectat ca" after saving, the cache surviving a reload, a new secret refreshing it, deleting the server clearing it,
 # an old server without /me keeping Alex's prompts, and the prompts (interviewer, gaps, Întreabă, Jarvis summary) per account.
 import asyncio, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -47,11 +48,11 @@ async def new_page(b):
     return ctx, pg
 
 async def save(pg, secret):
-    await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_selector('#srv-url')
+    await tab(pg, 'set'); await pg.wait_for_selector('#srv-url')
     await pg.fill('#srv-url', SRV); await pg.fill('#srv-secret', secret); await pg.click('[data-a="srv-save"]'); await pg.wait_for_timeout(250)
 
 async def status(pg):
-    await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_selector('#srv-st')
+    await tab(pg, 'set'); await pg.wait_for_selector('#srv-st')
     return await pg.inner_text('#srv-st')
 
 # The prompts that talk to the person, built by the app for a gil card (no network: the __prep builders).

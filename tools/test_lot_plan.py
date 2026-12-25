@@ -4,6 +4,7 @@
 #   - Start pornește un quiz „Lotul de azi” doar cu acei itemi; după ce sunt lucrați, sarcina dispare (dacă n-a fost bifată); bifa, minutele și istoricul merg ca la celelalte sarcini;
 #   - fără lot (build-ul real), sau în modul interviu (o dată de azi încolo), sarcina lipsește.
 import asyncio, datetime, json, pathlib, shutil, subprocess, tempfile
+from nav import tab
 from playwright.async_api import async_playwright
 from fixed_day import pin
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -48,7 +49,7 @@ async def reset(pg, mut=None):
     """Stare curată (cu „azi” fix), apoi `mut` (JS: funcție care primește starea) și înapoi pe Plan."""
     await pg.evaluate("""(mut) => { const S = window.__prep.state(); const fresh = { v: S.v, r: S.r, q: {}, o: {}, x: {}, k: {}, s: {}, p: {}, l: {}, h: [], c: {} };
         if (mut) (new Function('S', mut))(fresh); window.__prep.setState(fresh); }""", mut)
-    await pg.click('.tab[data-tab="quiz"]'); await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'quiz'); await tab(pg, 'plan'); await pg.wait_for_timeout(100)
 async def wide(pg): return await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
 async def run_ids(pg): return await pg.evaluate("(() => { const r = window.__prep.ui().run; return r ? { kind: r.kind, title: r.title, tab: window.__prep.ui().tab, ids: r.items.map(i => i.id).sort() } : null; })()")
 async def answer_current(pg):
@@ -71,14 +72,14 @@ async def run(p, scheme, page, new_id):
     check(tag + "sarcina apare în plan, după „Scadențe” și înaintea fișei și a restului", LOT_KEY in ks and ks.index("due") < ks.index(LOT_KEY) and later and all(ks.index(LOT_KEY) < i for i in later), ks)
     t = await lot_task(pg)
     check(tag + "sarcina are id stabil, minute și text cu numărul de itemi", t and t["id"] == TASK_ID and 5 <= t["min"] <= 15 and "Lotul de azi" in t["text"] and "2 grile" in t["text"] and t["go"]["t"] == "lot", t)
-    row = await pg.inner_text(f'.task:has([data-id="{TASK_ID}"])')
+    row = await pg.inner_text(".today")
     check(tag + "pe ecranul Plan, sarcina are textul și minutele", "Lotul de azi" in row and "min" in row, row)
-    check(tag + "„Următorul pas” e lotul (nimic scadent încă)", await pg.evaluate(f"(document.querySelector('.card.next [data-a=go]') || {{}}).dataset && document.querySelector('.card.next [data-a=go]').dataset.id === '{TASK_ID}'"))
+    check(tag + "„Următorul pas” e lotul (nimic scadent încă)", await pg.evaluate(f"(document.querySelector('.today .cta[data-a=go]') || {{ dataset: {{}} }}).dataset.id === '{TASK_ID}'"))
     check(tag + "planul: fără depășire la 360 px", await wide(pg) <= 0, await wide(pg))
     await pg.screenshot(path=str(SHOTS / f"lot-plan{suffix}.png"), full_page=True)
 
     # ---- Start: quiz doar cu itemii lotului ----
-    await pg.click(f'.task [data-a="go"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(200)
+    await pg.click(f'[data-a="go"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(200)
     r = await run_ids(pg)
     check(tag + "Start pornește un quiz „Lotul de azi” doar cu grila nouă și cu cea rescrisă", r == {"kind": "mcq", "title": "Lotul de azi", "tab": "quiz", "ids": lot_ids}, r)
     check(tag + "quiz-ul: fără depășire la 360 px", await wide(pg) <= 0)
@@ -88,10 +89,10 @@ async def run(p, scheme, page, new_id):
     await answer_current(pg)
     await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(150)
     check(tag + "ieșirea după un răspuns încheie sesiunea cu rezultat", await pg.evaluate("!!window.__prep.ui().result"))
-    await close_result(pg); await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
+    await close_result(pg); await tab(pg, 'plan'); await pg.wait_for_timeout(100)
     t = await lot_task(pg)
     check(tag + "cu un item lucrat, sarcina rămâne cu 1 grilă", t and "1 grilă" in t["text"] and "2 grile" not in t["text"], t)
-    await pg.click(f'.task [data-a="go"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(200)
+    await pg.click(f'[data-a="go"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(200)
     r = await run_ids(pg)
     check(tag + "al doilea Start are doar itemul rămas", r and len(r["ids"]) == 1 and r["ids"][0] in lot_ids, r)
 
@@ -101,7 +102,7 @@ async def run(p, scheme, page, new_id):
     check(tag + "după ultimul item apare rezultatul", await pg.evaluate("!!window.__prep.ui().result && window.__prep.ui().result.n === 1"))
     h = await pg.evaluate("window.__prep.state().h")
     check(tag + "istoricul are sesiunea „Lotul de azi”, cu durata", len(h) == 2 and h[-1]["title"] == "Lotul de azi" and h[-1]["kind"] == "mcq" and h[-1]["dur"] == 420, h)
-    await close_result(pg); await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
+    await close_result(pg); await tab(pg, 'plan'); await pg.wait_for_timeout(100)
     ks = await keys(pg)
     check(tag + "după ce i-a lucrat pe toți, sarcina nu mai apare", not any(k.startswith("lot-") for k in ks), ks)
     when = await pg.evaluate("(() => { const d = window.__prep.genPlan()[0]; return [d.when, d.tasks.reduce((a, t) => a + t.min, 0)]; })()")
@@ -121,14 +122,14 @@ async def run(p, scheme, page, new_id):
 
     # ---- bifa ----
     await reset(pg)
-    await pg.click(f'.task [data-a="plan-toggle"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(100)
+    await pg.click(f'[data-a="plan-toggle"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(100)
     check(tag + "bifa se salvează ca la celelalte sarcini", await pg.evaluate(f"!!(window.__prep.state().p['{TASK_ID}'] || {{}}).d"))
-    kp = await pg.inner_text(".kpis")
-    check(tag + "bifa intră în „sarcini din plan bifate”", "1/" in kp, kp)
+    kp = await pg.inner_text(".today-list .sec-h")
+    check(tag + "bifa intră în numărul de sarcini făcute", "1 din" in kp, kp)
     await pg.evaluate(f"(() => {{ window.__prep.updQ('dj-01', true); window.__prep.updQ('{new_id}', true); }})()")
     check(tag + "sarcina bifată rămâne azi, chiar dacă lotul e lucrat", LOT_KEY in await keys(pg), await keys(pg))
-    await pg.click('.tab[data-tab="quiz"]'); await pg.click('.tab[data-tab="plan"]'); await pg.wait_for_timeout(100)
-    await pg.click(f'.task [data-a="plan-toggle"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(100)
+    await tab(pg, 'quiz'); await tab(pg, 'plan'); await pg.wait_for_timeout(100)
+    await pg.click(f'[data-a="plan-toggle"][data-id="{TASK_ID}"]'); await pg.wait_for_timeout(100)
     check(tag + "debifată și lucrată: sarcina dispare", LOT_KEY not in await keys(pg), await keys(pg))
 
     # ---- modul interviu: fără sarcină ----

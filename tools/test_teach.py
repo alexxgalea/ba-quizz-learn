@@ -1,5 +1,6 @@
 # Checks the guided flow: levels, context, "Nu știu încă", adaptive diagnostic, level-gated mix, mock without context.
 import asyncio, pathlib, json
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -40,7 +41,7 @@ async def main():
         print("LOGIC", json.dumps(logic))
 
         # 2) diagnostic UI: context visible, level chip, dunno flow, adaptive swap
-        await pg.click('.tab[data-tab="quiz"]')
+        await tab(pg, 'quiz')
         await pg.click('[data-a="mcq"][data-mode="diag"]')
         await pg.wait_for_timeout(150)
         await pg.screenshot(path=str(SHOTS / "t1-diag-ctx.png"))

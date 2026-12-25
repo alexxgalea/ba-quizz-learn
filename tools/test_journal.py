@@ -1,6 +1,7 @@
 # Jurnalul de încercări în pagină: evenimentele ajung în IndexedDB, proiecția (S) se păstrează la reîncărcare, artifactul rămâne pe vechea cale.
 # Proiecțiile, importul și îmbinarea sunt testate în Node (tools/unit/journal.test.mjs); aici: depozitul IndexedDB real, oglinda, migrarea cheii vechi, resetul și artifactul.
 import asyncio, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -69,7 +70,7 @@ async def main():
         check("new answers after that survive a reload too", (await S(pg))["q"]["py-02"]["n"] == 1)
 
         # click path: the diagnostic answer goes through the same event
-        await pg.click('.tab[data-tab="quiz"]'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.click(".opt >> nth=0"); await pg.wait_for_timeout(400)
+        await tab(pg, 'quiz'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.click(".opt >> nth=0"); await pg.wait_for_timeout(400)
         ev2 = await events(pg)
         last = ev2[-1]
         check("answering on screen appends a q event with the chosen variant", last["type"] == "answer" and last["form"] == "q" and isinstance(last["result"]["ok"], bool) and "pick" in last["result"], last)
@@ -83,7 +84,7 @@ async def main():
         # plan tick, settings, reset
         await pg.evaluate("window.__prep.journal().append({ type: 'cfg', d: '2026-12-05', h: 2 })")
         check("settings come from the projection", (await pg.evaluate("window.__prep.cfg()")) == {"d": "2026-12-05", "h": 2, "m": 45, "r": 25})
-        await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(200)
+        await tab(pg, 'set'); await pg.wait_for_timeout(200)
         n_before = len(await events(pg))
         await pg.click('[data-a="reset"]'); await pg.click('[data-a="reset"]'); await pg.wait_for_timeout(400)
         st = await S(pg)
@@ -109,7 +110,7 @@ async def main():
         check("after a reload the state is the same and the old key is not reread", await S(pg) == legacy_state and len(await events(pg)) == proj)
         # the progress import (Progres › Importă) adds only what differs
         imp = {"v": 1, "r": 0, "q": {"py-01": {"b": 5, "n": 9, "c": 9, "l": 1, "t": 1800000000000}, "py-02": {"b": 2, "n": 1, "c": 1, "l": 1, "t": 1700000009000}}, "o": {}, "x": {}, "k": {}, "s": {}, "p": {}, "l": {}, "h": []}
-        await pg.click('.tab[data-tab="progress"]'); await pg.click('[data-a="imp"]'); await pg.fill("#imp-t", json.dumps(imp)); await pg.click('[data-a="do-imp"]'); await pg.wait_for_timeout(500)
+        await tab(pg, 'set'); await pg.click('[data-a="imp"]'); await pg.fill("#imp-t", json.dumps(imp)); await pg.click('[data-a="do-imp"]'); await pg.wait_for_timeout(500)
         st = await S(pg)
         check("importing a progress file merges by item (newer wins) and keeps the rest", st["q"]["py-01"]["b"] == 5 and st["q"]["py-02"]["n"] == 1 and st["o"]["o-x"]["b"] == 2 and st["c"]["d"] == "2026-12-01", st["q"])
         ev = await events(pg)
@@ -127,7 +128,7 @@ async def main():
         check("and survive a reload through the mirror", (await S(pg))["q"]["py-01"]["n"] == 1)
         # the progress import (Progres › Importă) must work too: no store means no journal merge, so it goes through the projection and the mirror
         imp = {"v": 1, "r": 0, "q": {"py-09": {"b": 4, "n": 7, "c": 7, "l": 1, "t": 1800000000000}}, "o": {}, "x": {}, "k": {}, "s": {}, "p": {}, "l": {}, "h": []}
-        await pg.click('.tab[data-tab="progress"]'); await pg.click('[data-a="imp"]'); await pg.fill("#imp-t", json.dumps(imp)); await pg.click('[data-a="do-imp"]'); await pg.wait_for_timeout(500)
+        await tab(pg, 'set'); await pg.click('[data-a="imp"]'); await pg.fill("#imp-t", json.dumps(imp)); await pg.click('[data-a="do-imp"]'); await pg.wait_for_timeout(500)
         toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
         check("without IndexedDB the progress import works", (await S(pg))["q"]["py-09"]["b"] == 4 and "nu a mers" not in toast, toast)
         await pg.reload(); await pg.wait_for_timeout(500)
@@ -137,7 +138,7 @@ async def main():
 
         # ---- artifact: the old way (S in localStorage, no journal storage) ----
         ctx, pg = await new_page(b, ARTIFACT, page=ART)
-        await pg.click('.tab[data-tab="quiz"]'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.click(".opt >> nth=0"); await pg.wait_for_timeout(400)
+        await tab(pg, 'quiz'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.click(".opt >> nth=0"); await pg.wait_for_timeout(400)
         st = await S(pg)
         saved = json.loads(await pg.evaluate("localStorage.getItem('onapsis-prep-v1')"))
         check("in the artifact an answer on screen still lands in S", len(st["q"]) == 1 and list(st["q"].values())[0]["n"] == 1, st["q"])
@@ -145,7 +146,7 @@ async def main():
         check("no journal key, no IndexedDB database, no events", await pg.evaluate("localStorage.getItem('onapsis-journal-v1')") is None and await events(pg) == [] and (await pg.evaluate("indexedDB.databases ? indexedDB.databases().then(d => d.length) : 0")) == 0)
         await pg.reload(); await pg.wait_for_timeout(500)
         check("a reload in the artifact restores S from the old key", (await S(pg)) == saved)
-        await pg.click('.tab[data-tab="progress"]'); await pg.click('[data-a="reset"]'); await pg.click('[data-a="reset"]'); await pg.wait_for_timeout(300)
+        await tab(pg, 'set'); await pg.click('[data-a="reset"]'); await pg.click('[data-a="reset"]'); await pg.wait_for_timeout(300)
         st = await S(pg)
         check("reset in the artifact empties S and saves it", st["q"] == {} and st["r"] > 0 and json.loads(await pg.evaluate("localStorage.getItem('onapsis-prep-v1')"))["r"] == st["r"])
         check("no console errors (artifact)", not pg.errs, pg.errs)

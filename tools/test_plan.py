@@ -1,5 +1,6 @@
 # Checks the generated plan, the Leitner due dates, the open questions, the "Formulări" page and the interview settings.
 import asyncio, datetime, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -164,15 +165,14 @@ async def main():
         ok(mt["normKeeps"] == {"d": "", "h": 2, "m": 30, "r": 15, "t": 5}, "normalize keeps a cleared date and the new settings " + str(mt["normKeeps"]))
 
         # UI: plan tab after the state above (the page re-renders on tab switch)
-        await pg.click('.tab[data-tab="progress"]')
-        await pg.click('.tab[data-tab="plan"]')
+        await tab(pg, 'progress')
+        await tab(pg, 'plan')
         await pg.wait_for_timeout(150)
         plan_ui = await pg.evaluate("""() => ({
-          hdr: document.querySelector('#hdr-k').textContent, t: document.querySelector('#hdr-t').textContent,
-          due: document.querySelector('.card.due').innerText, days: document.querySelectorAll('details.day').length,
-          next: document.querySelector('.card.next') ? document.querySelector('.card.next').innerText.slice(0, 80) : '' })""")
+          t: document.querySelector('#today-when').textContent, due: document.querySelector('#main').innerText.split('Planul pe zile')[0] + (document.querySelector('.today-d') || {}).innerText, days: document.querySelectorAll('details.day').length,
+          next: document.querySelector('.today').innerText.slice(0, 80) })""")
         print("plan ui:", json.dumps(plan_ui, ensure_ascii=False))
-        ok(plan_ui["days"] == 3 and "Mai sunt 2 zile" in plan_ui["t"] and ("grile" in plan_ui["due"] or "1 grilă" in plan_ui["due"]), "plan page renders the generated days and the due card")
+        ok(plan_ui["days"] == 3 and "Mai sunt 2 zile" in plan_ui["t"] and ("grile" in plan_ui["due"] or "1 grilă" in plan_ui["due"]), "plan page renders the generated days, the date and what is due")
         await pg.screenshot(path=str(SHOTS / "6-plan-gen.png"), full_page=False)
 
         # start today's "Scadențe" task → due MCQ run
@@ -184,7 +184,7 @@ async def main():
         if await pg.query_selector('[data-a="close-result"]'): await pg.click('[data-a="close-result"]')
 
         # open questions: ask → reveal → grade → result
-        await pg.click('.tab[data-tab="oral"]')
+        await tab(pg, 'oral')
         await pg.click('[data-a="open"][data-f="smart"]')
         await pg.wait_for_timeout(150)
         ask = await pg.evaluate("""() => ({ q: document.querySelector('.icard-q').textContent.length, reveal: !!document.querySelector('[data-a=open-reveal]'), grade: !!document.querySelector('[data-a=open-grade]') })""")
@@ -214,7 +214,7 @@ async def main():
         await pg.click('[data-a="close-result"]')
 
         # study: formulations page
-        await pg.click('.tab[data-tab="study"]')
+        await tab(pg, 'study')
         await pg.click('[data-a="seg"][data-seg="intv"]')
         await pg.wait_for_timeout(150)
         intv = await pg.evaluate("""() => {
@@ -234,8 +234,9 @@ async def main():
         await pg.click('[data-a="intv-f"][data-f="p1"]'); await pg.wait_for_timeout(100)
         await pg.screenshot(path=str(SHOTS / "9-intv.png"), full_page=False)
 
-        # progress: settings change the header and the plan
-        await pg.click('.tab[data-tab="progress"]')
+        # settings change Azi and the plan
+        await tab(pg, 'progress'); weak_card = await pg.locator('[data-a=redo-weak]').count() == 1
+        await tab(pg, 'set')
         await pg.wait_for_timeout(100)
         # four days from today, so the check does not depend on the date the suite runs
         target = datetime.date.today() + datetime.timedelta(days=4)
@@ -246,38 +247,39 @@ async def main():
         await pg.select_option('#cfg-h', '2')
         await pg.click('[data-a="cfg-save"]')
         await pg.wait_for_timeout(150)
-        cfg = await pg.evaluate("() => ({ hdr: document.querySelector('#hdr-k').textContent, c: window.__prep.state().c, days: window.__prep.genPlan().length, weak: !!document.querySelector('[data-a=redo-weak]') })")
+        await tab(pg, 'plan')
+        cfg = await pg.evaluate("() => ({ hdr: document.querySelector('#today-when').textContent, c: window.__prep.state().c, days: window.__prep.genPlan().length })")
         print("cfg:", json.dumps(cfg, ensure_ascii=False))
-        ok(hdr_exp in cfg["hdr"] and cfg["c"]["h"] == 2 and cfg["days"] == 5 and cfg["weak"], "settings: date + hours saved, header and plan follow, weak-spots card present")
+        ok(hdr_exp in cfg["hdr"] and cfg["c"]["h"] == 2 and cfg["days"] == 5 and weak_card, "settings: date + hours saved, Azi and the plan follow, weak-spots row in Progres")
         await pg.emulate_media(color_scheme="dark")
         await pg.evaluate("window.scrollTo(0, document.body.scrollHeight)")
         await pg.wait_for_timeout(100)
         await pg.screenshot(path=str(SHOTS / "10-progress-cfg-dark.png"), full_page=False)
-        await pg.click('.tab[data-tab="plan"]')
+        await tab(pg, 'plan')
         await pg.wait_for_timeout(100)
         await pg.screenshot(path=str(SHOTS / "11-plan-dark.png"), full_page=True)
         # maintenance from the settings: minutes per day, review cap, "Fără dată"
-        await pg.click('.tab[data-tab="progress"]')
+        await tab(pg, 'set')
         await pg.wait_for_timeout(100)
         await pg.select_option('#cfg-m', '30')
         await pg.select_option('#cfg-r', '15')
         await pg.click('[data-a="cfg-clear"]')
         await pg.wait_for_timeout(150)
-        mc = await pg.evaluate("() => ({ c: window.__prep.state().c, mode: window.__prep.planMode(), hdr: document.querySelector('#hdr-t').textContent, cfgText: document.querySelector('#cfg-d').closest('section').innerText })")
+        mc = await pg.evaluate("() => ({ c: window.__prep.state().c, mode: window.__prep.planMode(), cfgText: document.querySelector('#cfg-d').closest('section').innerText })")
         print("maint cfg:", json.dumps(mc, ensure_ascii=False))
-        ok(mc["c"]["d"] == "" and mc["c"]["m"] == 30 and mc["c"]["r"] == 15 and mc["c"]["h"] == 2 and mc["mode"] == "maint" and "Întreținere" in mc["hdr"] and "Întreținere" in mc["cfgText"], "settings: 'Fără dată' clears the date and keeps minutes, cap and hours; the header says Întreținere")
-        await pg.click('.tab[data-tab="plan"]')
+        ok(mc["c"]["d"] == "" and mc["c"]["m"] == 30 and mc["c"]["r"] == 15 and mc["c"]["h"] == 2 and mc["mode"] == "maint" and "Întreținere" in mc["cfgText"], "settings: 'Fără dată' clears the date and keeps minutes, cap and hours")
+        await tab(pg, 'plan')
         await pg.wait_for_timeout(100)
-        pm = await pg.evaluate("() => ({ hero: document.querySelector('.card.hero').innerText, days: document.querySelectorAll('details.day').length, passed: document.body.innerText.includes('Interviul a trecut') })")
-        ok("Întreținere" in pm["hero"] and pm["days"] == 1 and not pm["passed"], "plan in maintenance: one day, the hero says Întreținere, no 'Interviul a trecut' " + json.dumps(pm, ensure_ascii=False))
+        pm = await pg.evaluate("() => ({ hero: document.querySelector('#today-when').innerText, lists: document.querySelectorAll('.today-list').length, days: document.querySelectorAll('details.day').length, passed: document.body.innerText.includes('Interviul a trecut') })")
+        ok(pm["hero"].split(",")[0].lower() == days_ro[datetime.date.today().weekday()] and pm["lists"] == 1 and pm["days"] == 0 and not pm["passed"], "plan in maintenance: only today's list, under today's date, no 'Interviul a trecut' " + json.dumps(pm, ensure_ascii=False))
         await pg.screenshot(path=str(SHOTS / "12-plan-maint-dark.png"), full_page=True)
         await pg.emulate_media(color_scheme="light")
         await pg.screenshot(path=str(SHOTS / "12-plan-maint-light.png"), full_page=True)
-        await pg.click('.tab[data-tab="progress"]')
+        await tab(pg, 'set')
         await pg.wait_for_timeout(100)
         await pg.locator('#cfg-d').scroll_into_view_if_needed()
         await pg.screenshot(path=str(SHOTS / "13-progress-maint-light.png"), full_page=False)
-        await pg.click('.tab[data-tab="plan"]')
+        await tab(pg, 'plan')
         await pg.wait_for_timeout(100)
         overflow = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         ok(overflow == 0, "no horizontal overflow")

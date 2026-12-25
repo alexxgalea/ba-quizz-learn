@@ -2,6 +2,7 @@
 # the pre-ticking from the verdict, errors / missing under the code, re-checking after an edit, the error messages with retry, and the
 # prompt / parse functions on edge cases. The model is a scripted `sample` with a queue of replies and a call log (same idea as test_gaps.py).
 import asyncio, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -38,7 +39,7 @@ async def new_page(b, init=None, scheme="light"):
     return ctx, pg
 
 async def open_skel(pg, sid=SID):
-    await pg.click('nav button[data-tab="study"]')
+    await tab(pg, 'study')
     await pg.click('button[data-a="seg"][data-seg="skel"]')
     await pg.click('button[data-a="skel"][data-k="%s"]' % sid)
 

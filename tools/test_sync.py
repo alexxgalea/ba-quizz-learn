@@ -2,6 +2,7 @@
 # (POST /events idempotent după id, GET /events?after=&limit=, antet Authorization: Bearer). Logica pură e testată în Node (tools/unit/sync.test.mjs); aici: ecranul, linia de stare,
 # două dispozitive reale (două contexte de browser), fără semnal, secret greșit, reset, și faptul că secretul nu ajunge în S, în jurnal sau în export.
 import asyncio, json, pathlib
+from nav import tab
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -52,7 +53,8 @@ async def new_device(b, srv, page=None):
     return ctx, pg
 
 async def status(pg): return (await pg.inner_text("#jsync-l")).strip()
-async def to_progress(pg): await pg.click('.tab[data-tab="progress"]'); await pg.wait_for_timeout(200)
+async def badge(pg): await tab(pg, "progress"); v = await pg.locator("#set-warn").is_visible(); await tab(pg, "set"); return v
+async def to_progress(pg): await tab(pg, 'set'); await pg.wait_for_timeout(200)
 async def connect(pg, url=URL, secret=SECRET):
     await to_progress(pg)
     await pg.fill("#srv-url", url); await pg.fill("#srv-secret", secret)
@@ -107,7 +109,7 @@ async def main():
         check("A says no signal and counts the unsent", await wait_status(A, "Fără semnal") and "1 netrimis" in await status(A), await status(A))
         check("B counts two", await wait_status(B, "Fără semnal") and "2 netrimise" in await status(B), await status(B))
         check("the app keeps working offline", await box(A, "py-03") == 2 and await box(B, "py-04") == 3)
-        await A.click('.tab[data-tab="plan"]'); await A.wait_for_timeout(200)
+        await tab(A, 'plan'); await A.wait_for_timeout(200)
         check("the other screens are not blocked", await A.locator("#main").inner_text() != "")
         await to_progress(A)
         srv.down = False
@@ -133,16 +135,19 @@ async def main():
         check("without losing anything", await box(A, "py-05") == 2 and len(await A.evaluate("window.__prep.journal().unsent()")) >= 1)
         await to_progress(A); n_calls = len(srv.calls); await A.wait_for_timeout(2500)
         check("and without retrying in a loop", len(srv.calls) == n_calls, len(srv.calls) - n_calls)
+        check("the Setări row in Progres carries the sync badge", await badge(A))
         await A.fill("#srv-secret", SECRET); await A.click('[data-a="srv-save"]')
         check("the right secret recovers", await wait_status(A, "La zi."), await status(A))
+        check("and the badge goes away", not await badge(A))
         check("with the answer sent", any(e.get("item") == "py-05" for e in srv.events))
 
         # ---- ce vine de la server se vede pe ecran fără să atingi nimic ----
-        await to_progress(B)
+        await tab(B, "progress")
         kpi_before = await B.inner_text(".kpis")
         await A.evaluate("window.__prep.updQ('py-07', true); window.__prep.updQ('py-08', true)"); await A.wait_for_timeout(2500)
-        await B.click('[data-a="srv-sync"]'); await B.wait_for_timeout(900)
+        await B.evaluate("window.__prep.sync().syncNow()"); await B.wait_for_timeout(900)
         check("answers pulled from the server repaint the screen the user is on", await B.inner_text(".kpis") != kpi_before, kpi_before)
+        await to_progress(B)
         await B.fill("#srv-secret", "ceva-scris-de-mana")
         await B.evaluate("window.__prep.sync().syncNow()"); await B.wait_for_timeout(300)
         await A.evaluate("window.__prep.updQ('py-09', true)"); await A.wait_for_timeout(2500)
@@ -153,7 +158,7 @@ async def main():
         await B.reload(); await B.wait_for_timeout(1200)
         before = len(srv.calls)
         await A.evaluate("window.__prep.updQ('py-06', true)"); await A.wait_for_timeout(2500)
-        await B.click('.tab[data-tab="progress"]'); await B.click('[data-a="srv-sync"]'); await B.wait_for_timeout(800)
+        await tab(B, 'set'); await B.click('[data-a="srv-sync"]'); await B.wait_for_timeout(800)
         check("B gets the new answer after a restart", await box(B, "py-06") == 2)
         gets = [u for m, u in srv.calls[before:] if m == "GET"]
         check("the pull starts from the kept cursor, not from zero", gets and all("after=0" not in u for u in gets), gets)
