@@ -1,5 +1,5 @@
 import asyncio, json, pathlib
-from nav import tab
+from nav import tab, sheet
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -57,8 +57,7 @@ async def main():
         await pg.screenshot(path=str(SHOTS / "3-oral.png"), full_page=True)
         # study sheet with diagram, dark theme
         await pg.emulate_media(color_scheme="dark")
-        await tab(pg, 'study')
-        await pg.evaluate("document.querySelector('#sheet-celery summary').click()")
+        await sheet(pg, 'celery')
         await pg.wait_for_timeout(200)
         await pg.screenshot(path=str(SHOTS / "4-sheet-dark.png"), full_page=False)
         await tab(pg, 'progress')

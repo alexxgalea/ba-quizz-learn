@@ -1,7 +1,7 @@
 # Lecție live (spec .scratch/lectie-live): poziția lecției și recomandarea în aplicație, istoricul, butonul „Ascultă” din Studiu, butonul recomandat și vederea lecției din Jarvis.
 # Live și Audio sunt înlocuite de tools/jarvis_fakes.js; protocolul și sunetul real sunt acoperite de tools/unit/*.test.mjs.
 import asyncio, pathlib
-from nav import tab
+from nav import tab, sheet
 from playwright.async_api import async_playwright
 from fixed_day import pin
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -159,8 +159,7 @@ async def screens(b, scheme):
     mods = await ev(pg, MODS)
 
     # --- Studiu: butonul „Ascultă” pe fișă
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-gil summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'gil'); await pg.wait_for_timeout(150)
     check(tag + "the open sheet has a Ascultă button", await pg.locator('#sheet-gil [data-a="listen"][data-m="gil"]').count() == 1)
     await pg.screenshot(path=str(SHOTS / f"lesson_sheet_{scheme}.png"))
     await pg.click('#sheet-gil [data-a="listen"]'); await pg.wait_for_timeout(200)
@@ -314,8 +313,7 @@ async def sequences(b, scheme):
     await ev(pg, "localStorage.setItem('onapsis-gemini-v1', 'TESTKEY1234')"); await pg.reload(); await pg.wait_for_timeout(400)
     d = await ev(pg, "window.PREP.desf.asyncio")
     it = d["items"][0]
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-asyncio summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'asyncio'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-asyncio [data-a="listen"]'); await pg.wait_for_timeout(250)
     seen = []
     r = await tool(pg, "next_chunk"); await sound(pg)
@@ -520,8 +518,7 @@ async def unfoldings(b):
     await ev(pg, "localStorage.setItem('onapsis-gemini-v1', 'TESTKEY1234')"); await pg.reload(); await pg.wait_for_timeout(400)
     d = await ev(pg, "window.PREP.desf.behav")
     pts = await ev(pg, "window.PREP.sheets.behav.points")
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-behav summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'behav'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-behav [data-a="listen"]'); await pg.wait_for_timeout(250)
     async def whole(first):
         out = [first]
@@ -540,16 +537,14 @@ async def unfoldings(b):
     check("the model's instructions do not carry the map or the unfoldings", d["map"]["p"] not in sys_ and all(x["p"] not in sys_ for x in d["items"]))
     await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
 
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-aws summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'aws'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-aws [data-a="listen"]'); await pg.wait_for_timeout(250)
     a1 = await tool(pg, "next_chunk")
     lead = await ev(pg, "window.PREP.sheets.aws.lead")
     a = await whole(a1)
     check("a module without unfoldings goes through sequences too: the main idea as the opening card, then only the point", [x["tip"] for x in a] == ["harta", "punct"] and a[0]["continut"] == lead and "desf" not in a1 and "text" not in a1, [x["tip"] for x in a])
     # --- modul frontend (react): cartonașele exemplu (✗ / ✓) și pas încap la 360 px, fără derulare în card sau în lateral
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-react summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'react'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-react [data-a="listen"]'); await pg.wait_for_timeout(250)
     r = await tool(pg, "next_chunk"); await sound(pg)
     got = set()
@@ -586,8 +581,7 @@ async def robot(b, scheme):
     await pg.route("**/fonts.*", lambda r: r.abort())
     await fresh(pg)
     await ev(pg, "localStorage.setItem('onapsis-gemini-v1', 'TESTKEY1234')"); await pg.reload(); await pg.wait_for_timeout(400)
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-asyncio summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'asyncio'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-asyncio [data-a="listen"]'); await pg.wait_for_timeout(250)
     cls = lambda: pg.locator("#jv-bot").get_attribute("class")
     check(tag + "the robot takes the place of the orb in the lesson with the screen", await pg.locator("#jv-bot svg").count() == 1 and await pg.locator("#jv-orb").count() == 0 and await pg.locator("#jv-bot .mb").count() == 3)
@@ -633,8 +627,7 @@ async def robot(b, scheme):
     await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
     # un modul fără tablă: robotul e acolo, laserul nu
     await pg.click('[data-a="jv-again"]'); await pg.wait_for_timeout(150)
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-gil summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'gil'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-gil [data-a="listen"]'); await pg.wait_for_timeout(250)
     await tool(pg, "next_chunk"); await sound(pg)
     check(tag + "a module without a board has the robot but no laser", await pg.locator("#jv-bot").count() == 1 and await pg.locator("#jv-laser").count() == 0)
@@ -651,8 +644,7 @@ async def artifact(b):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.route("**/fonts.*", lambda r: r.abort())
     await fresh(pg)
-    await tab(pg, 'study'); await pg.wait_for_timeout(150)
-    await pg.click('#sheet-asyncio summary'); await pg.wait_for_timeout(150)
+    await sheet(pg, 'asyncio'); await pg.wait_for_timeout(150)
     check("in the artifact the sheet has no Ascultă button, but a link to the app", await pg.locator('[data-a="listen"]').count() == 0 and await pg.locator('#sheet-asyncio a[data-lesson-link]').count() == 1 and "alexxgalea.github.io/ba-quizz-learn/docs/app/" in (await pg.locator('#sheet-asyncio a[data-lesson-link]').get_attribute("href")))
     await tab(pg, 'jarvis'); await pg.wait_for_timeout(150)
     check("in the artifact the Jarvis tab has no lesson controls but says the lesson lives in the app", await pg.locator('[data-a="jv-lesson"], #jv-rec').count() == 0 and "lecți" in (await text(pg, "main")).lower() and not errs, errs)

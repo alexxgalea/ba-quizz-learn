@@ -1,6 +1,6 @@
 # python3 shot_q.py <module> <ID e.g. CEL-09> [dark] → answers wrong, expands everything (Pe larg, Cum o spui, răspunsul), screenshots the feedback at 360px
 import asyncio, pathlib, json, sys
-from nav import tab
+from nav import practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -16,8 +16,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
-        await tab(pg, 'quiz')
-        await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
+        await practice(pg, mod); await pg.wait_for_timeout(100)
         found = False
         for _ in range(40):
             if (await pg.inner_text('.q-id')).strip() == target: found = True; break

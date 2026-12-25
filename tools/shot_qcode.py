@@ -1,6 +1,6 @@
 # python3 shot_qcode.py <module> <ID> → screenshot of the question card (before answering)
 import asyncio, pathlib, sys
-from nav import tab
+from nav import practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -15,8 +15,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
-        await tab(pg, 'quiz')
-        await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
+        await practice(pg, mod); await pg.wait_for_timeout(100)
         for _ in range(25):
             if (await pg.inner_text('.q-id')).strip() == target: break
             await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)

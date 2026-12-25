@@ -1,6 +1,6 @@
 # Checks the guided flow: levels, context, "Nu știu încă", adaptive diagnostic, level-gated mix, mock without context.
 import asyncio, pathlib, json
-from nav import tab
+from nav import tab, practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -76,7 +76,7 @@ async def main():
 
         # 3) answer one question correctly with context, then see it collapsed in a module run
         await pg.click('[data-a="close-result"]')
-        await pg.click('[data-a="mcq-mod"][data-m="redis"]'); await pg.wait_for_timeout(120)
+        await practice(pg, 'redis'); await pg.wait_for_timeout(120)
         qid = await pg.evaluate("""() => document.querySelector('.q-id').textContent.toLowerCase()""")
         correct = await pg.evaluate("""(id) => { const T = window.__prep; return null; }""", qid)
         # pick the correct option by reading the data
@@ -87,7 +87,7 @@ async def main():
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(150)
         await pg.click('[data-a="close-result"]') if await pg.query_selector('[data-a="close-result"]') else None
         await pg.evaluate("""(id) => { /* start an 'ids' run with that question */ }""", qid)
-        await pg.click('[data-a="mcq-mod"][data-m="redis"]'); await pg.wait_for_timeout(120)
+        await practice(pg, 'redis'); await pg.wait_for_timeout(120)
         # walk to that question
         for i in range(12):
             cur = await pg.evaluate("""() => document.querySelector('.q-id').textContent.toLowerCase()""")
@@ -110,7 +110,7 @@ async def main():
         # 5) dark mode look of the context panel
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(150)
         await pg.emulate_media(color_scheme="dark")
-        await tab(pg, 'quiz'); await pg.click('[data-a="mcq-mod"][data-m="celery"]'); await pg.wait_for_timeout(150)
+        await practice(pg, 'celery'); await pg.wait_for_timeout(150)
         await pg.screenshot(path=str(SHOTS / "t5-dark.png"))
         overflow = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         print("horizontal overflow px:", overflow, "| errors:", errs)

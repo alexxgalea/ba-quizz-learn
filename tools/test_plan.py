@@ -1,6 +1,6 @@
 # Checks the generated plan, the Leitner due dates, the open questions, the "Formulări" page and the interview settings.
 import asyncio, datetime, json, pathlib
-from nav import tab
+from nav import tab, seg
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -214,8 +214,7 @@ async def main():
         await pg.click('[data-a="close-result"]')
 
         # study: formulations page
-        await tab(pg, 'study')
-        await pg.click('[data-a="seg"][data-seg="intv"]')
+        await seg(pg, 'intv')
         await pg.wait_for_timeout(150)
         intv = await pg.evaluate("""() => {
           const P = window.PREP, p1 = new Set(P.modules.filter(m => m.p === 1).map(m => m.id));

@@ -1,6 +1,6 @@
 # Checks the gap tracking and "smart theory": per-point miss counters (mc), wrong claims (w), theory on the verdict screen and Study › Pentru tine.
 import asyncio, pathlib, json
-from nav import tab
+from nav import tab, seg, practice
 from playwright.async_api import async_playwright
 from fixed_day import pin
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -41,8 +41,7 @@ async def seed(pg, cid, entry):
 async def state_o(pg, cid): return (await pg.evaluate("window.__prep.state().o"))[cid]
 
 async def start_gil(pg):
-    await tab(pg, 'oral'); await pg.wait_for_timeout(100)
-    await pg.click('[data-a="oral-mod"][data-m="gil"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
+    await practice(pg, 'gil', 'oral'); await pg.wait_for_selector('#ans-t', timeout=3000)
 
 async def main():
     async with async_playwright() as p:
@@ -75,8 +74,9 @@ async def main():
 
         # 1) Study › Pentru tine: empty state first
         await fresh(pg)
-        await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="gaps"]'); await pg.wait_for_timeout(100)
-        check("empty state explains where gaps come from; no count on the tab label", "Niciun gol încă" in await pg.inner_text('main') and "(" not in await pg.inner_text('[data-seg="gaps"]'))
+        await seg(pg, 'gaps'); await pg.wait_for_timeout(100)
+        check("empty state explains where gaps come from", "Niciun gol încă" in await pg.inner_text('main'))
+        await tab(pg, 'progress'); check("no gaps: no row in Progres", await pg.locator('[data-seg="gaps"]').count() == 0)
 
         # 2) plain flow (no sample): ticks decide the counters; the review shows theory for what is missed
         await fresh(pg)
@@ -121,8 +121,8 @@ async def main():
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(100)
         if await pg.locator('[data-a="close-result"]').count(): await pg.click('[data-a="close-result"]')
         await seed(pg, A["id"], {"b": 1, "n": 2, "s": 30, "t": 1000, "mc": {"2": 3, "3": 1}, "m": [2, 3], "w": ["Cred că GIL-ul face codul thread-safe."]})
-        await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="gaps"]'); await pg.wait_for_timeout(100)
-        check("tab label shows the number of gaps", "(2)" in await pg.inner_text('[data-seg="gaps"]'))
+        await tab(pg, 'progress'); check("the row in Progres shows the number of gaps", "2 puncte" in await pg.inner_text('[data-seg="gaps"]'))
+        await seg(pg, 'gaps'); await pg.wait_for_timeout(100)
         rows = await pg.eval_on_selector_all('details.gap > summary', "els => els.map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
         check("heaviest gap first, with its counter", len(rows) == 2 and rows[0].endswith("×3") and rows[1].endswith("×1"), rows)
         check("a repeated gap is flagged", await pg.locator('details.gap >> nth=0 >> summary .chip.bad').count() == 1 and await pg.locator('details.gap >> nth=1 >> summary .chip.bad').count() == 0)
@@ -157,7 +157,7 @@ async def main():
         check("wrong claims saved on the card (w), counters set for the missed points", e.get("w") == ["GIL nu protejează invarianții"] and len(e.get("mc", {})) == e["n"] * 0 + len(e["m"]) and "0" not in e.get("mc", {}), e)
         await pg2.click('[data-a="quit"]'); await pg2.click('[data-a="quit"]'); await pg2.wait_for_timeout(100)
         if await pg2.locator('[data-a="close-result"]').count(): await pg2.click('[data-a="close-result"]')
-        await tab(pg2, 'study'); await pg2.click('[data-a="seg"][data-seg="gaps"]'); await pg2.click('details.gap >> nth=0 >> summary'); await pg2.wait_for_timeout(100)
+        await seg(pg2, 'gaps'); await pg2.click('details.gap >> nth=0 >> summary'); await pg2.wait_for_timeout(100)
         check("Study shows what was said wrong last time", "Ai spus greșit" in await pg2.inner_text('details.gap >> nth=0') and "GIL nu protejează invarianții" in await pg2.inner_text('details.gap >> nth=0'))
         await tab(pg2, 'oral'); await pg2.click('[data-a="iv-mock"]'); await pg2.wait_for_selector('#ans-t')
         await pg2.fill('#ans-t', "GIL-ul lasă un singur thread să execute bytecode, deci pentru CPU-bound folosesc procese.")
@@ -167,7 +167,7 @@ async def main():
         await fresh(pg2)
         A = await pg2.evaluate("(() => { const c = window.PREP.oral.find(c => c.m === 'gil'); return { id: c.id, k: c.k, n: c.k.length }; })()")
         await seed(pg2, A["id"], {"b": 2, "n": 3, "s": 60, "t": 5000, "mc": {"2": 2}, "m": [2], "w": ["Cred că GIL-ul face codul thread-safe."]})
-        await tab(pg2, 'study'); await pg2.click('[data-a="seg"][data-seg="gaps"]'); await pg2.click('details.gap >> summary'); await pg2.wait_for_timeout(100)
+        await seg(pg2, 'gaps'); await pg2.click('details.gap >> summary'); await pg2.wait_for_timeout(100)
         await pg2.click('[data-a="th-explain"]'); await pg2.wait_for_selector('.gap-les', timeout=3000)
         c0 = [c for c in await pg2.evaluate("window.__calls") if c["kind"] == "lesson"][0]
         check("lesson: default tier, no cache, no signal key, point and wrong claim in the prompt, no candidate text in Study", c0["tier"] == "default" and c0["cache"] is False and not c0["hasSignal"] and A["k"][2] in c0["prompt"] and "thread-safe" in c0["prompt"] and "Ce a scris candidatul" not in c0["prompt"] and "nu avem textul lui" in c0["prompt"], c0["prompt"][:200])
@@ -188,7 +188,7 @@ async def main():
         e = await state_o(pg2, A["id"])
         check("good answer: 'Reparat'; counter cleared, point out of `m`, merge stamp `gt` set", e.get("mc") == {} and "m" not in e and e.get("gt", 0) > 5000, e)
         check("repair does not touch the Leitner schedule (b, n, s, t unchanged)", all(e[k] == before[k] for k in ["b", "n", "s", "t"]), (e, before))
-        check("Study keeps showing the repaired point; tab label has no count", "Reparat" in await pg2.inner_text('main') and "(" not in await pg2.inner_text('[data-seg="gaps"]'))
+        check("the page keeps showing the repaired point", "Reparat" in await pg2.inner_text('main'))
         M = await pg2.evaluate("""() => {
           const T = window.__prep, mk = o => Object.assign(T.normalize({}), { o: { x: o } });
           const fixed = { t: 100, gt: 500, mc: {} }, stale = { t: 100, mc: { 1: 3 }, m: [1] };
@@ -222,12 +222,12 @@ async def main():
           const g = days[0].tasks.find(t => t.key === 'gap');
           return { g: g && { go: g.go, min: g.min, text: g.text }, m: last.tasks.map(t => t.id.replace(/^g[\\d-]+-/, '')), when: last.when };
         }""")
-        check("plan: evening 'gap' task opens Pentru tine; morning has m-gap after the warm-up, label 50–60", P["g"] and P["g"]["go"] == {"t": "study", "tab": "gaps"} and "goluri" in P["g"]["text"] and "m-gap" in P["m"] and "50–60" in P["when"], P)
+        check("plan: evening 'gap' task opens the page of gaps; morning has m-gap after the warm-up, label 50–60", P["g"] and P["g"]["go"] == {"t": "study", "tab": "gaps"} and "goluri" in P["g"]["text"] and "m-gap" in P["m"] and "50–60" in P["when"], P)
         K = await pg2.evaluate("window.__prep.genPlan()[0].tasks.map(t => t.key)")
         check("regression: adding the gap task leaves the rest of the evening recipe alone (oral present, no smart/open fallback)", "oral" in K and "smart" not in K and "open" not in K and K.count("gap") == 1, K)
         await tab(pg2, 'plan'); await pg2.wait_for_timeout(100)
         await pg2.evaluate('[...document.querySelectorAll(\'[data-a="go"]\')].find(b => /-gap$/.test(b.dataset.id) && !/-m-gap$/.test(b.dataset.id)).click()'); await pg2.wait_for_timeout(100)
-        check("the plan task opens Study › Pentru tine", "Ce ratezi" in await pg2.inner_text('main'))
+        check("the plan task opens the page of gaps", "Ratate la oral" in await pg2.inner_text('main h1'))
         W = await pg2.evaluate("""() => {
           const T = window.__prep, s = T.state(), cs = window.PREP.oral.filter(c => window.PREP.modules.find(m => m.id === c.m).p === 1).slice(0, 3);
           const out = {};
@@ -244,7 +244,7 @@ async def main():
         await pin(ctx3)
         await pg3.route("**/fonts.*", lambda r: r.abort()); await fresh(pg3)
         await seed(pg3, A["id"], {"b": 1, "n": 1, "s": 30, "t": 1000, "mc": {"1": 2}, "m": [1]})
-        await tab(pg3, 'study'); await pg3.click('[data-a="seg"][data-seg="gaps"]'); await pg3.click('details.gap >> summary'); await pg3.wait_for_timeout(100)
+        await seg(pg3, 'gaps'); await pg3.click('details.gap >> summary'); await pg3.wait_for_timeout(100)
         check("no sample: theory only, no explain or targeted-question buttons", await pg3.locator('details.gap .gap-i').count() == 1 and await pg3.locator('[data-a="th-explain"], [data-a="th-test"]').count() == 0)
         check("no page errors (with sample)", not errs2, errs2)
         await b.close()

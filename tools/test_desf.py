@@ -3,7 +3,7 @@
 # se injectează în pagină (window.PREP.desf, același obiect pe care îl citește aplicația) o desfășurare de probă la modulul frontend (care are acum date reale: fixture-ul le suprascrie).
 # "Întreabă despre asta" primește harta și desfășurările în context: modelul e un `sample` fals care reține cererile.
 import asyncio, json, pathlib
-from nav import tab
+from nav import sheet
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -46,9 +46,7 @@ async def new_page(b, scheme="light", init=None):
     return ctx, pg
 
 async def open_sheet(pg, mod):
-    await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="sheets"]'); await pg.wait_for_timeout(100)
-    if not await pg.evaluate(f"!!document.querySelector('#sheet-{mod}[open]')"):
-        await pg.evaluate(f"document.querySelector('#sheet-{mod} summary').click()"); await pg.wait_for_timeout(250)
+    await sheet(pg, mod); await pg.wait_for_timeout(100)
 
 async def main():
     async with async_playwright() as p:
@@ -113,7 +111,6 @@ async def main():
             check(tag + "no console errors", not pg.errs, pg.errs)
 
             # ---- a module without explanations looks as before ----
-            await pg.evaluate(f"document.querySelector('{S}summary').click()"); await pg.wait_for_timeout(150)
             await open_sheet(pg, "aws")
             P = "#sheet-aws "
             n_ctl = await pg.evaluate("window.PREP.sheets.aws.points.length")
@@ -121,7 +118,6 @@ async def main():
             check(tag + "a module without explanations: no numbers, no buttons, plain list", await pg.locator(P + ".pn").count() == 0 and await pg.locator(P + "[data-a^='dz']").count() == 0 and await pg.locator(P + "ul.pts > li").count() == n_ctl)
 
             # ---- python (tichetul 03): harta și 10 desfășurări, cu C++ doar unde există un echivalent ----
-            await pg.evaluate(f"document.querySelector('{P}summary').click()"); await pg.wait_for_timeout(150)
             dp = await pg.evaluate("window.PREP.desf.python")
             n_py = await pg.evaluate("window.PREP.sheets.python.points.length")
             await open_sheet(pg, "python")
@@ -137,7 +133,6 @@ async def main():
             check(tag + "python: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- gil (tichetul 04): harta și 8 desfășurări; C++ la 1, 4 și 7 (thread-uri, procese, mutex), fără echivalent în rest ----
-            await pg.evaluate(f"document.querySelector('{Y}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa python, ca să se deschidă gil
             dg = await pg.evaluate("window.PREP.desf.gil")
             n_gil = await pg.evaluate("window.PREP.sheets.gil.points.length")
             await open_sheet(pg, "gil")
@@ -154,7 +149,6 @@ async def main():
             check(tag + "gil: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- asyncio (tichetul 05): harta și 11 desfășurări; C++ la 1, 2, 5, 6 și 9 (event loop, std::async, wait_for, catch, std::queue) ----
-            await pg.evaluate(f"document.querySelector('{G}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa gil, ca să se deschidă asyncio
             da = await pg.evaluate("window.PREP.desf.asyncio")
             n_aio = await pg.evaluate("window.PREP.sheets.asyncio.points.length")
             await open_sheet(pg, "asyncio")
@@ -171,7 +165,6 @@ async def main():
             check(tag + "asyncio: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- asgi (tichetul 06): harta și 10 desfășurări; C++ doar la 3 (fork / waitpid); la 5 și 7 exemple ```text ----
-            await pg.evaluate(f"document.querySelector('{A}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa asyncio, ca să se deschidă asgi
             dsg = await pg.evaluate("window.PREP.desf.asgi")
             n_asgi = await pg.evaluate("window.PREP.sheets.asgi.points.length")
             await open_sheet(pg, "asgi")
@@ -188,7 +181,6 @@ async def main():
             check(tag + "asgi: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- pytest (tichetul 07; punctele 1–6 adăugate la început pe 26 noiembrie 2026): harta și 19 desfășurări; C++ la 8, 10, 12 și 15 (GoogleTest: fixture, teste cu parametri, gMock, ceas injectat) ----
-            await pg.evaluate(f"document.querySelector('{S_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa asgi, ca să se deschidă pytest
             dpt = await pg.evaluate("window.PREP.desf.pytest")
             n_pt = await pg.evaluate("window.PREP.sheets.pytest.points.length")
             await open_sheet(pg, "pytest")
@@ -207,7 +199,6 @@ async def main():
             check(tag + "pytest: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- frontend (tichetul 08, rescris în tichetul 05 din frontend extins): harta și 13 desfășurări în formatul de frontend; C++ doar la 1 (captură lambda) și 10 (std::variant); Pas cu pas la 1, 2, 3, 4, 6, 7, 8 și 13; exemple ✗ / ✓; toate exemplele sunt TS / TSX / JS, deci fără colorare Python ----
-            await pg.evaluate(f"document.querySelector('{T_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa pytest, ca să se deschidă frontend
             dfe = await pg.evaluate("window.PREP.desf.frontend")
             n_fe = await pg.evaluate("window.PREP.sheets.frontend.points.length")
             await open_sheet(pg, "frontend")
@@ -228,7 +219,6 @@ async def main():
             check(tag + "frontend: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- js (frontend extins, tichetul 02): harta și 8 desfășurări; C++ la 3 (lambdă cu captură) și 4 (`[this]`); Pas cu pas la 1, 2, 3, 4, 7 și 8; exemple JS fără colorare Python ----
-            await pg.evaluate(f"document.querySelector('{E_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa frontend, ca să se deschidă js
             djs = await pg.evaluate("window.PREP.desf.js")
             n_js = await pg.evaluate("window.PREP.sheets.js.points.length")
             order = await pg.evaluate("window.PREP.modules.map(m => m.id + ':' + m.p).filter(x => /^(js|frontend):/.test(x))")
@@ -251,7 +241,6 @@ async def main():
             check(tag + "js: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- ts (frontend extins, tichetul 06): harta și 8 desfășurări; C++ la 1 (nominal) și 4 (template-uri), cu Unde nu ține; Pas cu pas la 3 și 5; exemple TS / TSX fără colorare Python ----
-            await pg.evaluate(f"document.querySelector('{J_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa js, ca să se deschidă ts
             dts = await pg.evaluate("window.PREP.desf.ts")
             n_ts = await pg.evaluate("window.PREP.sheets.ts.points.length")
             order = await pg.evaluate("window.PREP.modules.map(m => m.id + ':' + m.p).filter(x => /^(js|ts|react|frontend):/.test(x))")
@@ -274,7 +263,6 @@ async def main():
             check(tag + "ts: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- react (frontend extins, tichetul 03): harta și 8 desfășurări; fără C++ (nu există echivalent real); Pas cu pas la 2, 3, 4, 6 și 8; exemple TSX fără colorare Python ----
-            await pg.evaluate(f"document.querySelector('{TS_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa ts, ca să se deschidă react
             drc = await pg.evaluate("window.PREP.desf.react")
             n_rc = await pg.evaluate("window.PREP.sheets.react.points.length")
             order = await pg.evaluate("window.PREP.modules.map(m => m.id + ':' + m.p).filter(x => /^(js|react|frontend):/.test(x))")
@@ -296,7 +284,6 @@ async def main():
             check(tag + "react: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- fedebug (frontend extins, tichetul 04): harta și 6 desfășurări; fără C++; Pas cu pas la 1, 2 și 5; exemple JS / TS / TSX fără colorare Python ----
-            await pg.evaluate(f"document.querySelector('{R_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa react, ca să se deschidă fedebug
             dfd_ = await pg.evaluate("window.PREP.desf.fedebug")
             n_fd = await pg.evaluate("window.PREP.sheets.fedebug.points.length")
             order = await pg.evaluate("window.PREP.modules.map(m => m.id + ':' + m.p).filter(x => /^(js|react|frontend|fedebug):/.test(x))")
@@ -318,7 +305,6 @@ async def main():
             check(tag + "fedebug: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- design (tichetul 09): harta și 9 desfășurări; fără C++ (nu există echivalent real), exemple Python colorate și blocuri `text` (SQL) necolorate ----
-            await pg.evaluate(f"document.querySelector('{D_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa fedebug, ca să se deschidă design
             dfd = await pg.evaluate("window.PREP.desf.design")
             n_ds = await pg.evaluate("window.PREP.sheets.design.points.length")
             await open_sheet(pg, "design")
@@ -335,7 +321,6 @@ async def main():
             check(tag + "design: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
 
             # ---- sqlalchemy (tichetul 11): harta și 12 desfășurări; C++ doar la 6 (RAII față de `with Session`); Python la 1, 3, 6 și 11 (colorat), restul ```text (necolorat) ----
-            await pg.evaluate(f"document.querySelector('{D_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa design, ca să se deschidă sqlalchemy
             dsq = await pg.evaluate("window.PREP.desf.sqlalchemy")
             n_sq = await pg.evaluate("window.PREP.sheets.sqlalchemy.points.length")
             await open_sheet(pg, "sqlalchemy")
@@ -352,7 +337,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_sqlalchemy_{scheme}.png"), full_page=True)
             check(tag + "sqlalchemy: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- postgres (tichetul 12): harta și 11 desfășurări; C++ doar la 3 (lost update) și 5 (deadlock), exemple SQL în blocuri `text` (necolorate), un singur exemplu Python (colorat) ----
-            await pg.evaluate(f"document.querySelector('{Q_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa sqlalchemy, ca să se deschidă postgres
             dfp = await pg.evaluate("window.PREP.desf.postgres")
             n_pg = await pg.evaluate("window.PREP.sheets.postgres.points.length")
             await open_sheet(pg, "postgres")
@@ -369,7 +353,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_postgres_{scheme}.png"), full_page=True)
             check(tag + "postgres: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- index (tichetul 13): harta și 11 desfășurări; C++ la 1, 4, 7 și 11 (std::map, cheie pair, unordered_map, index inversat); exemple Python colorate (1, 4, 6, 11) și SQL ```text necolorat ----
-            await pg.evaluate(f"document.querySelector('{G_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa postgres, ca să se deschidă index
             dix = await pg.evaluate("window.PREP.desf.index")
             n_ix = await pg.evaluate("window.PREP.sheets.index.points.length")
             await open_sheet(pg, "index")
@@ -386,7 +369,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_index_{scheme}.png"), full_page=True)
             check(tag + "index: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- runtime (tichetul 15): harta și 8 desfășurări; C++ la 1, 3, 4, 6, 7 și 8 (compilare, tipare statică, conversii, AOT, shared_ptr, main), fără echivalent la 2 și 5; toate exemplele sunt Python (colorate) ----
-            await pg.evaluate(f"document.querySelector('{I_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa index, ca să se deschidă runtime
             drt = await pg.evaluate("window.PREP.desf.runtime")
             n_rt = await pg.evaluate("window.PREP.sheets.runtime.points.length")
             await open_sheet(pg, "runtime")
@@ -403,7 +385,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_runtime_{scheme}.png"), full_page=True)
             check(tag + "runtime: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- security (tichetul 16): harta și 11 desfășurări; C++ doar la 3 (std::system / execvp) și 10 (random_device, memcmp); Python colorat la 1–8 și 10, ```text necolorat la 9 și 11 ----
-            await pg.evaluate(f"document.querySelector('{R_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa runtime, ca să se deschidă security
             dsc = await pg.evaluate("window.PREP.desf.security")
             n_sc = await pg.evaluate("window.PREP.sheets.security.points.length")
             await open_sheet(pg, "security")
@@ -420,7 +401,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_security_{scheme}.png"), full_page=True)
             check(tag + "security: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- celery (tichetul 14): harta și 12 desfășurări; fără C++ (nicio comparație reală); exemple Python colorate (1, 2, 5, 6, 11) și ```text necolorat (3, 4, 7, 8, 9, 10, 12) ----
-            await pg.evaluate(f"document.querySelector('{S_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa security, ca să se deschidă celery
             dce = await pg.evaluate("window.PREP.desf.celery")
             n_ce = await pg.evaluate("window.PREP.sheets.celery.points.length")
             await open_sheet(pg, "celery")
@@ -436,7 +416,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_celery_{scheme}.png"), full_page=True)
             check(tag + "celery: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- redis (tichetul 17): harta și 10 desfășurări; C++ doar la 1 (cu 'Unde nu ține'); exemple Python colorate (1, 5, 6, 7, 8), ```text necolorat (2, 3, 4, 9) ----
-            await pg.evaluate(f"document.querySelector('{C_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa precedentă, ca să se deschidă redis
             drd = await pg.evaluate("window.PREP.desf.redis")
             n_rd = await pg.evaluate("window.PREP.sheets.redis.points.length")
             await open_sheet(pg, "redis")
@@ -453,7 +432,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_redis_{scheme}.png"), full_page=True)
             check(tag + "redis: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- rabbitmq (tichetul 17): harta și 9 desfășurări; fără C++ (nicio comparație reală); exemple Python colorate (1, 3, 4, 6, 7, 8, 9), ```text necolorat (2, 5) ----
-            await pg.evaluate(f"document.querySelector('{RD_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa precedentă, ca să se deschidă rabbitmq
             drb = await pg.evaluate("window.PREP.desf.rabbitmq")
             n_rb = await pg.evaluate("window.PREP.sheets.rabbitmq.points.length")
             await open_sheet(pg, "rabbitmq")
@@ -469,7 +447,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_rabbitmq_{scheme}.png"), full_page=True)
             check(tag + "rabbitmq: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- docker (tichetul 18): harta și 9 desfășurări; fără C++ (containerele sunt procese Linux, fără echivalent real în C++11/17); toate exemplele sunt ```text (Dockerfile, shell, YAML), deci niciunul nu e colorat ca Python ----
-            await pg.evaluate(f"document.querySelector('{RB_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa precedentă, ca să se deschidă docker
             dkd = await pg.evaluate("window.PREP.desf.docker")
             n_dk = await pg.evaluate("window.PREP.sheets.docker.points.length")
             await open_sheet(pg, "docker")
@@ -485,7 +462,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_docker_{scheme}.png"), full_page=True)
             check(tag + "docker: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- ops (tichetul 18): harta și 7 desfășurări; fără C++; exemple Python colorate (2, 3, 4, 6) și ```text necolorat (1, 5, 7) ----
-            await pg.evaluate(f"document.querySelector('{Dk_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa precedentă, ca să se deschidă ops
             obd = await pg.evaluate("window.PREP.desf.ops")
             n_ob = await pg.evaluate("window.PREP.sheets.ops.points.length")
             await open_sheet(pg, "ops")
@@ -501,7 +477,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_ops_{scheme}.png"), full_page=True)
             check(tag + "ops: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- linux (tichetul 19): harta și 8 desfășurări; C++ doar la 1 (std::signal) și 5 (RAII); Python colorat la 1, 2, 5, 7 și ```text necolorat la 3, 4, 6, 8 ----
-            await pg.evaluate(f"document.querySelector('{Ob_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa ops, ca să se deschidă linux
             dlx = await pg.evaluate("window.PREP.desf.linux")
             n_lx = await pg.evaluate("window.PREP.sheets.linux.points.length")
             await open_sheet(pg, "linux")
@@ -518,7 +493,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_linux_{scheme}.png"), full_page=True)
             check(tag + "linux: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- perf (tichetul 19): harta și 8 desfășurări; C++ doar la 1 (perf, callgrind), 2 (vector, unordered_set, deque) și 7 (std::thread); Python colorat la 5, 6, 8 și ```text necolorat la 1, 2, 3, 4, 7 ----
-            await pg.evaluate(f"document.querySelector('{LX_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa linux, ca să se deschidă perf
             dpf = await pg.evaluate("window.PREP.desf.perf")
             n_pf = await pg.evaluate("window.PREP.sheets.perf.points.length")
             await open_sheet(pg, "perf")
@@ -535,7 +509,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_perf_{scheme}.png"), full_page=True)
             check(tag + "perf: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- domain (tichetul 20): harta și 11 desfășurări; fără C++ (nicio comparație reală); exemple Python colorate (3, 4, 10, 11), ```text necolorat (2, 6, 7, 8, 9), fără cod la 1 și 5 (analogii) ----
-            await pg.evaluate(f"document.querySelector('{PF_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa perf, ca să se deschidă domain
             ddm = await pg.evaluate("window.PREP.desf.domain")
             n_dm = await pg.evaluate("window.PREP.sheets.domain.points.length")
             await open_sheet(pg, "domain")
@@ -551,7 +524,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_domain_{scheme}.png"), full_page=True)
             check(tag + "domain: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- behav (tichetul 21): harta și 5 desfășurări; fără C++ și fără cod Python: cele 5 exemple sunt răspunsuri-model în ```text, necolorate ----
-            await pg.evaluate(f"document.querySelector('{DM_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa domain, ca să se deschidă behav
             dbh = await pg.evaluate("window.PREP.desf.behav")
             n_bh = await pg.evaluate("window.PREP.sheets.behav.points.length")
             await open_sheet(pg, "behav")
@@ -567,7 +539,6 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f"desf_behav_{scheme}.png"), full_page=True)
             check(tag + "behav: opening everything leaves the saved progress alone, no console errors", await pg.evaluate("JSON.stringify(window.__prep.state())") == state0 and not pg.errs, pg.errs)
             # ---- graphql (tichetul 21): harta și 7 desfășurări; fără C++ (nicio comparație reală); exemple Python colorate (3, 5, 6) și ```text necolorat (1, 2, 4, 7) ----
-            await pg.evaluate(f"document.querySelector('{Bh_}summary').click()"); await pg.wait_for_timeout(150)   # închide fișa behav, ca să se deschidă graphql
             dgq = await pg.evaluate("window.PREP.desf.graphql")
             n_gq = await pg.evaluate("window.PREP.sheets.graphql.points.length")
             await open_sheet(pg, "graphql")
@@ -615,7 +586,6 @@ async def main():
         check("ask: every explanation is in the context, numbered like the points", all(f"Punctul {i + 1}:" in asks[0] for i in range(12)) and "Unde nu ține" in asks[0])
         check("ask: the answer shows and the open explanation stays open", "Răspuns scurt." in await pg.locator(S + ".ask").inner_text() and await pg.locator(S + '[data-dz="6"]').count() == 1)
         await pg.click(S + '[data-a="ask-close"]'); await pg.wait_for_timeout(100)
-        await pg.evaluate(f"document.querySelector('{S}summary').click()"); await pg.wait_for_timeout(150)
         await open_sheet(pg, "aws")
         await pg.click("#sheet-aws .ask-open"); await pg.wait_for_timeout(100)
         await pg.fill("#sheet-aws [data-ask]", "Ce e GIL?"); await pg.click('#sheet-aws [data-a="ask-send"]'); await pg.wait_for_timeout(300)

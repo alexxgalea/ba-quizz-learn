@@ -4,11 +4,12 @@
 # Plus: tot ce pornea din vechile Plan, Grile, Oral, Jarvis pornește din cel mult două atingeri; cutiile 6–8 apar.
 import asyncio, pathlib
 from playwright.async_api import async_playwright
-from nav import tab, tap
+from nav import tab, tap, study, seg, sheet, practice
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "app" / "index.html").as_uri()
-SCREENS = ["plan", "ex", "quiz", "oral", "jarvis", "study", "progress", "set"]
-RULED = ["plan", "ex", "quiz", "oral", "progress", "set"]
+SCREENS = ["plan", "ex", "oral", "jarvis", "study", "progress", "set"]
+RULED = ["plan", "ex", "oral", "study", "progress", "set"]
+PAGES = ["gloss", "patterns", "design", "intv", "behav", "tactics", "gaps"]      # paginile din Studiu, plus golurile (din Progres)
 fails = []
 def check(name, ok, extra=""):
     print(("PASS " if ok else "FAIL ") + name + (" " + str(extra) if extra and not ok else ""))
@@ -81,11 +82,11 @@ async def one(b, w, h):
 
 # (eticheta, atingerile de după „Exersează”, ce trebuie să fie pe ecran)
 RUN = "(() => { const r = window.__prep.ui().run; return r ? r.kind + ':' + (r.mode || r.title) : ''; })()"
-STARTS = [("Mix inteligent", ['[data-a="mcq"][data-mode="smart"]'], "mcq:smart"), ("Test diagnostic", ['[data-tab="quiz"]', '[data-mode="diag"]'], "mcq:diag"),
-          ("De repetat, grile", ['[data-tab="quiz"]', '[data-mode="due"]'], "mcq:due"), ("Simulare", ['[data-a="mcq"][data-mode="mock"]'], "mcq:mock"),
-          ("Greșelile mele", ['[data-a="mcq"][data-mode="mistakes"]'], "mcq:mistakes"), ("grile pe un modul", ['[data-tab="quiz"]', '[data-a="mcq-mod"][data-m="gil"]'], "mcq:module"),
+STARTS = [("Mix inteligent", ['[data-a="mcq"][data-mode="smart"]'], "mcq:smart"), ("Test diagnostic", ['[data-mode="diag"]'], "mcq:diag"),
+          ("Grile de repetat", ['[data-mode="due"]'], "mcq:due"), ("Simulare", ['[data-a="mcq"][data-mode="mock"]'], "mcq:mock"),
+          ("Greșelile mele", ['[data-a="mcq"][data-mode="mistakes"]'], "mcq:mistakes"), 
           ("orale scadente", ['[data-tab="oral"]', '[data-a="oral"][data-f="due"]'], "oral:De repetat"), ("orale recomandate", ['[data-tab="oral"]', '[data-a="oral"][data-f="smart"]'], "oral:Recomandate"),
-          ("orale pe un modul", ['[data-tab="oral"]', '[data-a="oral-mod"][data-m="gil"]'], "oral:"), ("Întrebări deschise", ['[data-a="open"]'], "open:")]
+          ("Întrebări deschise", ['[data-a="open"]'], "open:")]
 async def starts(b):
     ctx, pg = await new_page(b, 320, 693); await pg.evaluate(SEED)
     await pg.evaluate("() => { const T = window.__prep, s = T.state(); Object.values(s.q).forEach(e => { e.t -= 864e5 * 90; }); T.setState(s); }")   # tot ce s-a răspuns e scadent
@@ -96,7 +97,7 @@ async def starts(b):
         for s in taps: await pg.click("#main " + s)
         got = await pg.evaluate(RUN); check(f"Exersează: {name} starts in {len(taps)} tap(s)", got.startswith(want), got)
     # din sesiune se poate ieși doar cu „×” sau în fișa modulului; de acolo, Exersează redeschide sesiunea
-    await pg.click(".x"); await pg.click(".x"); await tab(pg, "quiz"); await pg.click('[data-a="mcq-mod"][data-m="docker"]'); at = await pg.inner_text(".q-id")
+    await pg.click(".x"); await pg.click(".x"); await practice(pg, "docker"); at = await pg.inner_text(".q-id")
     await pg.click('.ctx [data-a="open-sheet"]'); check("the module sheet opens from a session, with the tabs back", await pg.locator(".tabs").is_visible())
     await pg.click('.tab[data-tab="ex"]'); check("the running session reopens from the tab, on the same question", await pg.inner_text(".q-id") == at)
     await pg.click(".x"); await pg.click(".x"); check("× closes it", await pg.evaluate("window.__prep.ui().run") is None)
@@ -107,12 +108,71 @@ async def starts(b):
     await pg.click('.tab[data-tab="ex"]'); await pg.click('#main [data-a="cert"]')
     check("Certificare answers in one tap (fără server cere AI)", "Certificarea" in await pg.inner_text("#toast"))
     await tab(pg, "progress"); check("no sync problem, no badge on the Setări row", not await pg.locator("#set-warn").is_visible())
-    for t, back in (("quiz", "ex"), ("oral", "ex"), ("jarvis", "ex"), ("set", "progress")):
+    for t, back in (("oral", "ex"), ("jarvis", "ex"), ("set", "progress")):
         await tab(pg, t); await pg.click("#main .back"); check(f"{t}: the back row leads to {back}", await pg.evaluate("window.__prep.ui().tab") == back)
     for t in ("progress", "oral"):
         await tab(pg, t); n = await pg.evaluate("[...document.querySelector('.boxes').querySelectorAll('.v')].map(e => +e.textContent)")
         check(f"{t}: oral boxes go up to 8, with the cards in 6, 7 and 8", len(n) == 9 and n[6:] == [1, 1, 1], n)
     check("no page errors", not pg.errs, pg.errs)
+    await ctx.close()
+
+# ---------- Studiu ----------
+# Un modul cu desfășurări: totul deschis, codul de 36 de coloane încape, blocurile nu ies din pagină.
+WIDE = "() => [...document.querySelectorAll('.sheet pre.code, details.pat pre.code')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map(e => e.textContent.slice(0, 40))"
+async def studies(b, w, h):
+    ctx, pg = await new_page(b, w, h); T = f"{w}px "
+    ui = lambda x: pg.evaluate("window.__prep.ui()." + x)
+    # lista: toate modulele, cel mai slab primul, Bonus la urmă; referințele dedesubt
+    await pg.evaluate("""() => { const T = window.__prep; T.updQ(window.PREP.mcq.find(q => q.m === 'gil').id, true); window.PREP.mcq.filter(q => q.m === 'pytest').forEach(q => T.updQ(q.id, true)); }"""); await study(pg)
+    order = await pg.eval_on_selector_all('#st-list [data-a="open-sheet"]', "els => els.map(e => e.dataset.m)")
+    mods = await pg.evaluate("window.PREP.modules.map(m => [m.id, m.p])"); core = [m for m, p in mods if p < 4]
+    check(T + "every module is in the list, the bonus ones last", sorted(order) == sorted(m for m, _ in mods) and set(order[:len(core)]) == set(core), order)
+    check(T + "weakest first: the module answered right is last among the main ones, the barely started one just before it", order[len(core) - 2:len(core)] == ["gil", "pytest"], order[len(core) - 3:len(core)])
+    refs = await pg.eval_on_selector_all('#st-list [data-a="seg"]', "els => els.map(e => e.querySelector('b').textContent)")
+    check(T + "Referințe, under the modules", refs == ["Glosar", "Pattern-uri", "System design", "Formulări", "Comportamental", "Tactici"], refs)
+    # căutarea: după nume, după textul fișei, fără diacritice; câmpul își păstrează focusul
+    async def found(q):
+        await pg.fill("#st-find", ""); await pg.type("#st-find", q)
+        return await pg.eval_on_selector_all("#st-list .mr", "els => els.map(e => e.dataset.m || e.dataset.seg)")
+    x = await found("gil"); check(T + "search by name puts that module first", x[:1] == ["gil"], x[:4])
+    x = await found("useeffect"); check(T + "search in the sheet text finds React", "react" in x and "celery" not in x, x)
+    x = await found("formulari"); check(T + "search without diacritics finds a reference", x == ["intv"], x)
+    check(T + "typing keeps the focus in the field", await pg.evaluate("document.activeElement.id") == "st-find")
+    await found("zzzz"); check(T + "nothing found: says so", "zzzz" in await pg.inner_text("#st-list")); await ruled(pg, T + "study, nothing found")
+    await pg.fill("#st-find", "")
+    # pagina modulului
+    for mid in ("frontend", "gil", "behav"):
+        await sheet(pg, mid); await ruled(pg, T + "module " + mid)
+        await pg.click('[data-a="dz-all"]'); await ruled(pg, T + f"module {mid}, all open")
+        sw = await pg.evaluate("document.documentElement.scrollWidth"); check(T + f"module {mid}, all open: no horizontal scroll", sw <= w, sw)
+        wide = await pg.evaluate(WIDE); check(T + f"module {mid}: every code block fits", not wide, wide)
+        await pg.click('[data-a="dz-all"]')
+    await sheet(pg, "gil"); await pg.click('[data-a="to-ex"]'); check(T + "'La exerciții' brings the practice part on the screen", await pg.evaluate("(() => { const r = document.querySelector('#mod-ex h2').getBoundingClientRect(); return r.top >= 59 && r.top < innerHeight - 100; })()"))
+    await pg.click('[data-a="mcq-mod"]'); check(T + "the module page starts its quizzes", (await pg.evaluate(RUN)).startswith("mcq:module"))
+    await pg.click(".x"); await pg.click(".x"); check(T + "× comes back to the module page", await pg.locator("#sheet-gil").count() == 1)
+    await pg.click('#mod-ex [data-a="oral-mod"]'); check(T + "and its cards", (await pg.evaluate(RUN)).startswith("oral:")); await pg.click(".x"); await pg.click(".x")
+    await pg.click('#mod-ex [data-a="skel-mod"]'); await pg.click("#main .back"); check(T + "from the skeletons of a module, back leads to that module", await pg.locator("#sheet-gil").count() == 1)
+    # paginile și drumul înapoi
+    for p in PAGES:
+        if p == "gaps": await pg.evaluate(SEED)
+        await seg(pg, p); await ruled(pg, T + p)
+        sw = await pg.evaluate("document.documentElement.scrollWidth"); check(T + f"{p}: no horizontal scroll", sw <= w, sw)
+        if p in ("patterns", "gaps", "intv"):
+            await pg.evaluate("document.querySelectorAll('#main details').forEach(d => { d.open = true; })"); await pg.wait_for_timeout(50); await ruled(pg, T + p + ", open")
+            wide = await pg.evaluate(WIDE); check(T + f"{p}: every code block fits", not wide, wide)
+        on = await pg.evaluate("document.querySelector('.tab[aria-current=page]').dataset.tab"); want = "progress" if p == "gaps" else "study"
+        await pg.click("#main .back"); check(T + f"{p}: under the tab {want}, and back leads there", on == want and await ui("tab") == want and not (want == "study" and await ui("study.seg")), on)
+    # fiecare tab își ține pagina: Studiu modulul, Exersează scheletul început; atins din nou, lista
+    await sheet(pg, "redis"); await tab(pg, "plan"); await pg.click('.tab[data-tab="study"]'); check(T + "Studiu reopens the page it was on", await pg.locator("#sheet-redis").count() == 1)
+    await pg.click('.tab[data-tab="study"]'); check(T + "tapped again, the list", await pg.locator("#st-find").count() == 1)
+    await seg(pg, "skel"); await pg.click('[data-a="skel"] >> nth=0'); await pg.fill("[data-skel-code]", "x = 1"); await study(pg); await pg.click('.tab[data-tab="ex"]')
+    check(T + "Exersează reopens the skeleton in progress, with its text", await pg.input_value("[data-skel-code]") == "x = 1")
+    await pg.click('.tab[data-tab="ex"]'); check(T + "tapped again, the Exersează list", await ui("tab") == "ex")
+    # din Progres, înapoi în Progres
+    await tab(pg, "progress"); await pg.click('[data-a="open-sheet"] >> nth=0'); await pg.click("#main .back"); check(T + "a module opened from Progres leads back to Progres", await ui("tab") == "progress")
+    # lista se redeschide unde era
+    await study(pg); await pg.evaluate("scrollTo(0, 700)"); await pg.click('#st-list .mr[data-m="%s"]' % order[12]); await pg.click("#main .back"); y = await pg.evaluate("scrollY"); check(T + "back to the list keeps the place", y > 300, y)
+    check(T + "studies: no page errors", not pg.errs, pg.errs)
     await ctx.close()
 
 # ---------- sesiunile ----------
@@ -133,7 +193,7 @@ async def framed(pg, tag, w, dock):
 
 async def show(pg, qid):                         # deschide grila `qid` din sesiunea pe modulul ei
     await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; u.tab = 'plan'; }")
-    await tab(pg, "quiz"); await pg.click('[data-a="mcq-mod"][data-m="%s"]' % await pg.evaluate("id => window.PREP.mcq.find(q => q.id === id).m", qid))
+    await practice(pg, await pg.evaluate("id => window.PREP.mcq.find(q => q.id === id).m", qid))
     await pg.evaluate("id => { const r = window.__prep.ui().run; r.i = r.items.findIndex(i => i.id === id); }", qid); await pg.keyboard.press("c")
 async def choose(pg, qid, right):
     await pg.evaluate("([id, right]) => { const r = window.__prep.ui().run, ord = r.items[r.i].ord; document.querySelectorAll('.opt')[ord.findIndex(o => (o === 0) === right)].click(); }", [qid, right])
@@ -163,7 +223,7 @@ async def sessions(b, w, h):
         check(f"{tag}: after a right answer, only the main idea", await pg.locator("#fb .xp-h").count() == 0 and await pg.locator("#fb .xp-lead").count() == 1)
     await pg.click(".x"); await pg.wait_for_timeout(50); await framed(pg, f"{w}px × asked", w, True); await pg.click(".x")
     check(f"{w}px: × twice ends the session, tabs come back", await pg.locator(".score").count() == 1 and await pg.locator(".tabs").is_visible()); await ruled(pg, f"{w}px quiz result")
-    await pg.click('[data-a="close-result"]'); check(f"{w}px: closing the result goes back where the session started", await pg.evaluate("window.__prep.ui().tab") == "quiz")
+    await pg.click('[data-a="close-result"]'); check(f"{w}px: closing the result goes back where the session started", await pg.evaluate("window.__prep.ui().tab") == "study")
     # simularea: navigarea între întrebări e strânsă
     await tab(pg, "ex"); await pg.click('[data-a="mcq"][data-mode="mock"]'); await framed(pg, f"{w}px mock", w, True)
     await pg.click("#main summary"); await framed(pg, f"{w}px mock, all questions", w, True)
@@ -176,7 +236,7 @@ async def sessions(b, w, h):
     await pg.click('[data-g="1"]'); await pg.click(".x"); await pg.click(".x"); await ruled(pg, f"{w}px open result")
     # card oral, fără AI și cu cod
     for m in ("gil", "fedebug"):
-        await tab(pg, "ex"); await tab(pg, "oral"); await pg.click(f'[data-a="oral-mod"][data-m="{m}"]'); await framed(pg, f"{w}px oral {m} (ask)", w, False)
+        await practice(pg, m, "oral"); await framed(pg, f"{w}px oral {m} (ask)", w, False)
         await pg.click('[data-a="oral-reveal"]'); await framed(pg, f"{w}px oral {m} (review)", w, True)
         check(f"{w}px oral {m}: the points have visible checkboxes", await pg.evaluate("[...document.querySelectorAll('.kp-i .check')].every(e => parseFloat(getComputedStyle(e).borderTopWidth) >= 1.5)"))
         await pg.click('[data-a="oral-save"]'); await pg.click(".x"); await pg.click(".x"); await ruled(pg, f"{w}px oral {m} result")
@@ -186,7 +246,7 @@ async def sessions(b, w, h):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        await asyncio.gather(*(one(b, w, h) for w, h in [(320, 693), (360, 760), (375, 667), (393, 852)]), starts(b), *(sessions(b, w, h) for w, h in [(320, 693), (393, 852)]))
+        await asyncio.gather(*(one(b, w, h) for w, h in [(320, 693), (360, 760), (375, 667), (393, 852)]), starts(b), *(sessions(b, w, h) for w, h in [(320, 693), (393, 852)]), *(studies(b, w, h) for w, h in [(320, 693), (393, 852)]))
         await b.close()
     print("\nALL OK" if not fails else "\nFAILED: " + str(fails))
     raise SystemExit(1 if fails else 0)

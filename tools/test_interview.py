@@ -1,7 +1,7 @@
 # Checks the written interviewer on oral cards: follow-up cap, 1 / 0.5 scoring, memory between sessions, rewrite step, errors and stop.
 # `window.claude.sample` is scripted: every call is recorded (kind, tier, cache, prompt) and answers come from per-kind queues.
 import asyncio, pathlib, json
-from nav import tab
+from nav import tab, practice
 from playwright.async_api import async_playwright
 from fixed_day import pin
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -48,8 +48,7 @@ async def seed(pg, cid, entry):
     await pg.evaluate("([id, e]) => { const s = window.__prep.state(); s.o[id] = e; window.__prep.setState(s); }", [cid, entry])
 
 async def start_gil(pg):
-    await tab(pg, 'oral'); await pg.wait_for_timeout(100)
-    await pg.click('[data-a="oral-mod"][data-m="gil"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
+    await practice(pg, 'gil', 'oral'); await pg.wait_for_selector('#ans-t', timeout=3000)
     return await pg.evaluate("""() => {
       const q = document.querySelector('.icard-q').textContent.replace(/\\s+/g, ' ').trim();
       const c = window.PREP.oral.find(c => c.m === 'gil' && c.q.replace(/`/g, '').replace(/\\s+/g, ' ').trim() === q);
@@ -273,7 +272,7 @@ async def main():
         await queue(pg, "turn", ["HANG"])
         await answer_and_start(pg); await pg.wait_for_selector('[data-a="iv-stop"]', timeout=3000)
         await pg.click('[data-a="quit"]'); await pg.click('[data-a="quit"]'); await pg.wait_for_timeout(200)
-        check("quit mid-request: back to the oral home, no leftover dialog", await pg.locator('[data-a="oral-mod"]').count() > 0 and await pg.locator('.iv').count() == 0)
+        check("quit mid-request: back to the module page, no leftover dialog", await pg.locator('#mod-ex [data-a="oral-mod"]').count() == 1 and await pg.locator('.iv').count() == 0)
 
         # 5b) technical mock: 7 fixed slots (threading/asyncio, OOP, testing/generators, FastAPI, frontend, snippet, design), persona adapts, no model between cards
         await fresh(pg)
@@ -323,7 +322,7 @@ async def main():
         check("design prompt: 3 left and design rules; snippet prompt: the code and snippet rules; plain card: neither", "rămase: 3" in R["desTurn"] and "system design" in R["desTurn"] and R["code1"] in R["snpTurn"] and "snippet de cod" in R["snpTurn"] and "snippet" not in R["plainTurn"] and "system design" not in R["plainTurn"])
         check("verdict prompts carry the code and the design/snippet scoring note", R["code1"] in R["snpVerdict"] and "criterii de raționament" in R["desVerdict"])
         await fresh(pg)
-        await tab(pg, 'oral'); await pg.click('[data-a="oral-mod"][data-m="design"]'); await pg.wait_for_selector('#ans-t')
+        await practice(pg, 'design', 'oral'); await pg.wait_for_selector('#ans-t')
         await queue(pg, "turn", [tj(act="followup", say="Ce volum ai?"), tj(act="followup", say="Ce se întâmplă dacă pică brokerul?"), tj(act="followup", say="Cum scalezi?")])
         await answer_and_start(pg, "Aș începe cu cerințele: volum, latență, câți clienți, apoi aș pune o coadă între API și workeri.")
         for k in range(3):
@@ -377,7 +376,7 @@ async def main():
         pg2.on("pageerror", lambda e: errs2.append(str(e)))
         await pg2.route("**/fonts.*", lambda r: r.abort())
         await pg2.goto(PAGE); await pg2.wait_for_timeout(400)
-        await tab(pg2, 'oral'); await pg2.click('[data-a="oral-mod"][data-m="gil"]'); await pg2.wait_for_selector('#ans-t')
+        await practice(pg2, 'gil', 'oral'); await pg2.wait_for_selector('#ans-t')
         check("no sample: no interviewer button, plain reveal stays primary", await pg2.locator('[data-a="iv-start"]').count() == 0 and "Răspunde intervievatorului" not in await pg2.inner_text('main') and await pg2.locator('[data-a="oral-reveal"].cta').count() == 1)
         await tab(pg2, 'study'); await tab(pg2, 'oral'); await pg2.wait_for_timeout(100)
         await pg2.click('[data-a="quit"]'); await pg2.click('[data-a="quit"]'); await pg2.wait_for_timeout(100)

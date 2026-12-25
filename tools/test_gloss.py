@@ -3,7 +3,7 @@
 # until asked, the source links open outside, nothing sticks out at 360 px; an old-format term (GIL) keeps only its old
 # sections, without bands; the list in Studiu › Glosar marks the terms explained at length. Light and dark.
 import asyncio, pathlib
-from nav import tab
+from nav import seg
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -28,7 +28,7 @@ async def main():
             pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.route("**/fonts.*", lambda r: r.abort())
             await pg.goto(PAGE); await pg.wait_for_timeout(300)
-            await tab(pg, 'study'); await pg.click('button[data-a="seg"][data-seg="gloss"]'); await pg.wait_for_timeout(100)
+            await seg(pg, 'gloss'); await pg.wait_for_timeout(100)
             rich = await pg.evaluate("window.PREP.gloss.filter(g => g.p).map(g => g.id)")
             check(tag + "CI/CD is written in the beginner format", "ci-cd" in rich, rich)
             check(tag + "the list marks exactly the terms explained at length", await pg.locator('.glrow .gl-more').count() == len(rich) and await pg.locator('.glrow[data-t="ci-cd"] .gl-more').count() == 1)

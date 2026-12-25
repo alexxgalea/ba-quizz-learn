@@ -1,5 +1,5 @@
 import asyncio, pathlib
-from nav import tab
+from nav import seg
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -13,7 +13,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
-        await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="katas"]'); await pg.wait_for_timeout(100)
+        await seg(pg, 'katas'); await pg.wait_for_timeout(100)
         await pg.click('[data-a="kata"] >> nth=2'); await pg.wait_for_timeout(150)
         await pg.evaluate("document.querySelectorAll('details.model').forEach(d => d.open = true)")
         await pg.wait_for_timeout(100)

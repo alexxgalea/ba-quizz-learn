@@ -1,6 +1,6 @@
 # Checks the two-level explanation, glossary sheet, "Am ghicit" and the review screen at phone size.
 import asyncio, pathlib, json
-from nav import tab
+from nav import seg, practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -8,8 +8,7 @@ SHOTS = ROOT / "shots"
 SHOTS.mkdir(exist_ok=True)
 
 async def goto_q(pg, target, mod):
-    await tab(pg, 'quiz')
-    await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
+    await practice(pg, mod); await pg.wait_for_timeout(100)
     for _ in range(20):
         if (await pg.inner_text('.q-id')).strip() == target: return True
         await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)
@@ -75,7 +74,7 @@ async def main():
         await pg.screenshot(path=str(SHOTS / "x4-review.png"), full_page=True)
 
         # 4) glossary in Studiu
-        await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="gloss"]'); await pg.wait_for_timeout(150)
+        await seg(pg, 'gloss'); await pg.wait_for_timeout(150)
         print("glossary rows:", await pg.evaluate("document.querySelectorAll('.glrow').length"))
         await pg.screenshot(path=str(SHOTS / "x5-gloss.png"))
         # 5) dark mode: open a term from the glossary

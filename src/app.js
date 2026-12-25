@@ -518,7 +518,7 @@
       text = !c.today ? "Schelete: cele scadente + 3 noi." : dn.length || nw.length ? "Schelete: " + dn.length + " scadente + " + nw.length + " noi." : "Schelete: făcute azi.";
       go = { t: "skel" }; const first = dn[0] || nw[0]; if (first) go.id = first.id;
     }
-    else if (key === "gap") { const n = gapList().length; if (!n) return null; min = 10; text = "Pentru tine: " + n + (n === 1 ? " gol" : " goluri") + " de la oral. Teorie pe ce ai ratat, apoi întrebarea țintită."; go = { t: "study", tab: "gaps" }; }
+    else if (key === "gap") { const n = gapList().length; if (!n) return null; min = 10; text = "Ratate la oral: " + n + (n === 1 ? " gol" : " goluri") + ". Teorie pe ce ai ratat, apoi întrebarea țintită."; go = { t: "study", tab: "gaps" }; }
     else if (key === "open") { min = 15; const ms = (c.mods || []).map(m => m.id); text = ms.length ? "Întrebări deschise din modulele de azi, cu voce tare." : "8 întrebări deschise, cu voce tare: răspunzi, dezvălui, te notezi."; go = ms.length ? { t: "open", ms } : { t: "open" }; }
     else if (key === "smart") { min = 15; text = "Mix inteligent: 15 grile pe nivelul tău."; go = { t: "smart" }; }
     else if (key === "mock") { min = 25; text = "Simulare de interviu: 25 de grile în 25 de minute, fără context."; go = { t: "mock" }; }
@@ -628,7 +628,7 @@
     }
     const iso = isoLocal(iv);
     const morning = P.planTpl.morning.slice();
-    if (hasGaps) morning.splice(2, 0, { id: "m-gap", min: 10, text: "Golurile tale (Pentru tine): teorie și întrebarea țintită, în scris.", go: { t: "study", tab: "gaps" } });
+    if (hasGaps) morning.splice(2, 0, { id: "m-gap", min: 10, text: "Golurile tale (Ratate la oral): teorie și întrebarea țintită, în scris.", go: { t: "study", tab: "gaps" } });
     days.push({ id: "g" + iso, date: iso, day: cap1(dayName(iv)), label: dayLabel(iv), when: "dimineața · " + (hasGaps ? "50–60" : "40–50") + " min", focus: "Încălzire. Nimic nou.", tasks: morning.map(t => Object.assign({}, t, { id: "g" + iso + "-" + t.id })) });
     return days;
   }
@@ -653,7 +653,7 @@
   // ---------- UI state ----------
   let ui = {
     tab: "plan", run: null, result: null,
-    study: { seg: "sheets", open: null, kata: null, skel: null, skelDue: false, attempt: null, peeked: {}, hints: 0, kEnd: 0, gapOpen: {} },
+    study: { seg: "", open: null, up: null, from: "study", y: 0, find: "", kata: null, skel: null, skelDue: false, attempt: null, peeked: {}, hints: 0, kEnd: 0, gapOpen: {} },
     les: {}, chk: {},
     prog: { all: false, exp: false, imp: false, reset: false, jmsg: "", jmsgBad: false, smsg: "", smsgBad: false, purge: false, pw: "", busy: false },
     srv: { url: "", secret: "" },
@@ -690,17 +690,28 @@
   }
   // Ecranele fără tab propriu țin de tab-ul din care se deschid.
   const TAB_OF = { quiz: "ex", oral: "ex", jarvis: "ex", cert: "ex", set: "progress" };
-  function paintTabs() { document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[ui.tab] || ui.tab) ? "page" : "false")); }
+  // Paginile din Studiu deschise din alt tab rămân ale acelui tab: kata-urile și scheletele sunt în Exersează, golurile în Progres.
+  const SEG_TAB = { katas: "ex", skel: "ex", gaps: "progress" };
+  const tabOf = () => ui.tab === "study" ? SEG_TAB[ui.study.seg] || "study" : TAB_OF[ui.tab] || ui.tab;
+  function paintTabs() { document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tabOf() ? "page" : "false")); }
 
   // ---------- render ----------
   const jvBusy = () => { const st = jv && jv.getState(); return !!st && st.phase !== "idle" && st.phase !== "ended"; };
   // Rândul „‹ …” de pe ecranele fără tab propriu; în timpul unei sesiuni sau pe un rezultat nu apare.
+  // Întoarce [atributele butonului, eticheta].
+  const BACK = { ex: "Exersează", progress: "Progres", plan: "Azi", study: "Studiu" };
   function backTo() {
-    if (ui.tab === "set") return ["progress", "Progres"];
-    if (ui.tab === "cert") return ["ex", "Exersează"];
-    if (ui.tab === "quiz" && !(ui.run && ui.run.kind === "mcq") && !(ui.result && ui.result.kind === "mcq")) return ["ex", "Exersează"];
-    if (ui.tab === "oral" && !(ui.run && ui.run.kind !== "mcq") && !(ui.result && ui.result.kind !== "mcq")) return ["ex", "Exersează"];
-    if (ui.tab === "jarvis" && !(jv && jv.getState().phase !== "idle")) return ["ex", "Exersează"];
+    const to = t => ['data-a="tab" data-tab="' + t + '"', BACK[t]];
+    if (ui.tab === "study") {
+      const st = ui.study; if (!st.seg || st.kata || st.skel) return null;      // kata-ul și scheletul deschis au rândul lor
+      if (st.up) return ['data-a="open-sheet" data-m="' + st.up + '"', MOD[st.up].short];
+      if ((st.from === "quiz" || st.from === "oral") && ui.run && liveScreen() === st.from) return ['data-a="tab" data-tab="' + st.from + '"', "Înapoi la sesiune"];
+      return to(SEG_TAB[st.seg] || (st.from === "progress" || st.from === "plan" ? st.from : "study"));
+    }
+    if (ui.tab === "set") return to("progress");
+    if (ui.tab === "cert") return to("ex");
+    if (ui.tab === "oral" && !(ui.run && ui.run.kind !== "mcq") && !(ui.result && ui.result.kind !== "mcq")) return to("ex");
+    if (ui.tab === "jarvis" && !(jv && jv.getState().phase !== "idle")) return to("ex");
     return null;
   }
   // Cadrul unei sesiuni (grile, carduri, întrebări deschise): „×”, bara de progres și butonul fix de jos; tab-urile sunt ascunse (`data-run` pe body).
@@ -717,10 +728,28 @@
   // Ecranul sesiunii în curs, dacă e una.
   const liveScreen = () => ui.run ? (ui.run.kind === "mcq" ? "quiz" : "oral") : jvBusy() ? "jarvis" : "";
   function openTab(t) {
-    // Din alt tab, „Exersează” redeschide sesiunea în curs; atins din nou, arată lista (cu „Continuă”).
-    if (t === "ex") { const live = liveScreen(); if (live && TAB_OF[ui.tab] !== "ex" && ui.tab !== "ex") t = live; else ui.result = null; }
+    const st = ui.study, here = tabOf(); let y = 0;
+    // Din alt tab, „Exersează” redeschide sesiunea în curs, apoi kata-ul sau scheletul deschis; atins din nou, arată lista (cu „Continuă”).
+    if (t === "ex") {
+      const live = liveScreen(), code = st.kata ? "katas" : st.skel ? "skel" : "";
+      if (live && here !== "ex") t = live;
+      else if (code && here !== "ex") { t = "study"; st.seg = code; }
+      else { ui.result = null; st.kata = null; st.skel = null; st.attempt = null; }
+    } else if (t === "study" && (here === "study" || SEG_TAB[st.seg])) {      // din alt tab, Studiu redeschide pagina la care ai rămas; atins din nou, lista, unde era
+      y = here === "study" && st.seg ? st.y : 0; st.seg = ""; st.up = null;
+    }
     ui.tab = t; if (t === "set") ui.dlv.key = "";
-    render(); window.scrollTo(0, 0);
+    render(); window.scrollTo(0, y);
+  }
+  // Deschide o pagină din Studiu (o fișă, o referință, kata-urile, scheletele, golurile); ține minte de unde, pentru „‹”.
+  function openStudy(seg, patch) {
+    const st = ui.study, p = patch || {};
+    if (ui.tab !== "study") st.from = origin();
+    else if (!st.seg) { st.from = "study"; st.y = window.scrollY; }
+    if (inRun()) st.from = ui.tab;
+    st.up = ui.tab === "study" && st.seg === "sheets" && seg !== "sheets" ? st.open : null;
+    Object.assign(st, { seg, kata: null, skel: null, skelDue: false, attempt: null }, p);
+    ui.tab = "study"; render(); window.scrollTo(0, 0);
   }
   function render() {
     const main = $("#main");
@@ -728,7 +757,7 @@
     planCache = null;
     try {
       if (ui.tab === "plan") h = vPlan();
-      else if (ui.tab === "quiz") h = ui.run && ui.run.kind === "mcq" ? vMcqRun() : ui.result && ui.result.kind === "mcq" ? vMcqResult() : vQuizHome();
+      else if (ui.tab === "quiz") h = ui.run && ui.run.kind === "mcq" ? vMcqRun() : ui.result && ui.result.kind === "mcq" ? vMcqResult() : (ui.tab = "ex", vExercise());
       else if (ui.tab === "oral") h = ui.run && ui.run.kind === "oral" ? vOralRun() : ui.run && ui.run.kind === "open" ? vOpenRun() : ui.result && ui.result.kind === "oral" ? vOralResult() : ui.result && ui.result.kind === "open" ? vOpenResult() : vOralHome();
       else if (ui.tab === "jarvis") h = vJarvis();
       else if (ui.tab === "study") h = vStudy();
@@ -736,7 +765,7 @@
       else if (ui.tab === "ex") h = vExercise();
       else if (ui.tab === "set") h = vSettings();
       else h = vProgress();
-      const bk = backTo(); if (bk) h = '<button class="back" data-a="tab" data-tab="' + bk[0] + '"><span aria-hidden="true">‹</span> ' + bk[1] + "</button>" + h;
+      const bk = backTo(); if (bk) h = '<button class="back" ' + bk[0] + '><span aria-hidden="true">‹</span> ' + bk[1] + "</button>" + h;
     } catch (err) {
       h = '<div class="card"><h2>Ceva n-a mers</h2><p class="muted small">' + esc(err && err.message) + '</p><button class="btn" data-a="tab" data-tab="plan">Înapoi la Azi</button></div>';
     }
@@ -823,7 +852,7 @@
       : cta('data-a="mcq" data-mode="smart"', "Mix inteligent", "15 grile, ~10 min");
     h += '<div class="list">';
     if (live || fresh) h += row('data-a="mcq" data-mode="smart"', "Mix inteligent", "15 grile pe nivelul tău");
-    h += row('data-a="tab" data-tab="quiz"', "Grile pe module", dQ ? rep(dQ) : "Alegi modulul sau testul diagnostic") +
+    h += (dQ ? row('data-a="mcq" data-mode="due"', "Grile de repetat", dQ + (dQ === 1 ? " grilă" : " grile")) : "") +
       row('data-a="tab" data-tab="oral"', "Voce tare", dO ? rep(dO) : "Carduri orale și interviul simulat") +
       row('data-a="tab" data-tab="jarvis"', "Jarvis", "Interviu vorbit și lecții") +
       row('data-a="open" data-f="' + (dX ? "due" : "smart") + '"', "Întrebări deschise", dX ? rep(dX) : "Fără variante, ~10 min") +
@@ -831,28 +860,12 @@
       row('data-a="mcq" data-mode="mistakes"', "Greșelile mele", mist ? mist + (mist === 1 ? " grilă" : " grile") : "Nimic de reluat") +
       vCertRow() +
       row('data-a="seg" data-seg="katas"', "Live coding", "Kata-uri de scris cu voce tare") +
-      (SKEL.length ? row('data-a="seg" data-seg="skel"', "Schelete", dS ? rep(dS) : "Codul minim, din memorie") : "") + "</div>";
+      (SKEL.length ? row('data-a="seg" data-seg="skel"', "Schelete", dS ? rep(dS) : "Codul minim, din memorie") : "") +
+      (fresh ? "" : row('data-a="mcq" data-mode="diag"', "Test diagnostic", "30 de grile, ~25 min")) + "</div>";
     return h;
   }
 
   // ---------- views: quiz ----------
-  function vQuizHome() {
-    const due = dueQ().length;
-    return '<h1>Grile pe module</h1><div class="list">' +
-      row('data-a="mcq" data-mode="due"', "De repetat", due ? due + (due === 1 ? " grilă" : " grile") : "Nimic scadent acum") +
-      row('data-a="mcq" data-mode="diag"', "Test diagnostic", "30 de grile, ~25 min") + "</div>" + modList("mcq");
-  }
-  function modList(kind) {
-    const by = kind === "mcq" ? MCQ_BY_M : ORAL_BY_M;
-    return [1, 2, 3, 4].map(p => {
-      const ms = MODS.filter(m => m.p === p && by[m.id].length);
-      return ms.length ? '<div class="list"><h2>' + PNAME[p] + "</h2>" + ms.map(m => {
-        const st = modStats(m.id), seen = kind === "mcq" ? st.qseen : by[m.id].filter(c => S.o[c.id]).length;
-        return '<button class="mr mod" data-a="' + (kind === "mcq" ? "mcq-mod" : "oral-mod") + '" data-m="' + m.id + '"><span class="mr-t"><b>' + esc(m.short) + '</b><span class="sub">' + seen + " din " + by[m.id].length + ' văzute</span></span><span class="mr-v">' + pc(st.mastery) + "%</span>" + bar(st.mastery) + "</button>";
-      }).join("") + "</div>" : "";
-    }).join("");
-  }
-
   function startMcq(mode, opt) {
     opt = opt || {};
     let qs = [], title = "", rounds = null;
@@ -1256,7 +1269,7 @@
       row('data-a="oral" data-f="smart"', "Recomandate", "6 carduri, ~12 min") +
       (IV.ready() ? row('data-a="iv-mock"', "Interviu tehnic simulat", "7 carduri, ~35 min") : "") +
       row('data-a="open" data-f="smart"', "Întrebări deschise", dX ? dX + " de repetat" : xSeen ? xSeen + " văzute din " + OPEN.length : "8 întrebări, ~10 min") + "</div>" +
-      vBoxes(ORAL, S.o) + modList("oral");
+      vBoxes(ORAL, S.o);
   }
   function startOral(opt) {
     opt = opt || {};
@@ -1605,7 +1618,7 @@
     if (!IV.ready()) { toast(NEED_AI("Certificarea")); return; }
     ui.cert = certNew(); Cert.save(); openCert();
   }
-  function openSkelIn(id) { ui.tab = "study"; ui.study.seg = "skel"; ui.study.skelDue = false; ui.study.skel = id; ui.study.attempt = null; render(); window.scrollTo(0, 0); }
+  function openSkelIn(id) { openStudy("skel", { skel: id }); }
   const certSkelOn = id => !!(ui.cert && ui.cert.step === "s" && certLeft("s").indexOf(id) >= 0);
   // Pornește (sau reia) secțiunea curentă, cu ce a rămas din ea.
   function certGo() {
@@ -1874,7 +1887,7 @@
   function vGaps() {
     const list = gapList(), cards = new Set(list.map(g => g.c.id)).size, inList = new Set(list.map(g => gapKey(g.c.id, g.i)));
     const repaired = Object.keys(ui.chk || {}).filter(k => ui.chk[k].s === "ok" && !inList.has(k)).map(k => ({ c: OBY[k.split(":")[0]], i: +k.split(":")[1], fb: ui.chk[k].fb })).filter(r => r.c && r.c.k[r.i] != null);
-    let h = '<p class="muted small">Ce ratezi, nu ce știi: punctele cheie pe care le-ai ratat la oral, cele mai grele primele (de câte ori × prioritatea modulului). O acoperire completă scade contorul cu 1.</p>';
+    let h = "<h1>Ratate la oral</h1>";
     const fixedHtml = repaired.map(r => '<div class="card gap-ok"><span class="chip ok">Reparat</span><p class="small">' + inlineRich(r.c.k[r.i]) + "</p>" + (r.fb ? '<p class="xs muted">' + fmt(r.fb) + "</p>" : "") + "</div>").join("");
     if (!list.length) return h + fixedHtml + '<div class="card"><p class="small">Niciun gol încă. Fă câteva carduri orale (de preferat cu intervievatorul): ce ratezi apare aici.</p></div>';
     h += fixedHtml + '<div class="row"><span class="xs muted mono">' + list.length + (list.length === 1 ? " gol · " : " goluri · ") + cards + (cards === 1 ? " card" : " carduri") + "</span></div>";
@@ -1999,21 +2012,25 @@
   }
 
   // ---------- views: study ----------
-  const SEGS = [["sheets", "Fișe"], ["gaps", "Pentru tine"], ["intv", "Formulări"], ["gloss", "Glosar"], ["katas", "Live coding"], ["skel", "Schelete"], ["design", "System design"], ["patterns", "Pattern-uri"], ["behav", "Comportamental"], ["tactics", "Tactici"]];
+  // Lista modulelor (de la cel mai slab) cu referințele dedesubt; un modul sau o referință se deschide pe pagina ei (`ui.study.seg`: "" = lista, "sheets" = modulul `open`).
+  const REFS = [["gloss", "Glosar"], ["patterns", "Pattern-uri"], ["design", "System design"], ["intv", "Formulări"], ["behav", "Comportamental"], ["tactics", "Tactici"]];
+  const SEG_V = { sheets: () => vModule(MOD[ui.study.open]), gaps: vGaps, intv: vIntv, gloss: vGloss, katas: () => ui.study.kata ? vKata(KBY[ui.study.kata]) : "<h1>Live coding</h1>" + vKataList(),
+    skel: () => ui.study.skel && SBY[ui.study.skel] ? vSkel(SBY[ui.study.skel]) : "<h1>Schelete</h1>" + vSkelList(), patterns: vPatterns, design: vDesign, behav: vBehav, tactics: vTactics };
   function vStudy() {
-    const st = ui.study;
-    let h = '<div class="seg" role="group" aria-label="Secțiuni de studiu">' + SEGS.map(s => '<button data-a="seg" data-seg="' + s[0] + '" aria-pressed="' + (st.seg === s[0]) + '">' + s[1] + (s[0] === "gaps" && gapList().length ? " (" + gapList().length + ")" : "") + "</button>").join("") + "</div>";
-    if (st.seg === "sheets") h += vSheets();
-    else if (st.seg === "gaps") h += vGaps();
-    else if (st.seg === "intv") h += vIntv();
-    else if (st.seg === "gloss") h += vGloss();
-    else if (st.seg === "katas") h += st.kata ? vKata(KBY[st.kata]) : vKataList();
-    else if (st.seg === "skel") h += st.skel && SBY[st.skel] ? vSkel(SBY[st.skel]) : vSkelList();
-    else if (st.seg === "patterns") h += vPatterns();
-    else if (st.seg === "design") h += vDesign();
-    else if (st.seg === "behav") h += vBehav();
-    else h += vTactics();
-    return h;
+    const st = ui.study, ref = REFS.find(x => x[0] === st.seg);
+    if (st.seg) return (ref ? "<h1>" + ref[1] + "</h1>" : "") + SEG_V[st.seg]();
+    return '<h1>Studiu</h1><input class="find" id="st-find" type="search" value="' + esc(st.find || "") + '" placeholder="Caută un modul" aria-label="Caută un modul" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><div class="stack" id="st-list">' + vStudyList() + "</div>";
+  }
+  // Căutarea: în nume, apoi în textul fișei („useEffect” găsește React). Fără text, toate modulele, cel mai slab primul; Bonus la urmă.
+  function vStudyList() {
+    const f = slug(ui.study.find || ""), has = t => slug(t).includes(f), ms = {};
+    MODS.forEach(m => { ms[m.id] = modStats(m.id).mastery; });
+    const all = MODS.slice().sort((a, b) => (a.p === 4) - (b.p === 4) || ms[a.id] - ms[b.id] || a.p - b.p);
+    const byName = all.filter(m => has(m.name + " " + m.short + " " + m.code));
+    const mods = f ? byName.concat(all.filter(m => byName.indexOf(m) < 0 && has(P.sheets[m.id].lead + " " + P.sheets[m.id].points.join(" ")))) : all, refs = REFS.filter(x => has(x[1]));
+    return (mods.length ? '<section class="list"><h2>' + (f ? "Module" : "De la cel mai slab") + "</h2>" + mods.map(modRow).join("") + "</section>" : "") +
+      (refs.length ? '<section class="list"><h2>Referințe</h2>' + refs.map(x => row('data-a="seg" data-seg="' + x[0] + '"', x[1])).join("") + "</section>" : "") +
+      (mods.length || refs.length ? "" : '<p class="muted">Niciun modul cu „' + esc(ui.study.find.trim()) + "”.</p>");
   }
   function figure(key) {
     const d = P.diagrams[key]; if (!d) return "";
@@ -2025,7 +2042,7 @@
     const f = ui.study.intv || "p1";
     const pick = q => { const e = S.q[q.id]; return f === "all" ? true : f === "p1" ? MOD[q.m].p === 1 : !!e && e.b <= 1 && MOD[q.m].p < 4; };
     const qs = MCQ.filter(q => EXPL[q.id] && EXPL[q.id].intv && pick(q));
-    let h = '<p class="muted small">Cum o spui: formularea din fiecare explicație, pe module, ca s-o poți spune unui coleg, într-un review sau la un interviu. Citește-le cu voce tare, cu un exemplu din proiectele tale după fiecare. Când ai puțin timp: doar P1 și cele greșite.</p>';
+    let h = '<p class="muted">Cum o spui: citește cu voce tare, cu un exemplu din proiectele tale după fiecare.</p>';
     h += '<div class="row">' + Object.keys(INTV_F).map(k => '<button class="btn sm' + (k === f ? " primary" : "") + '" data-a="intv-f" data-f="' + k + '">' + INTV_F[k] + "</button>").join("") + '<span class="xs muted mono">' + qs.length + " formulări</span></div>";
     if (!qs.length) return h + '<p class="small muted">Nimic aici' + (f === "weak" ? ": nicio grilă greșită rămasă în cutia 1." : ".") + "</p>";
     const byM = {}; qs.forEach(q => { (byM[q.m] = byM[q.m] || []).push(q); });
@@ -2037,7 +2054,7 @@
     }
     return h;
   }
-  // ---------- desfășurări (Studiu › Fișe) ----------
+  // ---------- desfășurări (Studiu › pagina modulului) ----------
   // Harta modulului și explicația pe larg a fiecărui punct (src/desf/<modul>.md, injectate la build în P.desf). Un modul are toate desfășurările sau niciuna;
   // indexul unei desfășurări e indexul punctului. Starea deschis / închis stă în ui.dz.
   const desfOf = id => (P.desf || {})[id] || null;
@@ -2069,32 +2086,23 @@
       '<button class="more" data-a="dz" data-m="' + m.id + '" data-i="' + i + '" aria-expanded="' + !!st.p[i] + '">Pe larg <span class="chev" aria-hidden="true">›</span></button>' +
       (st.p[i] ? vDz(m.id, i, tc) : "") + "</div></li>").join("") + "</ul>";
   }
-  function vSheets() {
-    let h = '<p class="muted small">Ce trebuie să poți spune, pe module. Deschizi fișa, o citești, apoi faci grilele și cardurile orale ale modulului.</p>';
-    [1, 2, 3, 4].forEach(p => {
-      h += '<div class="eyebrow" style="margin-top:4px">' + PNAME[p] + "</div>";
-      MODS.filter(m => m.p === p).forEach(m => {
-        const s = P.sheets[m.id], st = modStats(m.id), nq = MCQ_BY_M[m.id].length, no = ORAL_BY_M[m.id].length, nsk = SKEL.filter(k => k.m === m.id).length;
-        const open = ui.study.open === m.id;
-        h += '<details class="sheet" id="sheet-' + m.id + '" data-m="' + m.id + '"' + (open ? " open" : "") + '><summary><span class="chip">' + m.code + '</span><span class="nm">' + esc(m.name) + '</span><span class="xs muted mono">' + pc(st.mastery) + "%</span></summary>";
-        if (open) {
-          const tc = { seen: new Set(), skip: new Set(TERM_SKIP[m.id] || []) };
-          const d = desfOf(m.id), dst = d && dzSt(m.id);
-          h += '<div class="sheet-b">' + (d ? '<div class="dz-top"><button class="btn sm" data-a="dz-all" data-m="' + m.id + '">' + (dzAllOpen(d, dst) ? "Închide tot" : "Deschide tot") + "</button></div>" : "") +
-            '<p class="lead">' + inlineRich(s.lead, tc) + "</p>" +
-            (d ? '<button class="more" data-a="dz-map" data-m="' + m.id + '" aria-expanded="' + dst.map + '">Harta modulului <span class="chev" aria-hidden="true">›</span></button>' + (dst.map ? vDzMap(m.id, d, tc) : "") : "") +
-            (s.diagram ? figure(s.diagram) : "") + vPoints(m, s, tc, d, dst) +
-            (s.avoid ? '<div class="avoid"><b>De evitat la interviu</b>' + s.avoid.map(x => "<span>" + fmt(x) + "</span>").join("") + "</div>" : "") +
-            '<div class="row">' + (nq ? '<button class="btn primary sm" data-a="mcq-mod" data-m="' + m.id + '">Grile (' + nq + ")</button>" : "") +
-            (no ? '<button class="btn sm" data-a="oral-mod" data-m="' + m.id + '">Oral (' + no + ")</button>" : "") +
-            (IN_ARTIFACT ? '<a class="btn sm" data-lesson-link href="' + PWA_URL + '" target="_blank" rel="noopener">Ascultă în aplicație</a>' : '<button class="btn sm" data-a="listen" data-m="' + m.id + '">Ascultă</button>') +
-            (nsk ? '<button class="btn sm" data-a="skel-mod" data-m="' + m.id + '">Schelete (' + nsk + ")</button>" : "") +
-            (s.page ? '<button class="btn sm" data-a="seg" data-seg="' + s.page + '">Deschide pagina</button>' : "") + "</div>" + vAsk("sheet:" + m.id) + "</div>";
-        }
-        h += "</details>";
-      });
-    });
-    return h;
+  // Pagina unui modul: fișa cu desfășurările, apoi grilele, cardurile, scheletele și lecția lui.
+  function vModule(m) {
+    const s = P.sheets[m.id], st = modStats(m.id), nq = MCQ_BY_M[m.id].length, no = ORAL_BY_M[m.id].length, nsk = SKEL.filter(k => k.m === m.id).length;
+    const tc = { seen: new Set(), skip: new Set(TERM_SKIP[m.id] || []) }, d = desfOf(m.id), dst = d && dzSt(m.id);
+    return '<section class="stack-s"><h1>' + esc(m.name) + '</h1><p class="muted">' + (st.seen ? pc(st.mastery) + "% stăpânit" : "Neînceput") + "</p>" + bar(st.mastery) + "</section>" +
+      '<article class="sheet" id="sheet-' + m.id + '" data-m="' + m.id + '"><div class="sheet-b">' +
+      '<div class="dz-top"><button class="lnk" data-a="to-ex">La exerciții</button>' + (d ? '<button class="lnk" data-a="dz-all" data-m="' + m.id + '">' + (dzAllOpen(d, dst) ? "Închide tot" : "Deschide tot") + "</button>" : "") + "</div>" +
+      '<p class="lead">' + inlineRich(s.lead, tc) + "</p>" +
+      (d ? '<button class="more" data-a="dz-map" data-m="' + m.id + '" aria-expanded="' + dst.map + '">Harta modulului <span class="chev" aria-hidden="true">›</span></button>' + (dst.map ? vDzMap(m.id, d, tc) : "") : "") +
+      (s.diagram ? figure(s.diagram) : "") + vPoints(m, s, tc, d, dst) +
+      (s.avoid ? '<div class="avoid"><b>De evitat la interviu</b>' + s.avoid.map(x => "<span>" + fmt(x) + "</span>").join("") + "</div>" : "") + vAsk("sheet:" + m.id) +
+      '<section class="stack-s" id="mod-ex"><h2>Exersează modulul</h2>' +
+      (nq ? '<button class="cta" data-a="mcq-mod" data-m="' + m.id + '">Grile (' + nq + ")</button>" : "") + '<div class="list">' +
+      (no ? row('data-a="oral-mod" data-m="' + m.id + '"', "Voce tare", "", no + (no === 1 ? " card" : " carduri")) : "") +
+      (nsk ? row('data-a="skel-mod" data-m="' + m.id + '"', "Schelete", "", String(nsk)) : "") +
+      (IN_ARTIFACT ? '<a class="mr" data-lesson-link href="' + PWA_URL + '" target="_blank" rel="noopener"><span class="mr-t"><b>Ascultă în aplicație</b></span></a>' : row('data-a="listen" data-m="' + m.id + '"', "Ascultă lecția", "Cu Jarvis")) +
+      (s.page ? row('data-a="seg" data-seg="' + s.page + '"', (REFS.find(x => x[0] === s.page) || [])[1] || "Deschide pagina", "Pagina de referință") : "") + "</div></section></div></article>";
   }
   function kataStatus(id) { const e = S.k[id]; return e && e.s; }
   const KST = { solo: ["ok", "Rezolvat singur"], hint: ["warn", "Cu indicii"], redo: ["bad", "De reluat"] };
@@ -2244,7 +2252,7 @@
     const n = Array(Journal.BOX_MAX + 1).fill(0); items.forEach(x => { const e = st[x.id]; n[e ? Math.min(Journal.BOX_MAX, e.b) : 0]++; });
     return '<div class="boxes">' + n.map((v, i) => '<div><div class="v">' + v + '</div><div class="l">' + (i || "noi") + "</div></div>").join("") + "</div>";
   }
-  const modRow = m => { const st = modStats(m.id); return '<button class="mr mod" data-a="open-sheet" data-m="' + m.id + '"><span class="mr-t">' + esc(m.short) + '</span><span class="mr-v">' + (st.seen ? pc(st.mastery) + "%" : "neînceput") + "</span>" + bar(st.mastery) + "</button>"; };
+  const modRow = m => { const st = modStats(m.id); return '<button class="mr mod" data-a="open-sheet" data-m="' + m.id + '"><span class="mr-t">' + esc(m.short) + '</span><span class="mr-v">' + (st.seen ? pc(st.mastery) + "%" : "neînceput") + "</span>" + (st.seen ? bar(st.mastery) : "") + "</button>"; };
   function vProgress() {
     const r = readiness(), gaps = gapList().length;
     let h = '<section class="stack-s"><h1 class="plain">Pregătire</h1><div class="huge">' + pc(r.ready) + "%</div>" + bar(r.ready) + "</section>";
@@ -2462,15 +2470,11 @@
     else if (g.t === "sheet") openSheet(g.m);
     else if (g.t === "oral") startOral(g.due ? { due: true } : { ms: g.ms || [g.m] });
     else if (g.t === "ivmock") { if (IV.ready()) startIvMock(g.n); else startOral({ due: true }); }
-    else if (g.t === "skel") { ui.tab = "study"; ui.study.seg = "skel"; ui.study.skelDue = false; ui.study.skel = g.id && SBY[g.id] ? g.id : null; ui.study.attempt = null; render(); window.scrollTo(0, 0); }
-    else if (g.t === "kata") { ui.tab = "study"; ui.study.seg = "katas"; ui.study.kata = g.id; ui.study.hints = 0; render(); window.scrollTo(0, 0); }
-    else if (g.t === "study") { ui.tab = "study"; ui.study.seg = g.tab; ui.study.kata = null; render(); window.scrollTo(0, 0); }
+    else if (g.t === "skel") openStudy("skel", { skel: g.id && SBY[g.id] ? g.id : null });
+    else if (g.t === "kata") openStudy("katas", { kata: g.id, hints: 0 });
+    else if (g.t === "study") openStudy(g.tab);
   }
-  function openSheet(mid) {
-    ui.tab = "study"; ui.study.seg = "sheets"; ui.study.open = mid; render();
-    const el = document.getElementById("sheet-" + mid);
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" });
-  }
+  function openSheet(mid) { openStudy("sheets", { open: mid }); }
   function quit() {
     const run = ui.run; if (!run) return;
     if (!run.confirmQuit) {
@@ -2651,11 +2655,12 @@
         toast(planMode() === "maint" ? "Salvat: întreținere, planul de azi s-a refăcut" : "Salvat: planul s-a refăcut");
         break;
       }
-      case "seg": ui.tab = "study"; ui.study.seg = b.dataset.seg; ui.study.kata = null; ui.study.skel = null; ui.study.skelDue = false; ui.study.attempt = null; render(); window.scrollTo(0, 0); break;
+      case "seg": openStudy(b.dataset.seg); break;
       case "open-sheet": openSheet(b.dataset.m); break;
+      case "to-ex": { const el = $("#mod-ex"); if (el) el.scrollIntoView({ block: "start" }); break; }
       case "skel-due": ui.study.skelDue = true; render(); window.scrollTo(0, 0); break;
       case "skel-mod": {
-        ui.tab = "study"; ui.study.seg = "skel"; ui.study.skelDue = false; ui.study.skel = null; ui.study.attempt = null; render();
+        openStudy("skel");
         const el = document.querySelector('[data-skel-mod="' + b.dataset.m + '"]'); if (el) el.scrollIntoView({ block: "start" }); else window.scrollTo(0, 0);
         break;
       }
@@ -2711,11 +2716,6 @@
   document.addEventListener("toggle", e => {
     const d = e.target;
     if (d && d.classList && d.classList.contains("gap") && d.dataset.k) { (ui.study.gapOpen || (ui.study.gapOpen = {}))[d.dataset.k] = d.open; return; }
-    if (d && d.classList && d.classList.contains("sheet")) {
-      const mid = d.dataset.m;
-      if (d.open && ui.study.open !== mid) { ui.study.open = mid; render(); const el = document.getElementById("sheet-" + mid); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }
-      else if (!d.open && ui.study.open === mid) { ui.study.open = null; render(); }
-    }
   }, true);
   // Vorbește: ținut apăsat. Ridicarea degetului contează oriunde în pagină, nu doar pe buton (ecranul se poate redesena între timp).
   function talkEnd() { if (!ui.jv.holding) return; ui.jv.holding = false; if (jv) jv.talk(false); render(); }
@@ -2745,6 +2745,7 @@
   document.addEventListener("input", e => {
     const t = e.target;
     if (t && t.dataset && t.dataset.ask && ui.ask[t.dataset.ask]) ui.ask[t.dataset.ask].draft = t.value;
+    else if (t && t.id === "st-find") { ui.study.find = t.value; $("#st-list").innerHTML = vStudyList(); }      // doar lista: câmpul își păstrează focusul
     else if (t && t.id === "jv-t") ui.jv.draft = t.value;
     else if (t && t.dataset && "skelCode" in t.dataset && ui.study.attempt) { ui.study.attempt.code = t.value; Drafts.set(ui.study.attempt.id, t.value); }
     else if (t && t.id === "jv-key") ui.jv.keyDraft = t.value;
@@ -2870,7 +2871,7 @@
   window.PrepApp = PrepApp;
 
   // ---------- Întreabă despre asta: întrebări deschise, limitate la tema zonei de teorie ----------
-  // Componenta stă sub explicația unei grile, într-o fișă și la fiecare gol din „Pentru tine”. Promptul, limitele și verdictul „în temă” sunt în src/ask.js;
+  // Componenta stă sub explicația unei grile, într-o fișă și la fiecare gol din Progres › Ratate la oral. Promptul, limitele și verdictul „în temă” sunt în src/ask.js;
   // aici sunt sursa răspunsului, contextul fiecărui loc și ecranul. Conversația nu se salvează în progres.
   const ASK_MAX = 6;
   const geminiKey = () => { try { return localStorage.getItem("onapsis-gemini-v1") || ""; } catch (e) { return ""; } };
