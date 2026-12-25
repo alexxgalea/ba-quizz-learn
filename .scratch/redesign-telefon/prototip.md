@@ -1,6 +1,6 @@
 # Redesign pentru telefon: prototipul
 
-Status: ready-for-human
+Status: needs-info
 
 Alex folosește aplicația pe un iPhone cu 320 px lățime utilă (Display Zoom). Bug-urile de încadrare (tab-ul Progres în afara ecranului, conținut vizibil deasupra antetului) sunt reparate separat; `tools/test_phone.py` le păzește.
 
@@ -10,4 +10,4 @@ Alex folosește aplicația pe un iPhone cu 320 px lățime utilă (Display Zoom)
 - B, liste ca în iOS: rânduri mari, 5 tab-uri, setările pe ecranul lor.
 - C, ecrane întregi: un pas pe ecran, fără tab-uri; „Continuă” și „Meniu” jos.
 
-Recomandare: A, cu lista de module din Progres-ul lui B. Verdictul lui Alex: de scris aici.
+Verdictul lui Alex (25 decembrie 2026): A, „o singură acțiune”. Restul ecranelor se hotărăsc înainte de spec.
