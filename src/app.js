@@ -703,6 +703,17 @@
     if (ui.tab === "jarvis" && !(jv && jv.getState().phase !== "idle")) return ["ex", "Exersează"];
     return null;
   }
+  // Cadrul unei sesiuni (grile, carduri, întrebări deschise): „×”, bara de progres și butonul fix de jos; tab-urile sunt ascunse (`data-run` pe body).
+  const onScreen = x => !!x && ui.tab === (x.kind === "mcq" ? "quiz" : "oral");
+  const inRun = () => onScreen(ui.run);
+  // Ecranul de pe care a pornit sesiunea: acolo se întoarce „×” sau „Gata”. O reluare îl moștenește.
+  const origin = () => { const x = inRun() ? ui.run : !ui.run && onScreen(ui.result) ? ui.result : null; return x ? x.from || "ex" : ui.tab; };
+  const runTop = (run, done, extra) => { const n = run.items.length, mock = run.mode === "mock";
+    return '<div class="run-top"><button class="x' + (run.confirmQuit ? " sure" : "") + '" data-a="quit"' + (run.confirmQuit ? ">" + (mock ? "Ieși fără scor?" : "Ieși?") : ' aria-label="Ieși"><span aria-hidden="true">×</span>') + "</button>" +
+      bar(done / n) + (extra || "") + '<span class="run-n" aria-hidden="true">' + (run.i + 1) + "/" + n + '</span></div><h1 class="run-h">' + esc(run.title) + " · " + (run.i + 1) + "/" + n + "</h1>"; };
+  const dock = h => '<div class="dock">' + h + "</div>";
+  const qMeta = parts => '<p class="q-meta">' + parts.filter(Boolean).join(" · ") + "</p>";
+  const qId = id => '<span class="q-id">' + esc(id.toUpperCase()) + "</span>";
   // Ecranul sesiunii în curs, dacă e una.
   const liveScreen = () => ui.run ? (ui.run.kind === "mcq" ? "quiz" : "oral") : jvBusy() ? "jarvis" : "";
   function openTab(t) {
@@ -730,7 +741,7 @@
       h = '<div class="card"><h2>Ceva n-a mers</h2><p class="muted small">' + esc(err && err.message) + '</p><button class="btn" data-a="tab" data-tab="plan">Înapoi la Azi</button></div>';
     }
     main.innerHTML = h;
-    document.body.dataset.scr = ui.tab; paintTabs(); paintStatus();
+    document.body.dataset.scr = ui.tab; document.body.toggleAttribute("data-run", inRun()); paintTabs(); paintStatus();
     if (ui.tab === "jarvis") jvLaser();
     if (ui.tab === "set") dlvEnsure();
   }
@@ -750,7 +761,6 @@
     clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 2400);
   }
 
-  const prioChip = p => '<span class="prio p' + p + '">' + (p === 4 ? "BONUS" : "P" + p) + "</span>";
   const bar = x => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, pc(x))) + '%"></i></div>';
 
   // ---------- views: plan ----------
@@ -827,37 +837,20 @@
 
   // ---------- views: quiz ----------
   function vQuizHome() {
-    const r = readiness(), mist = pickMistakes().length, due = dueQ().length, fresh = r.ans === 0;
-    let h = '<div class="stack-s"><h1>Grile</h1><p class="muted small">' + MCQ.length + " de grile cu context și explicații, pe trei niveluri: bază, practic, avansat. Pornești de la bază și urci pe măsură ce le știi.</p></div>";
-    h += '<div class="modes">' +
-      modeCard("due", "De repetat acum", due ? due + " grile scadente: greșite de curând sau știute de mai mult timp." : "Nimic scadent. Grilele revin după 20 min, 4 h, apoi după 1, 3, 7, 16, 35 și 75 de zile, după cutie.", due ? "~" + Math.max(1, Math.round(Math.min(due, 20) * 0.7)) + " min" : "–", due > 0) +
-      modeCard("smart", "Mix inteligent", "15 grile: întâi scadentele, apoi grile pe nivelul tău, mai multe din modulele slabe și din P1.", "~10 min", !fresh && !due) +
-      modeCard("mistakes", "Greșelile mele", mist ? mist + " grile greșite la ultimul răspuns." : "Nimic de reluat încă.", mist ? "~" + Math.max(1, Math.round(mist * 0.7)) + " min" : "–", false) +
-      modeCard("diag", "Test diagnostic", "30 de grile: întâi baza din fiecare modul, apoi un pas mai departe. Nu ghici: apasă „Nu știu încă”.", "~25 min", fresh) +
-      modeCard("mock", "Simulare de interviu", "25 de grile în 25 de minute, fără feedback până la final. Un singur răspuns per grilă contează.", "25 min", false, true) +
-      "</div>";
-    h += '<p class="xs muted">Contextul apare la grilele noi. După primul răspuns corect, grila revine fără context: ca s-o stăpânești complet, răspunde fără el.</p>';
-    h += '<div class="sec-h"><h2>Pe module</h2><span class="xs muted">stăpânire</span></div>';
-    h += modList("mcq");
-    return h;
-  }
-  function modeCard(mode, t, d, m, hot, wide) {
-    return '<button class="mode' + (hot ? " hot" : "") + (wide ? " wide" : "") + '" data-a="mcq" data-mode="' + mode + '"><span class="mt">' + esc(t) + '</span><span class="md">' + esc(d) + '</span><span class="mm">' + esc(m) + "</span></button>";
+    const due = dueQ().length;
+    return '<h1>Grile pe module</h1><div class="list">' +
+      row('data-a="mcq" data-mode="due"', "De repetat", due ? due + (due === 1 ? " grilă" : " grile") : "Nimic scadent acum") +
+      row('data-a="mcq" data-mode="diag"', "Test diagnostic", "30 de grile, ~25 min") + "</div>" + modList("mcq");
   }
   function modList(kind) {
-    let h = "";
-    [1, 2, 3, 4].forEach(p => {
-      const ms = MODS.filter(m => m.p === p && (kind === "mcq" ? MCQ_BY_M[m.id].length : ORAL_BY_M[m.id].length));
-      if (!ms.length) return;
-      h += '<div class="card flat stack-s"><div class="eyebrow">' + PNAME[p] + '</div><div class="modlist">';
-      ms.forEach(m => {
-        const st = modStats(m.id);
-        const count = kind === "mcq" ? st.qseen + "/" + st.qn : ORAL_BY_M[m.id].filter(c => S.o[c.id]).length + "/" + ORAL_BY_M[m.id].length;
-        h += '<button class="modrow" data-a="' + (kind === "mcq" ? "mcq-mod" : "oral-mod") + '" data-m="' + m.id + '"><span class="chip">' + m.code + '</span><span class="nm">' + esc(m.short) + (m.src.indexOf("Lateral") >= 0 ? ' <span class="xs muted">· lacună Lateral</span>' : "") + '</span><span class="st">' + count + " · " + pc(st.mastery) + "%</span>" + bar(st.mastery) + "</button>";
-      });
-      h += "</div></div>";
-    });
-    return h;
+    const by = kind === "mcq" ? MCQ_BY_M : ORAL_BY_M;
+    return [1, 2, 3, 4].map(p => {
+      const ms = MODS.filter(m => m.p === p && by[m.id].length);
+      return ms.length ? '<div class="list"><h2>' + PNAME[p] + "</h2>" + ms.map(m => {
+        const st = modStats(m.id), seen = kind === "mcq" ? st.qseen : by[m.id].filter(c => S.o[c.id]).length;
+        return '<button class="mr mod" data-a="' + (kind === "mcq" ? "mcq-mod" : "oral-mod") + '" data-m="' + m.id + '"><span class="mr-t"><b>' + esc(m.short) + '</b><span class="sub">' + seen + " din " + by[m.id].length + ' văzute</span></span><span class="mr-v">' + pc(st.mastery) + "%</span>" + bar(st.mastery) + "</button>";
+      }).join("") + "</div>" : "";
+    }).join("");
   }
 
   function startMcq(mode, opt) {
@@ -877,16 +870,15 @@
       title = ms.map(m => MOD[m] ? MOD[m].short : m).join(" + "); mode = "module";
     }
     if (!qs.length) { toast(mode === "mistakes" ? "Nicio greșeală de reluat." : mode === "due" ? "Nicio grilă scadentă acum." : "Nu am găsit întrebări."); return; }
-    ui.result = null;
+    const from = origin(); ui.result = null;
     const cert = mode === "cert"; if (cert) mode = "mock";          // secțiunea de grile a certificării: o simulare de 15 minute
-    ui.run = { kind: "mcq", mode, title, items: qs.map((q, k) => mkItem(q, mode, rounds ? rounds[k] : 0)), i: 0, picks: {}, done: {}, assist: {}, t0: now(), deadline: mode === "mock" ? now() + (cert ? 15 : 25) * 60000 : 0, confirmQuit: false };
+    ui.run = { kind: "mcq", mode, title, items: qs.map((q, k) => mkItem(q, mode, rounds ? rounds[k] : 0)), i: 0, picks: {}, done: {}, assist: {}, t0: now(), deadline: mode === "mock" ? now() + (cert ? 15 : 25) * 60000 : 0, from, confirmQuit: false };
     if (cert) ui.run.cert = true;
     ui.tab = "quiz"; render(); window.scrollTo(0, 0);
   }
 
   // ---------- explicația pe două niveluri ----------
-  // Imediat: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă.
-  // „Arată-mi concret”: pas cu pas, în practică, legătura cu ce știi, atenție, interviu, verificare, celelalte variante.
+  // Imediat: ideea principală și de ce e greșită varianta aleasă. Restul stă sub „Pe larg” (st.more); recapitularea de la rezultat (st.review) arată tot.
   const XL = { scop: "De ce contează", mec: "Cum funcționează", pas: "Pas cu pas", apl: "În practică", leg: "Legătura cu ce știi", lim: "Atenție", intv: "Cum o spui" };
   const xsec = (label, text, tc, cls) => '<div class="xp-sec' + (cls ? " " + cls : "") + '"><div class="xp-h">' + label + "</div>" + rich(text, tc) + "</div>";
   // Listele structurate, comune glosarului pentru începători și explicației noi a grilelor: cuvinte (termen: definiție), pași numerotați, surse https.
@@ -906,12 +898,9 @@
     return others.length ? '<div class="xp-sec"><div class="xp-h">' + (chosen ? "Celelalte variante" : "De ce nu celelalte variante") + "</div>" +
       others.map(i => '<div class="xp-alt"><div class="xp-opt">„' + inlineRich(q.o[i]) + "”</div>" + rich(x.gr[i], tc) + "</div>").join("") + "</div>" : "";
   };
-  // Forma nouă (are Problema; spec grile-zilnice): răspunsul, de ce nu varianta aleasă, problema, analogia, cuvintele, pașii, exemplul, celelalte variante, legătura, cum o spui, verifică-te, sursa.
-  function vExplNew(q, x, st, tc) {
-    let h = '<div class="xp xp-new"><p class="xp-lead">' + inlineRich(x.scurt, tc) + "</p>";
-    const chosen = !st.ok && st.pickOi != null && st.pickOi >= 0 ? x.gr[st.pickOi] : null;
-    if (chosen) h += xsec("De ce nu „" + inlineRich(q.o[st.pickOi]) + "”", chosen, tc, "warn");
-    h += xsec("Problema", x.p, tc);
+  // Forma nouă (are Problema; spec grile-zilnice): problema, analogia, cuvintele, pașii, exemplul, celelalte variante, legătura, cum o spui, verifică-te, sursa.
+  function vMoreNew(q, x, st, tc, chosen) {
+    let h = xsec("Problema", x.p, tc);
     if (x.an) h += xsec("Analogie", x.an, tc, "gs-an");
     h += vVoc(x.voc, tc) + vSteps(x.steps, "Cum merge", tc);
     if (x.ex) h += xsec("Exemplu", x.ex, tc);
@@ -919,22 +908,21 @@
     if (x.leg) h += xsec("Legătură", x.leg, tc);
     if (x.intv) h += vIntvBox(x, st, tc);
     if (x.ver && !st.review) h += vVerBox(x, st, tc);
-    return h + vRead(x.read) + "</div>";
+    return h + vRead(x.read);
+  }
+  function vMoreOld(q, x, st, tc, chosen) {
+    let h = ["scop", "mec", "pas", "apl", "leg", "lim"].map(k => x[k] ? xsec(XL[k], x[k], tc) : "").join("");
+    if (x.intv) h += vIntvBox(x, st, tc);
+    if (x.ver && !st.review) h += vVerBox(x, st, tc);
+    return h + vOthers(q, x, st, tc, chosen);
   }
   function vExpl(q, st, tc) {
     const x = EXPL[q.id];
     if (!x) return '<div class="xp">' + rich(q.e, tc) + "</div>";
-    if (x.p) return vExplNew(q, x, st, tc);
-    let h = '<div class="xp"><p class="xp-lead">' + inlineRich(x.scurt, tc) + "</p>";
-    if (x.scop) h += xsec(XL.scop, x.scop, tc);
-    h += xsec(XL.mec, x.mec, tc);
     const chosen = !st.ok && st.pickOi != null && st.pickOi >= 0 ? x.gr[st.pickOi] : null;
-    if (chosen) h += xsec("De ce nu „" + inlineRich(q.o[st.pickOi]) + "”", chosen, tc, "warn");
-    if (!st.review && !st.more) return h + '<button class="btn sm more-btn" data-a="xp-more">Arată-mi concret</button></div>';
-    ["pas", "apl", "leg", "lim"].forEach(k => { if (x[k]) h += xsec(XL[k], x[k], tc); });
-    if (x.intv) h += vIntvBox(x, st, tc);
-    if (x.ver && !st.review) h += vVerBox(x, st, tc);
-    return h + vOthers(q, x, st, tc, chosen) + "</div>";
+    return '<div class="xp' + (x.p ? " xp-new" : "") + '"><p class="xp-lead">' + inlineRich(x.scurt, tc) + "</p>" +
+      (chosen ? xsec("De ce nu „" + inlineRich(q.o[st.pickOi]) + "”", chosen, tc, "warn") : "") +
+      (st.review || st.more ? (x.p ? vMoreNew : vMoreOld)(q, x, st, tc, chosen) : '<button class="btn more-btn" data-a="xp-more">Pe larg</button>') + "</div>";
   }
 
   function vMcqRun() {
@@ -943,18 +931,14 @@
     const answered = Object.keys(mock ? run.picks : run.done).length;
     const done = !mock && !!run.done[run.i], pick = run.picks[run.i];
     const correctPos = it.ord.indexOf(q.a);
-    let h = '<div class="spread"><div class="eyebrow">' + esc(run.title) + " · " + (run.i + 1) + "/" + total + '</div><div class="row">' +
-      (mock ? '<span class="timer" data-timer="mock">' + mmss(run.deadline - now()) + "</span>" : "") +
-      '<button class="btn sm ghost" data-a="quit">' + (run.confirmQuit ? (mock ? "Sigur? Fără scor" : "Sigur ieși?") : "Ieși") + "</button></div></div>";
-    h += '<div class="runbar">' + bar(answered / total) + "</div>";
-    const lvlChip = '<span class="chip lvl" data-l="' + q.lvl + '" title="Nivel: ' + LVL[q.lvl] + '"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>' + LVL[q.lvl] + "</span>";
-    h += '<div class="row"><span class="chip acc">' + esc(q.id.toUpperCase()) + "</span>" + prioChip(m.p) + '<span class="chip">' + esc(m.short) + "</span>" + lvlChip + (q.tag === "formulare" ? '<span class="chip warn">formulare</span>' : "") + "</div>";
+    let h = runTop(run, answered, mock ? '<span class="timer" data-timer="mock">' + mmss(run.deadline - now()) + "</span>" : "");
+    h += qMeta([esc(m.short), '<span class="q-lvl" data-l="' + q.lvl + '">' + LVL[q.lvl] + "</span>", q.tag === "formulare" ? "formulare" : "", qId(q.id)]);
     // Contextul vine înaintea întrebării; în simulare nu există.
     if (!mock && q.ctx) {
       if (it.cx || it.co) {
         // înainte de răspuns nu fac apăsabil termenul despre care se întreabă
         const skip = skipFor(q); if (!done) termsIn(q.q).forEach(t => skip.add(t));
-        h += '<div class="ctx"><div class="ctx-h"><span class="eyebrow">Context</span><button class="linkbtn" data-a="open-sheet" data-m="' + q.m + '">Fișa modulului</button></div>' + rich(q.ctx, { seen: new Set(), skip }) + "</div>";
+        h += '<div class="ctx"><div class="ctx-h"><span class="xp-h">Context</span><button class="linkbtn" data-a="open-sheet" data-m="' + q.m + '">Fișa modulului</button></div>' + rich(q.ctx, { seen: new Set(), skip }) + "</div>";
       }
       else h += '<button class="btn sm ctx-btn" data-a="ctx-open">Arată contextul</button>';
     }
@@ -966,29 +950,28 @@
       else if (pick === pos) cls += " sel";
       return '<button class="' + cls + '" data-a="ans" data-pos="' + pos + '"' + (done ? " disabled" : "") + ' aria-pressed="' + (pick === pos) + '"><span class="lt">' + LETTERS[pos] + "</span><span>" + fmt(q.o[oi]) + '</span><span class="mk" aria-hidden="true">' + mk + "</span></button>";
     }).join("") + "</div>";
-    if (!mock && !done) h += '<button class="btn ghost dunno" data-a="dunno">Nu știu încă – arată-mi răspunsul</button>';
+    const last = run.i === total - 1, prev = run.i > 0;
+    if (!mock && !done) h += '<div class="under"><button class="btn ghost dunno" data-a="dunno">Nu știu încă</button>' + (prev ? '<button class="btn ghost" data-a="prev">Înapoi</button>' : "") + "</div>";
     if (done) {
       const ok = pick === correctPos, dunno = pick === -1, guessed = !!(run.guess && run.guess[run.i]);
-      const ttl = ok ? "Corect" : (dunno ? "Nu-i nimic · răspunsul corect e " : "Greșit · răspunsul corect e ") + LETTERS[correctPos];
+      const ttl = ok ? "Corect" : (dunno ? "Corect era " : "Greșit, corect e ") + LETTERS[correctPos];
       const note = guessed ? "Notat: grila revine curând, ca o greșeală."
         : ok ? (run.assist && run.assist[run.i] ? "Ai răspuns cu contextul deschis. Data viitoare grila vine fără el." : "")
         : "Grila revine curând, ca s-o fixezi.";
       const st = { ok, dunno, pickOi: pick >= 0 ? it.ord[pick] : null, more: it.more, intv: it.intv, verR: it.verR };
       h += '<div class="explain ' + (ok ? "ok" : dunno ? "dk" : "bad") + '" id="fb"><div class="ttl">' + ttl + "</div>" + vExpl(q, st, { seen: new Set(), skip: skipFor(q) }) +
-        (note ? '<div class="xs fb-note">' + note + "</div>" : "") +
-        (ok && !guessed ? '<button class="btn ghost sm guess-btn" data-a="guess">Am ghicit – vreau s-o revăd</button>' : "") + "</div>";
-      h += vAsk("mcq:" + q.id, { pickOi: st.pickOi });
+        (note ? '<p class="fb-note">' + note + "</p>" : "") +
+        (ok && !guessed ? '<button class="btn ghost guess-btn" data-a="guess">Am ghicit, vreau s-o revăd</button>' : "") + "</div>";
+      if (AskModel.ready() || it.more) h += vAsk("mcq:" + q.id, { pickOi: st.pickOi });
     }
-    const last = run.i === total - 1;
+    const back = prev ? '<button class="btn" data-a="prev" aria-label="Grila dinainte"><span aria-hidden="true">‹</span></button>' : "";
     if (mock) {
-      h += '<div class="dots" aria-label="Navigare întrebări">' + run.items.map((_, k) => '<button data-a="jump" data-i="' + k + '" class="' + (run.picks[k] !== undefined ? "ans" : "") + (k === run.i ? " cur" : "") + '">' + (k + 1) + "</button>").join("") + "</div>";
-      h += '<div class="navrow"><button class="btn" data-a="prev"' + (run.i === 0 ? " disabled" : "") + '>Înapoi</button>' +
-        (last ? '<button class="btn primary" data-a="submit">Predă (' + answered + "/" + total + ")</button>" : '<button class="btn primary" data-a="next">Următoarea</button>') + "</div>";
-      if (!last) h += '<button class="btn ghost" data-a="submit">Predă acum (' + answered + "/" + total + " răspunse)</button>";
+      h += '<details class="model"><summary>Toate grilele (' + answered + " din " + total + ' răspunse)</summary><div class="dots">' + run.items.map((_, k) => '<button data-a="jump" data-i="' + k + '" aria-label="Grila ' + (k + 1) + (run.picks[k] !== undefined ? ", răspunsă" : "") + '" class="' + (run.picks[k] !== undefined ? "ans" : "") + (k === run.i ? " cur" : "") + '">' + (k + 1) + "</button>").join("") + "</div>" +
+        (last ? "" : '<button class="btn" data-a="submit">Predă acum</button>') + "</details>";
+      h += dock(back + (last ? '<button class="cta" data-a="submit">Predă (' + answered + "/" + total + ")</button>" : '<button class="cta" data-a="next">Mai departe</button>'));
     } else {
-      h += '<div class="navrow"><button class="btn" data-a="prev"' + (run.i === 0 ? " disabled" : "") + '>Înapoi</button>' +
-        '<button class="btn primary" data-a="next"' + (done ? "" : " disabled") + ">" + (last ? "Vezi rezultatul" : "Următoarea") + "</button></div>";
-      h += '<p class="xs muted">Pe laptop: tastele 1–4 aleg varianta, 0 = nu știu, C = context, Enter trece mai departe.</p>';
+      if (done) h += dock(back + '<button class="cta" data-a="next">' + (last ? "Vezi rezultatul" : "Mai departe") + "</button>");
+      h += '<p class="xs muted keys">Taste: 1–4 aleg varianta, 0 = nu știu, C = context, Enter trece mai departe.</p>';
     }
     return h;
   }
@@ -1017,12 +1000,12 @@
     add({ type: "guess", form: "q", item: q.id });
     commit(); render();
   }
-  // După răspuns, aduce în ecran explicația și butonul „Următoarea”, fără să le lase sub bara de jos.
+  // După răspuns, aduce explicația în ecran, deasupra butonului fix.
   // Nu derulează niciodată dincolo de începutul explicației.
   function revealFeedback() {
     const fb = $("#fb"); if (!fb) return;
-    const end = ($(".navrow") || fb).getBoundingClientRect().bottom + window.scrollY;
-    const headH = ($(".sbar") || fb).getBoundingClientRect().height, footH = ($(".tabs") || fb).getBoundingClientRect().height;
+    const end = fb.getBoundingClientRect().bottom + window.scrollY;
+    const headH = $(".sbar").getBoundingClientRect().height + $(".run-top").getBoundingClientRect().height, footH = $(".dock").getBoundingClientRect().height;
     const y = Math.min(end - (window.innerHeight - footH - 12), fb.getBoundingClientRect().top + window.scrollY - headH - 12);
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (y > window.scrollY + 4) window.scrollTo({ top: y, behavior: calm ? "auto" : "smooth" });
@@ -1051,7 +1034,7 @@
     if (n) histAdd({ id: "h" + now(), ts: now(), kind: "mcq", mode: run.mode, title: run.title, n, c, dur: Math.round((now() - run.t0) / 1000) });
     commit();
     if (run.cert && ui.cert) { ui.cert.res.q = { n, c, per, wrong: wrong.map(w => w.id) }; ui.cert.step = "o"; Cert.save(); ui.run = null; ui.result = null; ui.tab = "cert"; render(); window.scrollTo(0, 0); return; }
-    ui.result = { kind: "mcq", title: run.title, mode: run.mode, n, c, u, per, wrong };
+    ui.result = { kind: "mcq", from: run.from, title: run.title, mode: run.mode, n, c, u, per, wrong };
     ui.run = null; render(); window.scrollTo(0, 0);
   }
   function vMcqResult() {
@@ -1077,17 +1060,17 @@
         const q = QBY[w.id];
         const tc = { seen: new Set(), skip: skipFor(q) };
         const picked = w.guessed ? '<div class="muted">Ai răspuns corect, dar ai marcat-o „Am ghicit”.</div>'
-          : w.pick != null ? '<div><b class="xs mono" style="color:var(--bad)">AI ALES</b><br>' + fmt(q.o[w.pick]) + "</div>"
+          : w.pick != null ? '<div><b style="color:var(--bad)">Ai ales</b><br>' + fmt(q.o[w.pick]) + "</div>"
           : '<div class="muted">' + (w.dunno ? "Ai ales „Nu știu încă”." : "Fără răspuns.") + "</div>";
         return '<details class="rev"><summary><span class="chip bad">' + esc(q.id.toUpperCase()) + "</span><span>" + fmt(q.q) + '</span></summary><div class="rv">' +
-          (q.ctx ? '<div class="ctx"><div class="ctx-h"><span class="eyebrow">Context</span></div>' + rich(q.ctx, tc) + "</div>" : "") +
+          (q.ctx ? '<div class="ctx"><div class="ctx-h"><span class="xp-h">Context</span></div>' + rich(q.ctx, tc) + "</div>" : "") +
           (q.code ? codeBlock(q.code, isFE(q.m), true) : "") + picked +
-          '<div><b class="xs mono" style="color:var(--ok)">CORECT</b><br>' + fmt(q.o[q.a]) + "</div>" +
+          '<div><b style="color:var(--ok)">Corect</b><br>' + fmt(q.o[q.a]) + "</div>" +
           vExpl(q, { ok: !!w.guessed, pickOi: w.guessed ? null : w.pick, review: true }, tc) + "</div></details>";
       }).join("");
-      h += '<button class="btn primary block" data-a="redo-wrong">Reia cele ' + r.wrong.length + " greșeli</button>";
+      h += '<button class="cta" data-a="redo-wrong">' + (r.wrong.length === 1 ? "Reia greșeala" : "Reia cele " + r.wrong.length + " greșeli") + "</button>";
     }
-    h += '<button class="btn block" data-a="close-result">Înapoi la grile</button>';
+    h += '<button class="' + (r.wrong.length ? "btn block" : "cta") + '" data-a="close-result">Gata</button>';
     return h;
   }
 
@@ -1265,19 +1248,15 @@
 
   // ---------- views: oral ----------
   function boxOf(id) { return (S.o[id] && S.o[id].b) || 0; }
-  function leit(b) { let h = '<span class="leit" title="Cutia ' + b + ' din 5" aria-label="Cutia ' + b + ' din 5">'; for (let i = 1; i <= 5; i++) h += '<i class="' + (b >= i ? "on" : "") + '" style="height:' + (4 + i * 3) + 'px"></i>'; return h + "</span>"; }
+  function leit(b) { const n = Journal.BOX_MAX; let h = '<span class="leit" title="Cutia ' + b + ' din ' + n + '" aria-label="Cutia ' + b + ' din ' + n + '">'; for (let i = 1; i <= n; i++) h += '<i class="' + (b >= i ? "on" : "") + '" style="height:' + (4 + i * 2) + 'px"></i>'; return h + "</span>"; }
   function vOralHome() {
     const due = dueO().length, dX = dueX().length, xSeen = OPEN.filter(q => S.x[q.id]).length;
-    let h = '<div class="stack-s"><h1>Răspunsuri cu voce tare</h1><p class="muted small">Regula din documentul tău: dacă nu poți răspunde în 3–4 propoziții, cu voce tare, mai ai de lucru. Spui răspunsul, apoi bifezi ce ai acoperit. Cardul urcă o cutie la cel puțin 80% și coboară în cutia 1 sub 50%.</p></div>';
-    h += vBoxes(ORAL, S.o);
-    h += '<div class="modes">' +
-      '<button class="mode' + (due ? " hot" : "") + '" data-a="oral" data-f="due"><span class="mt">De repetat</span><span class="md">' + (due ? "Cardurile scadente acum, cele mai slabe primele (maximum 8)." : "Nimic scadent. Cardurile revin după 20 min, 4 h, apoi după 1, 3, 7, 16, 35 și 75 de zile, după cutie.") + '</span><span class="mm">' + (due ? due + " carduri" : "–") + "</span></button>" +
-      '<button class="mode' + (due ? "" : " hot") + '" data-a="oral" data-f="smart"><span class="mt">Recomandate</span><span class="md">6 carduri, mai multe din cutiile mici și din P1.</span><span class="mm">~12 min</span></button>' +
-      (IV.ready() ? '<button class="mode wide" data-a="iv-mock"><span class="mt">Interviu tehnic simulat</span><span class="md">7 carduri, ca la proba tehnică cu backend și frontend: threading sau asyncio, OOP, testing sau generatori, FastAPI, frontend (JavaScript, TypeScript sau React), un snippet de cod și un scenariu de design. Fără modelul de răspuns între carduri.</span><span class="mm">7 carduri · ~35 min</span></button>' : "") +
-      '<button class="mode wide' + (dX ? " hot" : "") + '" data-a="open" data-f="smart"><span class="mt">Întrebări deschise</span><span class="md">' + OPEN.length + ' întrebări scurte, fără variante: răspunzi cu voce tare, dezvălui răspunsul, te notezi. Cel mai aproape de interviu.</span><span class="mm">8 întrebări · ~10 min' + (dX ? " · " + dX + " scadente" : xSeen ? " · " + xSeen + " văzute" : "") + "</span></button>" +
-      "</div>";
-    h += '<div class="sec-h"><h2>Pe module</h2><span class="xs muted">văzute · stăpânire</span></div>' + modList("oral");
-    return h;
+    return "<h1>Voce tare</h1>" + '<div class="list">' +
+      row('data-a="oral" data-f="due"', "De repetat", due ? due + (due === 1 ? " card" : " carduri") : "Nimic scadent acum") +
+      row('data-a="oral" data-f="smart"', "Recomandate", "6 carduri, ~12 min") +
+      (IV.ready() ? row('data-a="iv-mock"', "Interviu tehnic simulat", "7 carduri, ~35 min") : "") +
+      row('data-a="open" data-f="smart"', "Întrebări deschise", dX ? dX + " de repetat" : xSeen ? xSeen + " văzute din " + OPEN.length : "8 întrebări, ~10 min") + "</div>" +
+      vBoxes(ORAL, S.o) + modList("oral");
   }
   function startOral(opt) {
     opt = opt || {};
@@ -1287,24 +1266,23 @@
     else if (opt.due) { cards = dueO().slice(0, 8); title = "De repetat"; }
     else { cards = wsample(ORAL.filter(c => MOD[c.m].p < 4), wO, 6); title = "Recomandate"; }
     if (!cards.length) { toast(opt.due ? "Niciun card scadent acum. Încearcă „Recomandate”." : "Nu am găsit carduri."); return; }
-    ui.result = null;
-    ui.run = { kind: "oral", title, items: cards.map(c => c.id), i: 0, phase: "ask", ticks: {}, scores: {}, t0: now(), tEnd: 0, confirmQuit: false };
+    const from = origin(); ui.result = null;
+    ui.run = { kind: "oral", from, title, items: cards.map(c => c.id), i: 0, phase: "ask", ticks: {}, scores: {}, t0: now(), tEnd: 0, confirmQuit: false };
     if (opt.mock) ui.run.mock = true;
     if (opt.cert) ui.run.cert = true;
     ui.tab = "oral"; render(); window.scrollTo(0, 0);
   }
   function vOralRun() {
     const run = ui.run, c = OBY[run.items[run.i]], m = MOD[c.m], total = run.items.length;
-    let h = '<div class="spread"><div class="eyebrow">' + esc(run.title) + " · " + (run.i + 1) + "/" + total + '</div><button class="btn sm ghost" data-a="quit">' + (run.confirmQuit ? "Sigur ieși?" : "Ieși") + "</button></div>";
-    h += '<div class="runbar">' + bar(run.i / total) + "</div>";
-    h += '<article class="icard"><div class="icard-h"><span class="row" style="gap:6px">' + prioChip(m.p) + '<span class="chip">' + esc(m.short) + "</span></span>" + leit(boxOf(c.id)) + '</div><div class="icard-b"><div class="icard-q">' + fmt(c.q) + "</div>" + (c.code ? codeBlock(c.code, isFE(c.m), true) : "");
+    let h = runTop(run, run.i);
+    h += '<article class="icard">' + qMeta([esc(m.short)]) + '<div class="icard-q">' + fmt(c.q) + "</div>" + (c.code ? codeBlock(c.code, isFE(c.m), true) : "");
     if (run.phase === "ask" && !run.mock) {
       h += '<p class="muted small">' + (c.m === "design" ? "Gândește cu voce tare: clarifici cerințele, apoi componentele, trade-off-urile, ce se întâmplă când pică ceva și cum scalezi." :
         c.code ? "Spune ce e greșit, ce se întâmplă sub încărcare sau în producție, cum ai repara și cum ai testa. Contează ideea, nu codul complet." :
         "Răspunde cu voce tare, în 3–4 propoziții: definiție → mecanism → compromis → exemplu din experiența ta.") + "</p>";
       h += '<div class="row">' + (run.tEnd ? '<span class="timer" data-timer="oral">' + mmss(run.tEnd - now()) + '</span><button class="btn sm" data-a="oral-timer">Oprește</button>' : '<button class="btn sm" data-a="oral-timer">Cronometru 90 s</button>') + "</div>";
     }
-    h += "</div></article>";
+    h += "</article>";
     if (run.mock && run.phase === "ask") h = h.replace('<article class="icard">', mockSay(run) + '<article class="icard">');
     if (run.phase === "ask") {
       const has = AI.ready(), busy = !!(run.ai && run.ai.s === "busy");
@@ -1316,12 +1294,12 @@
       h += "</section>";
       if (has) {
         const iv = IV.ready();
-        if (iv) h += '<button class="btn primary block" data-a="iv-start"' + (busy ? " disabled" : "") + ">Răspunde intervievatorului</button>";
+        if (iv) h += '<button class="cta" data-a="iv-start"' + (busy ? " disabled" : "") + ">Răspunde intervievatorului</button>";
         if (!run.mock) {
-          h += '<button class="btn' + (iv ? "" : " primary") + ' block" data-a="oral-ai"' + (busy ? " disabled" : "") + ">" + (busy ? "Se verifică cu " + AI.name() + "…" : (iv ? "Verifică direct cu " : "Verifică cu ") + AI.name()) + "</button>";
+          h += '<button class="' + (iv ? "btn block" : "cta") + '" data-a="oral-ai"' + (busy ? " disabled" : "") + ">" + (busy ? "Se verifică cu " + AI.name() + "…" : (iv ? "Verifică direct cu " : "Verifică cu ") + AI.name()) + "</button>";
           h += '<button class="btn block" data-a="oral-reveal"' + (busy ? " disabled" : "") + ">Fără AI: arată punctele cheie</button>";
         }
-      } else h += '<button class="btn primary block" data-a="oral-reveal">Am răspuns: arată punctele cheie</button>';
+      } else h += '<button class="cta" data-a="oral-reveal">Arată punctele cheie</button>';
     } else if (run.phase === "iv") {
       h += vIvDialog(run);
     } else {
@@ -1334,7 +1312,7 @@
       if (!run.mock) h += '<details class="model"><summary>Model de răspuns</summary><p>' + inlineRich(c.model, { seen: new Set(), skip: new Set(TERM_SKIP[c.m] || []) }) + "</p></details>";
       if (!run.mock) h += vGapTheory(run, c);
       if (run.iv && run.ai && run.ai.s === "ok" && !run.mock) h += vRewrite(run, c, prev);
-      h += '<button class="btn primary block" data-a="oral-save">Salvează și ' + (run.i === total - 1 ? "termină" : "continuă") + " (" + fmtN(ticked) + "/" + c.k.length + ")</button>";
+      h += dock('<button class="cta" data-a="oral-save">' + (run.i === total - 1 ? "Salvează" : "Mai departe") + " (" + fmtN(ticked) + "/" + c.k.length + ")</button>");
     }
     return h;
   }
@@ -1719,9 +1697,9 @@
     const iv = run.iv, last = iv.turns[iv.turns.length - 1], max = ivRules(OBY[run.items[run.i]]).max;
     let h = '<section class="card stack-s iv"><div class="spread"><h3>Interviu</h3><span class="chip acc">' + iv.fu + "/" + max + " întrebări</span></div>" + ivTurnsHtml(iv.turns);
     if (iv.busy) return h + '<p class="iv-wait small" role="status">Se gândește…</p><button class="btn block" data-a="iv-stop">Oprește</button></section>';
-    if (last.who === "cand") h += '<p class="ai-err small" role="alert">' + esc(AI_MSG[iv.err] || "Cererea s-a întrerupt.") + '</p><button class="btn primary block" data-a="iv-retry">Continuă</button><button class="btn block" data-a="iv-manual">Fără AI: bifez eu punctele</button>';
+    if (last.who === "cand") h += '<p class="ai-err small" role="alert">' + esc(AI_MSG[iv.err] || "Cererea s-a întrerupt.") + '</p><button class="cta" data-a="iv-retry">Continuă</button><button class="btn block" data-a="iv-manual">Fără AI: bifez eu punctele</button>';
     else h += '<textarea class="ans" id="iv-t" rows="4" maxlength="3000" placeholder="Răspunde intervievatorului" aria-label="Răspunsul tău la întrebare">' + esc(iv.draft || "") + "</textarea>" +
-      '<button class="btn primary block" data-a="iv-send">Trimite</button><button class="btn block" data-a="iv-dunno">Nu știu</button>';
+      '<button class="cta" data-a="iv-send">Trimite</button><button class="btn block" data-a="iv-dunno">Nu știu</button>';
     return h + '<button class="btn block" data-a="iv-finish">Încheie, vreau verdictul</button></section>';
   }
   // Rescrierea: opțională, după verdict și model. Nu schimbă scorul; peste 80% din puncte devine „versiunea ta” (S.o[id].a).
@@ -1941,7 +1919,7 @@
       const avg = ids.reduce((s, id) => s + run.scores[id], 0) / ids.length;
       histAdd({ id: "h" + now(), ts: now(), kind: "oral", mode: "oral", title: run.title, n: ids.length, c: Math.round(avg * ids.length * 100) / 100, dur: Math.round((now() - run.t0) / 1000) });
       commit();
-      ui.result = { kind: "oral", title: run.title, items: ids.map(id => ({ id, p: run.scores[id] })), avg, mock: !!run.mock };
+      ui.result = { kind: "oral", from: run.from, title: run.title, items: ids.map(id => ({ id, p: run.scores[id] })), avg, mock: !!run.mock };
     }
     if (run.cert && ui.cert) { ui.result = null; if (!certLeft("o").length) ui.cert.step = "s"; Cert.save(); ui.tab = "cert"; }
     ui.run = null; render(); window.scrollTo(0, 0);
@@ -1953,8 +1931,8 @@
     h += '<section class="card score"><div class="big">' + pc(r.avg) + '%</div><div class="stack-s"><h2>' + r.items.length + " carduri</h2><p class=\"muted small\">Media punctelor cheie acoperite. Sub 50% → cardul revine în cutia 1.</p></div></section>";
     h += '<section class="card stack-s">' + r.items.map(x => { const c = OBY[x.id]; return '<div class="spread"><span class="small">' + fmt(c.q) + '</span><span class="row" style="flex:none"><span class="chip ' + (x.p >= 0.8 ? "ok" : x.p >= 0.5 ? "warn" : "bad") + '">' + pc(x.p) + "%</span>" + leit(boxOf(c.id)) + "</span></div>"; }).join('<hr style="border:0;border-top:1px solid var(--line);margin:0">') + "</section>";
     const weak = r.items.filter(x => x.p < 0.5);
-    if (weak.length) h += '<button class="btn primary block" data-a="oral-redo">Reia cele ' + weak.length + " carduri sub 50%</button>";
-    h += '<button class="btn block" data-a="close-result">Înapoi la oral</button>';
+    if (weak.length) h += '<button class="cta" data-a="oral-redo">' + (weak.length === 1 ? "Reia cardul sub 50%" : "Reia cele " + weak.length + " carduri sub 50%") + "</button>";
+    h += '<button class="' + (weak.length ? "btn block" : "cta") + '" data-a="close-result">Gata</button>';
     return h;
   }
 
@@ -1967,31 +1945,29 @@
     else if (opt.due) { qs = dueX().slice(0, 10); title = "Deschise scadente"; }
     else { qs = pickOpen(8, opt.ms); if (opt.ms && opt.ms.length) title = "Deschise · " + opt.ms.map(m => MOD[m] ? MOD[m].short : m).join(" + "); }
     if (!qs.length) { toast(opt.due ? "Nicio întrebare deschisă scadentă." : "Nu am găsit întrebări."); return; }
-    ui.result = null;
-    ui.run = { kind: "open", title, items: qs.map(q => q.id), i: 0, phase: "ask", grades: {}, t0: now(), tEnd: 0, confirmQuit: false };
+    const from = origin(); ui.result = null;
+    ui.run = { kind: "open", from, title, items: qs.map(q => q.id), i: 0, phase: "ask", grades: {}, t0: now(), tEnd: 0, confirmQuit: false };
     ui.tab = "oral"; render(); window.scrollTo(0, 0);
   }
   function vOpenRun() {
     const run = ui.run, q = QBY[run.items[run.i]], x = EXPL[q.id], m = MOD[q.m], total = run.items.length;
     const e = S.x[q.id], tc = { seen: new Set(), skip: skipFor(q) };
-    let h = '<div class="spread"><div class="eyebrow">' + esc(run.title) + " · " + (run.i + 1) + "/" + total + '</div><button class="btn sm ghost" data-a="quit">' + (run.confirmQuit ? "Sigur ieși?" : "Ieși") + "</button></div>";
-    h += '<div class="runbar">' + bar(run.i / total) + "</div>";
-    h += '<article class="icard"><div class="icard-h"><span class="row" style="gap:6px">' + prioChip(m.p) + '<span class="chip">' + esc(m.short) + '</span><span class="chip acc">' + esc(q.id.toUpperCase()) + "</span></span>" + leit(e ? e.b : 0) + '</div><div class="icard-b"><div class="icard-q">' + inlineRich(x.ver, run.phase === "ask" ? { seen: new Set(), skip: new Set([...skipFor(q), ...termsIn(x.ver)]) } : tc) + "</div>";
+    let h = runTop(run, run.i);
+    h += '<article class="icard">' + qMeta([esc(m.short), qId(q.id)]) + '<div class="icard-q">' + inlineRich(x.ver, run.phase === "ask" ? { seen: new Set(), skip: new Set([...skipFor(q), ...termsIn(x.ver)]) } : tc) + "</div>";
     if (run.phase === "ask") {
       h += '<p class="muted small">Răspunde cu voce tare, în 2–3 propoziții, fără să te uiți pe nimic. Apoi dezvăluie răspunsul și notează-te sincer.</p>';
       h += '<div class="row">' + (run.tEnd ? '<span class="timer" data-timer="oral">' + mmss(run.tEnd - now()) + '</span><button class="btn sm" data-a="oral-timer">Oprește</button>' : '<button class="btn sm" data-a="oral-timer">Cronometru 90 s</button>') + "</div>";
     }
-    h += "</div></article>";
+    h += "</article>";
     if (run.phase === "ask") {
-      h += '<button class="btn primary block" data-a="open-reveal">Am răspuns: arată răspunsul</button>';
-      h += '<p class="xs muted">Pe laptop: Enter arată răspunsul, apoi 1 = nu știam, 2 = parțial, 3 = știam.</p>';
+      h += dock('<button class="cta" data-a="open-reveal">Arată răspunsul</button>');
+      h += '<p class="xs muted keys">Taste: Enter arată răspunsul, apoi 1 = nu știam, 2 = parțial, 3 = știam.</p>';
     } else {
       h += '<div class="explain dk" id="fb"><div class="ttl">Răspunsul</div>' + rich(x.verR, tc) +
         '<div class="xp-sec"><div class="xp-h">Ideea din spate</div>' + rich(x.scurt, tc) + "</div>" +
         (x.intv ? '<details class="model"><summary>Cum o spui</summary><div style="padding:0 14px 12px">' + rich(x.intv, tc) + "</div></details>" : "") +
-        '<details class="model"><summary>Grila de origine: ' + esc(q.id.toUpperCase()) + '</summary><div style="padding:0 14px 12px"><p class="small">' + fmt(q.q) + '</p><p class="small"><b class="xs mono" style="color:var(--ok)">CORECT</b><br>' + fmt(q.o[q.a]) + "</p></div></details></div>";
-      h += '<section class="card stack-s"><h3>Cum a fost?</h3><div class="row grade">' + [0, 1, 2].map(g => '<button class="btn' + (g === 2 ? " primary" : "") + '" data-a="open-grade" data-g="' + g + '">' + XG[g][1] + "</button>").join("") + "</div>" +
-        '<p class="xs muted">„Știam” urcă o cutie; „Parțial” rămâne cel mult în cutia 2; „Nu știam” revine după 20 de minute.</p></section>';
+        '<details class="model"><summary>Grila de origine: ' + esc(q.id.toUpperCase()) + '</summary><div style="padding:0 14px 12px"><p class="small">' + fmt(q.q) + '</p><p class="small"><b style="color:var(--ok)">Corect</b><br>' + fmt(q.o[q.a]) + "</p></div></details></div>";
+      h += dock('<div class="row grade" role="group" aria-label="Cum a fost?">' + [0, 1, 2].map(g => '<button class="btn' + (g === 2 ? " primary" : "") + '" data-a="open-grade" data-g="' + g + '">' + XG[g][1] + "</button>").join("") + "</div>");
     }
     return h;
   }
@@ -2008,7 +1984,7 @@
       const sum = ids.reduce((a, id) => a + run.grades[id], 0);
       histAdd({ id: "h" + now(), ts: now(), kind: "open", mode: "open", title: run.title, n: ids.length, c: Math.round(sum / 2 * 100) / 100, dur: Math.round((now() - run.t0) / 1000) });
       commit();
-      ui.result = { kind: "open", title: run.title, items: ids.map(id => ({ id, g: run.grades[id] })), avg: sum / (2 * ids.length) };
+      ui.result = { kind: "open", from: run.from, title: run.title, items: ids.map(id => ({ id, g: run.grades[id] })), avg: sum / (2 * ids.length) };
     }
     ui.run = null; render(); window.scrollTo(0, 0);
   }
@@ -2017,8 +1993,8 @@
     let h = '<div class="eyebrow">Rezultat · ' + esc(r.title) + "</div>";
     h += '<section class="card score"><div class="big">' + pc(r.avg) + '%</div><div class="stack-s"><h2>' + r.items.length + " întrebări</h2><p class=\"muted small\">" + (r.avg >= 0.8 ? "Bine. Revin după scadență; între timp, spune-le și cu exemplele tale." : "Cele neștiute și cele parțiale revin curând. Deschide grila de origine dacă vrei toată explicația.") + "</p></div></section>";
     h += '<section class="card stack-s">' + r.items.map(x => { const q = QBY[x.id], e = S.x[x.id]; return '<div class="spread"><span class="small">' + inlineRich(EXPL[q.id].ver) + '</span><span class="row" style="flex:none"><span class="chip ' + XG[x.g][0] + '">' + XG[x.g][1] + "</span>" + leit(e ? e.b : 0) + "</span></div>"; }).join('<hr style="border:0;border-top:1px solid var(--line);margin:0">') + "</section>";
-    if (weak.length) h += '<button class="btn primary block" data-a="open-redo">Reia cele ' + weak.length + " neștiute sau parțiale</button>";
-    h += '<button class="btn block" data-a="close-result">Înapoi la oral</button>';
+    if (weak.length) h += '<button class="cta" data-a="open-redo">' + (weak.length === 1 ? "Reia întrebarea" : "Reia cele " + weak.length + " neștiute sau parțiale") + "</button>";
+    h += '<button class="' + (weak.length ? "btn block" : "cta") + '" data-a="close-result">Gata</button>';
     return h;
   }
 
@@ -2506,7 +2482,7 @@
     if (run.kind === "mcq" && run.mode !== "mock" && Object.keys(run.done).length) { finishMcq(); return; }
     if (run.kind === "oral" && Object.keys(run.scores).length) { finishOral(); return; }
     if (run.kind === "open" && Object.keys(run.grades).length) { finishOpen(); return; }
-    if (run.cert) ui.tab = "cert";                                  // o secțiune a certificării lăsată la jumătate: înapoi la certificare, de unde o reiei
+    ui.tab = run.cert ? "cert" : run.from || "ex";      // o secțiune a certificării lăsată la jumătate: înapoi la certificare, de unde o reiei
     ui.run = null; render(); window.scrollTo(0, 0);
   }
   function copyText(text, fallbackEl) {
@@ -2602,7 +2578,7 @@
       case "jump": if (ui.run) { ui.run.i = +b.dataset.i; render(); } break;
       case "submit": finishMcq(); break;
       case "quit": quit(); break;
-      case "close-result": ui.result = null; render(); window.scrollTo(0, 0); break;
+      case "close-result": ui.tab = origin(); ui.result = null; render(); window.scrollTo(0, 0); break;
       case "redo-wrong": if (ui.result) startMcq("ids", { ids: ui.result.wrong.map(w => w.id), title: "Reluare greșeli" }); break;
       case "oral": startOral(b.dataset.f === "due" ? { due: true } : {}); break;
       case "oral-mod": startOral({ ms: [b.dataset.m] }); break;

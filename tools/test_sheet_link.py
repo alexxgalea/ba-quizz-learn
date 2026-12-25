@@ -13,11 +13,11 @@ async def main():
         await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
         await tab(pg, 'quiz'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.wait_for_timeout(100)
-        qid = await pg.inner_text('.chip.acc')
+        qid = await pg.inner_text('.q-id')
         await pg.click('[data-a="open-sheet"]'); await pg.wait_for_timeout(200)
         sheet_open = await pg.evaluate("() => !!document.querySelector('details.sheet[open]') && document.querySelector('.tab[aria-current=page]').dataset.tab")
         await tab(pg, 'quiz'); await pg.wait_for_timeout(150)
-        back = await pg.inner_text('.chip.acc')
+        back = await pg.inner_text('.q-id')
         print("sheet tab:", sheet_open, "| same question after returning:", qid == back)
         # smart mix on a fresh state: level mix over 20 samples
         lv = await pg.evaluate("() => { let c = {1:0,2:0,3:0}; for (let i = 0; i < 20; i++) window.__prep.pickSmart(15).forEach(q => c[q.lvl]++); return c; }")

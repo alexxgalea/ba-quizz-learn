@@ -5,7 +5,7 @@ Aplicație de pregătire pentru interviul tehnic de la Onapsis (Software Enginee
 ## Ce conține
 
 - **329 de grile** în 30 de module, pe trei niveluri (bază, practic, avansat). Fiecare are context înainte de întrebare, butonul „Nu știu încă” și „Am ghicit”, care trimite grila înapoi la repetat.
-- **Explicații pe două niveluri.** Imediat după răspuns: pe scurt, de ce contează, cum funcționează și de ce e greșită varianta aleasă. La cerere („Arată-mi concret”): pas cu pas, aplicare, legătura cu ce știi deja, limite, „Cum o spui”, o întrebare de verificare și celelalte variante.
+- **Explicații pe două niveluri.** Imediat după răspuns: ideea principală și de ce e greșită varianta aleasă. Sub „Pe larg”: restul explicației (cum funcționează, pașii, exemplul, celelalte variante, legătura, „Cum o spui”, o întrebare de verificare).
 - **Glosar** de 87 de termeni, legați automat în texte: atingi termenul subliniat și se deschide definiția.
 - **106 carduri orale** (dintre care 24 de snippet-uri de cod și 6 scenarii de design), **16 exerciții de live coding** cu soluții testate cu pytest și fișe pe module.
 - **Întrebări deschise**: cele 310 întrebări „Verificare” din explicații (fără modulul bonus), fără variante. Răspunzi cu voce tare, dezvălui răspunsul, te notezi (știu / parțial / nu); intră în aceleași cutii Leitner.
@@ -66,7 +66,7 @@ node tools/livrare.mjs --toate     # modulul și planul rulării zilnice de azi 
 node tools/orb.mjs 2026-12-14      # promptul rezolvitorului orb și cheia, pe grilele noi ale unui lot
 python3 tools/test_lot.py          # un lot de probă pe ecran și retragerea lui (copie temporară a surselor; nu atinge src/loturi)
 python3 tools/test_lot_plan.py     # „Lotul de azi” în planul de întreținere, cu „azi” fixat (același lot de probă, copie temporară)
-python3 tools/test_phone.py        # regulile de interfață pe iPhone (320, 360, 375, 393 px, cu zone sigure): tab-urile încap, fără derulare orizontală, mărimea textului, ținte ≥ 44 px, tot ce se pornește din Exersează
+python3 tools/test_phone.py        # regulile de interfață pe iPhone (320, 360, 375, 393 px, cu zone sigure): tab-urile încap, fără derulare orizontală, mărimea textului, ținte ≥ 44 px, tot ce se pornește din Exersează, cadrul sesiunilor („×”, „Pe larg”, butonul fix de jos)
 node tools/tagpoints.mjs asyncio   # propune legăturile item–punct pentru un modul (doar propuneri; vezi „Legăturile cu punctele”)
 pip install -r katas/requirements-skel-ops.txt   # opțional: pachetele testelor de schelete (docker, ops, graphql, django)
 python3 -m pip install -r katas/requirements-dev.txt   # pytest, celery, PyJWT (doar pentru teste)
@@ -373,7 +373,7 @@ Un test de ~60 de minute, pornit din Exersează › Certificare, în trei secți
 
 - **Alegerea** (`pickCert`): 20 de grile (câte una din fiecare modul P1 și P2, două din module P3 diferite, fără Bonus), 6 carduri orale (3 sloturi de backend: `gil`/`asyncio`, `oop`/`python`/`pytest`, `asgi`; 3 de frontend: `react`, `js`/`ts`/`frontend`, un snippet `fedebug` cu `code`) și 2 schelete (Python dintr-un modul P1 de backend, TS / TSX din `frontend`). În fiecare modul sau slot alegerea e la întâmplare, ca scorul să măsoare; ce ai făcut în ultimele 20 de minute vine mai rar (`recentF`).
 - **Secțiunile** folosesc ecranele existente: grilele ca simulare (`mode: "mock"`, 15 minute, `run.cert`), cardurile orale cu intervievatorul (`mock: true`, `cert: true`), scheletele în Studiu, cu „← Certificare” în locul listei. Răspunsurile se notează ca în orice sesiune (Leitner, goluri, istoric).
-- **Starea** e în `ui.cert` (`{ v, step: q|o|s|done, ids, res, t0, done }`), salvată în `localStorage` (`onapsis-cert-v1`) după fiecare secțiune, card oral și schelet, deci o reîncărcare reia de unde ai rămas. „Ieși” dintr-o secțiune te întoarce la certificare; cardurile și scheletele deja notate rămân.
+- **Starea** e în `ui.cert` (`{ v, step: q|o|s|done, ids, res, t0, done }`), salvată în `localStorage` (`onapsis-cert-v1`) după fiecare secțiune, card oral și schelet, deci o reîncărcare reia de unde ai rămas. „×” dintr-o secțiune te întoarce la certificare; cardurile și scheletele deja notate rămân.
 - **Scorul** (`certScore`): grile 20%, explică 50%, cod 30% (`CERT_W`); trecut cu cel puțin 70% în total și 60% la fiecare secțiune. Modulele adună grilele, cardurile și scheletele lor. Golurile (cel mult 5, sub 80%): oral și cod cântăresc ×3 față de o grilă, apoi prioritatea modulului.
 - **Rezultatul** intră în `S.h` ca `kind: "cert"` (fără `dur`, ca `spentMin` să nu numere timpul de două ori) și apare în Plan și în istoric. Ecranul final are golurile cu acțiuni (cardul, scheletul, fișa), modulele sub 100% și un rezumat în text, de copiat pentru Claude.
 - Test: `python3 tools/test_cert.py`.

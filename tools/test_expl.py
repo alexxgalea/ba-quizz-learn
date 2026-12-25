@@ -11,7 +11,7 @@ async def goto_q(pg, target, mod):
     await tab(pg, 'quiz')
     await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
     for _ in range(20):
-        if (await pg.inner_text('.chip.acc')).strip() == target: return True
+        if (await pg.inner_text('.q-id')).strip() == target: return True
         await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)
     return False
 
@@ -25,7 +25,7 @@ async def main():
         await pg.route("**/fonts.*", lambda r: r.abort())
         await pg.goto(PAGE); await pg.wait_for_timeout(300)
 
-        # 1) wrong answer on py-01 -> lead, scop, mecanism, "De ce nu", "Arată-mi concret"
+        # 1) wrong answer on py-01 -> lead, scop, mecanism, "De ce nu", „Pe larg”
         print("found PY-01:", await goto_q(pg, "PY-01", "python"))
         wrong_pos = await pg.evaluate("""() => { const q = window.PREP.mcq.find(x => x.id === 'py-01'); const btns = [...document.querySelectorAll('.opt')];
             return btns.findIndex(b => !b.textContent.includes(q.o[q.a])); }""")
@@ -59,7 +59,7 @@ async def main():
         # 3) "Am ghicit" on a correct answer (py-02), then finish and look at the review
         await pg.click('[data-a="next"]'); await pg.wait_for_timeout(80)
         for _ in range(15):
-            if (await pg.inner_text('.chip.acc')).strip() == "PY-02": break
+            if (await pg.inner_text('.q-id')).strip() == "PY-02": break
             await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)
         right_pos = await pg.evaluate("""() => { const q = window.PREP.mcq.find(x => x.id === 'py-02'); const btns = [...document.querySelectorAll('.opt')];
             return btns.findIndex(b => b.textContent.includes(q.o[q.a])); }""")

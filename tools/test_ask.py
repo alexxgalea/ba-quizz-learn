@@ -127,6 +127,7 @@ async def main():
         # ---------- no backend ----------
         ctx, pg = await new_page(b, "light")
         await answered_mcq(pg)
+        await pg.click('[data-a="xp-more"]')                      # indicația stă sub „Pe larg”
         check("without any key the block explains what to add and offers no input", await pg.locator('.ask-open').count() == 0 and "cheie Gemini" in await pg.locator('.ask-hint').inner_text())
         check("no page errors (no backend)", not pg.errs, pg.errs)
         await ctx.close(); await b.close()

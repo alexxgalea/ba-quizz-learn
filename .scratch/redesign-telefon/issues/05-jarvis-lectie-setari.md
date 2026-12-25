@@ -9,4 +9,5 @@
 **Status:** ready-for-agent
 
 - [ ] Jarvis, lecția, Certificarea, Live coding și Scheletele trec verificările din `test_phone.py`.
+- [ ] În timpul lecției și al apelului Jarvis tab-urile sunt ascunse, iar ieșirea e „×”, ca la grile (cadrul din 03).
 - [ ] README și CLAUDE.md descriu noua structură.

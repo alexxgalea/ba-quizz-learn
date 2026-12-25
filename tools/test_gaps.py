@@ -131,7 +131,7 @@ async def main():
         check("open gap: the card question, the wrong claim, theory (point not repeated) and the practice button", "thread-safe" in body and "Din răspunsul model" in (await pg.text_content('details.gap >> nth=0')) and await pg.locator('details.gap >> nth=0 >> .gap-p').count() == 0 and await pg.locator('details.gap >> nth=0 >> [data-a="oral-card"]').count() == 1)
         await pg.screenshot(path=str(SHOTS / "g2-study.png"), full_page=True)
         await pg.click('details.gap >> nth=0 >> [data-a="oral-card"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
-        check("'Exersează cardul' opens exactly that card", "1/1" in await pg.text_content('.eyebrow') and await pg.evaluate("(id => { const c = window.PREP.oral.find(c => c.id === id); return document.querySelector('.icard-q').textContent.replace(/\\s+/g, ' ').trim() === c.q.replace(/`/g, '').replace(/\\s+/g, ' ').trim(); })", A["id"]))
+        check("'Exersează cardul' opens exactly that card", "1/1" in await pg.text_content('.run-h') and await pg.evaluate("(id => { const c = window.PREP.oral.find(c => c.id === id); return document.querySelector('.icard-q').textContent.replace(/\\s+/g, ' ').trim() === c.q.replace(/`/g, '').replace(/\\s+/g, ' ').trim(); })", A["id"]))
         check("no horizontal overflow at 360 px", await pg.evaluate("document.documentElement.scrollWidth <= 360"))
         await pg.emulate_media(color_scheme="dark")
         await tab(pg, 'study'); await pg.wait_for_timeout(100)

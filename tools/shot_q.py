@@ -1,4 +1,4 @@
-# python3 shot_q.py <module> <ID e.g. CEL-09> [dark] → answers wrong, expands everything (old form: 'Arată-mi concret'; new form: Cum o spui + răspunsul), screenshots the feedback at 360px
+# python3 shot_q.py <module> <ID e.g. CEL-09> [dark] → answers wrong, expands everything (Pe larg, Cum o spui, răspunsul), screenshots the feedback at 360px
 import asyncio, pathlib, json, sys
 from nav import tab
 from playwright.async_api import async_playwright
@@ -20,14 +20,14 @@ async def main():
         await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
         found = False
         for _ in range(40):
-            if (await pg.inner_text('.chip.acc')).strip() == target: found = True; break
+            if (await pg.inner_text('.q-id')).strip() == target: found = True; break
             await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(40)
         if not found: print("not found", target); return
         qid = target.lower()
         wrong = await pg.evaluate("""(id) => { const q = window.PREP.mcq.find(x => x.id === id); const btns = [...document.querySelectorAll('.opt')];
             return btns.findIndex(b => !b.textContent.includes(q.o[q.a])); }""", qid)
         await pg.click(f'.opt >> nth={wrong}'); await pg.wait_for_timeout(600)
-        # forma veche are „Arată-mi concret”; forma nouă (are Problema) arată totul și nu are butonul
+        # în ambele forme restul explicației stă sub „Pe larg”
         if await pg.query_selector('[data-a="xp-more"]'): await pg.click('[data-a="xp-more"]'); await pg.wait_for_timeout(120)
         for a in ("xp-intv", "xp-ver"):
             if await pg.query_selector(f'[data-a="{a}"]'): await pg.click(f'[data-a="{a}"]'); await pg.wait_for_timeout(80)

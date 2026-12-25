@@ -6,8 +6,15 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] „Pe larg” conține toate câmpurile explicației, în ambele forme (veche și nouă).
-- [ ] „Mai departe” nu acoperă textul și respectă zona sigură de jos.
-- [ ] Mărimile de text și țintele trec la 320 px, inclusiv la grilele cu cod.
+- [x] „Pe larg” conține toate câmpurile explicației, în ambele forme (veche și nouă).
+- [x] „Mai departe” nu acoperă textul și respectă zona sigură de jos.
+- [x] Mărimile de text și țintele trec la 320 px, inclusiv la grilele cu cod.
+
+## Note
+
+- „Grile pe module” și „Voce tare” sunt acum liste, ca Exersează. Mix inteligent, Simularea și Greșelile pornesc doar din Exersează.
+- La cardul oral, răspunsul scris și dialogul cu intervievatorul au butonul principal sub câmp, nu fix jos: tastatura l-ar acoperi.
+- Rândul „Grile pe module” rămâne în Exersează până la 04, când grilele pornesc din pagina modulului.
+- Jarvis și lecția țin tab-urile vizibile până la 05.

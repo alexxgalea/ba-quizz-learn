@@ -150,7 +150,7 @@ async def go_tasks(pg):
 async def finish_session(pg):
     """Smart quiz, toate răspunsurile greșite, rezultat, „Reia greșelile”."""
     await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; u.tab = 'quiz'; }")
-    await tab(pg, 'quiz'); await pg.wait_for_timeout(60)
+    await tab(pg, 'ex'); await pg.wait_for_timeout(60)
     await pg.click('[data-a="mcq"][data-mode="smart"]'); await pg.wait_for_timeout(100)
     total = await pg.evaluate("window.__prep.ui().run.items.length")
     for i in range(total):
