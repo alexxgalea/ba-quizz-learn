@@ -611,7 +611,7 @@ def _reminder_text(b: dict[str, Any], n: int) -> str:
     if n >= REMIND_STOP_AT:
         return (
             f"{head}\nAceasta e a {n}-a amintire, deci am oprit livrarea zilnică: nu fac alt lot cât acesta e deschis. "
-            "O pornești din aplicație (Progres › Livrarea zilnică) sau cu /porneste, după ce hotărăști lotul."
+            "O pornești din aplicație (Progres › Setări › Livrarea zilnică) sau cu /porneste, după ce hotărăști lotul."
         )
     return f"{head}\nAmintirea {n} din {REMIND_STOP_AT}. Hotărăște-i din mesajele lotului sau cu butonul de mai jos; cât așteaptă, nu fac alt lot."
 

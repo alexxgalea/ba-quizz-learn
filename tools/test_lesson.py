@@ -200,7 +200,7 @@ async def screens(b, scheme):
     await tab(pg, 'study'); await pg.click('#sheet-gil [data-a="listen"]'); await pg.wait_for_timeout(250)
     cfg = await ev(pg, f"({{ names: {CTL}.live.cfg.tools.map(t => t.name).sort(), sys: {CTL}.live.cfg.system }})")
     check(tag + "Ascultă on the sheet starts the lesson with the lesson functions", cfg["names"] == ["end_session", "next_chunk", "pause_session", "repeat_chunk"], cfg["names"])
-    check(tag + "the lesson screen shows the module and the controls", await pg.locator("#jv-lesson").count() == 1 and all([await pg.locator(f'[data-a="{a}"]').count() == 1 for a in ["jv-pause", "jv-repeat", "jv-skip", "jv-stop", "jv-mute"]]))
+    check(tag + "the lesson screen shows the module and the controls", await pg.locator("#jv-lesson").count() == 1 and all([await pg.locator(f'[data-a="{a}"]').count() == 1 for a in ["jv-pause", "jv-repeat", "jv-skip", "jv-quit", "jv-mute"]]))
     check(tag + "Vorbește is not shown while Mut is off", await pg.locator("#jv-talk").count() == 0)
 
     # --- bucata curentă pe ecran
@@ -216,7 +216,7 @@ async def screens(b, scheme):
     await pg.screenshot(path=str(SHOTS / f"lesson_active_{scheme}.png"))
     fits = await ev(pg, "document.documentElement.scrollWidth <= window.innerWidth")
     check(tag + "no horizontal scroll at 360 px", fits)
-    small = await ev(pg, "Array.from(document.querySelectorAll('#jv-lesson .jv-ctl .btn, #jv-lesson .jv-mutes .btn')).filter(b => b.getBoundingClientRect().height < 44).length")
+    small = await ev(pg, "Array.from(document.querySelectorAll('#main .dock button, #jv-lesson .jv-mutes .btn')).filter(b => b.getBoundingClientRect().height < 44).length")
     check(tag + "the controls are at least 44 px tall", small == 0, small)
 
     # --- fereastra de ascultare
@@ -230,11 +230,11 @@ async def screens(b, scheme):
     check(tag + "Repetă asks for the chunk again", "repeat_chunk" in (await texts(pg))[-1])
     await pg.click('[data-a="jv-skip"]'); await pg.wait_for_timeout(80)
     check(tag + "Sari asks for the next chunk", "next_chunk" in (await texts(pg))[-1])
-    # --- Reset în lecție: în același rând cu Pauză, Repetă, Sari, cu confirmare la a doua atingere
-    ys = await ev(pg, "Array.from(document.querySelectorAll('#jv-lesson .jv-ctl .btn')).map(b => Math.round(b.getBoundingClientRect().top))")
-    names = await ev(pg, "Array.from(document.querySelectorAll('#jv-lesson .jv-ctl .btn')).map(b => b.dataset.a)")
-    check(tag + "Reset sits in the same row as Pauză, Repetă and Sari", names == ["jv-pause", "jv-repeat", "jv-skip", "jv-restart"] and len(set(ys)) == 1, [names, ys])
-    check(tag + "the four controls fit at 360 px", await ev(pg, "document.documentElement.scrollWidth <= window.innerWidth") and await ev(pg, "Array.from(document.querySelectorAll('#jv-lesson .jv-ctl .btn')).every(b => b.getBoundingClientRect().width >= 60 && b.scrollWidth <= b.clientWidth + 1)"))
+    # --- Reset în lecție: lângă Mut, separat de comenzile dese din bara fixă, cu confirmare la a doua atingere
+    ys = await ev(pg, "Array.from(document.querySelectorAll('#main .dock button')).map(b => Math.round(b.getBoundingClientRect().top))")
+    names = await ev(pg, "Array.from(document.querySelectorAll('#main .dock button')).map(b => b.dataset.a)")
+    check(tag + "Repetă, Pauză and Sari share the fixed bar, Reset sits next to Mut", names == ["jv-repeat", "jv-pause", "jv-skip"] and len(set(ys)) == 1 and await pg.locator(".jv-mutes [data-a=\"jv-restart\"]").count() == 1, [names, ys])
+    check(tag + "the controls fit at 360 px", await ev(pg, "document.documentElement.scrollWidth <= window.innerWidth") and await ev(pg, "Array.from(document.querySelectorAll('#main .dock button')).every(b => b.getBoundingClientRect().width >= 60 && b.scrollWidth <= b.clientWidth + 1)"))
     await pg.screenshot(path=str(SHOTS / f"lesson_controls_{scheme}.png"))
     n_before = len(await texts(pg))
     await pg.click('[data-a="jv-restart"]'); await pg.wait_for_timeout(80)
@@ -287,7 +287,7 @@ async def screens(b, scheme):
 
     # --- sfârșit
     await ev(pg, f"{CTL}.speak()"); await pg.wait_for_timeout(100)
-    await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
+    await pg.click('.x'); await pg.click('.x'); await pg.wait_for_timeout(200)
     h = await ev(pg, "window.__prep.state().h.slice(-1)[0]")
     check(tag + "Gata ends the lesson with one history row marked as a lesson", h["lesson"] is True and h["n"] >= 1 and "Lecție" in h["title"], h)
     check(tag + "the end screen shows the lesson, not card results", await pg.locator(".jv-res").count() == 0 and "idee" in await text(pg, "main"), await text(pg, "main"))
@@ -460,7 +460,7 @@ async def modes(b, scheme):
         check(tag + "audio keeps the orb, with no robot", await pg.locator("#jv-orb").count() == 1 and await pg.locator("#jv-bot").count() == 0)
         check(tag + "the screen state says audio and the page does not scroll sideways", await ev(pg, "window.__prep && true") and await ev(pg, "document.documentElement.scrollWidth <= window.innerWidth"))
         await pg.screenshot(path=str(SHOTS / f"lesson_mode_audio{'_mut' if mute else ''}_{scheme}.png"))
-        await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
+        await pg.click('.x'); await pg.click('.x'); await pg.wait_for_timeout(200)
         await pg.click('[data-a="jv-again"]'); await pg.wait_for_timeout(150)
     await ev(pg, "(() => { const s = JSON.parse(localStorage.getItem('onapsis-jarvis-v1') || '{}'); s.muted = false; localStorage.setItem('onapsis-jarvis-v1', JSON.stringify(s)); })()")
     await pg.reload(); await pg.wait_for_timeout(400)
@@ -489,6 +489,7 @@ async def subtitles(b, scheme):
     await fresh(pg)
     await ev(pg, "localStorage.setItem('onapsis-gemini-v1', 'TESTKEY1234')"); await pg.reload(); await pg.wait_for_timeout(400)
     await tab(pg, 'jarvis'); await pg.wait_for_timeout(150)
+    await pg.click(".jv-more > summary")
     box = pg.locator('input[data-jv="subs"]')
     check(tag + "the Subtitrare switch is in the Jarvis settings, off at first", await box.count() == 1 and not await box.is_checked())
     await box.check(); await pg.wait_for_timeout(150)
@@ -535,7 +536,7 @@ async def unfoldings(b):
     check("the lesson has as many chunks as the sheet has points", r1["total"] == len(pts) == len(d["items"]), r1["total"])
     sys_ = await ev(pg, f"{CTL}.live.cfg.system")
     check("the model's instructions do not carry the map or the unfoldings", d["map"]["p"] not in sys_ and all(x["p"] not in sys_ for x in d["items"]))
-    await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
+    await pg.click('.x'); await pg.click('.x'); await pg.wait_for_timeout(200)
 
     await sheet(pg, 'aws'); await pg.wait_for_timeout(150)
     await pg.click('#sheet-aws [data-a="listen"]'); await pg.wait_for_timeout(250)
@@ -564,7 +565,7 @@ async def unfoldings(b):
         r = await tool(pg, "next_chunk"); await sound(pg)
         if r["k"] == 1: await ev(pg, f"{CTL}.advance(3100)")
     check("react: both an example and a step-by-step card were seen", got == {"exemplu", "pas"}, got)
-    await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
+    await pg.click('.x'); await pg.click('.x'); await pg.wait_for_timeout(200)
     check("no page errors (unfoldings)", not errs, errs)
     await ctx.close()
 
@@ -624,7 +625,7 @@ async def robot(b, scheme):
     check(tag + "in the listening window the antenna is green and the laser faded", "listening" in await cls() and await ev(pg, "getComputedStyle(document.querySelector('#jv-bot .ant')).fill") != await ev(pg, "getComputedStyle(document.querySelector('#jv-bot .eye')).fill") and await lz() < 0.5, [await cls(), await lz()])
     await pg.screenshot(path=str(SHOTS / f"robot_listening_{scheme}.png"))
     check(tag + "no horizontal scroll at 360 px", await ev(pg, "document.documentElement.scrollWidth <= window.innerWidth"))
-    await pg.click('[data-a="jv-stop"]'); await pg.wait_for_timeout(200)
+    await pg.click('.x'); await pg.click('.x'); await pg.wait_for_timeout(200)
     # un modul fără tablă: robotul e acolo, laserul nu
     await pg.click('[data-a="jv-again"]'); await pg.wait_for_timeout(150)
     await sheet(pg, 'gil'); await pg.wait_for_timeout(150)
