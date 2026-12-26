@@ -1494,3 +1494,11 @@ Rulat cu pytest 9.1.1, pytest-xdist și Playwright pentru Python (Chromium din m
 - ✅ **pt-26**: „Page objects … simplify maintenance by capturing element selectors in one place” (https://playwright.dev/python/docs/pom).
 - ✅ **pt-27**: rulat: `total([10, 20], 5)` cu `+ off` dă `35`, `total([10], 0)` dă `10`. Valorile implicite: https://docs.python.org/3/tutorial/controlflow.html#default-argument-values ; suita prinde doar cazurile scrise: https://martinfowler.com/bliki/SelfTestingCode.html (secțiunea 62).
 - Erori de fapt în întrebările sau variantele pt-17 și pt-19: niciuna.
+
+## 64. Lot 2026-12-26: pytest, grilele noi pt-28 – pt-30 (livrarea zilnică; verificat 26 decembrie 2026)
+
+Rulat cu Python 3.13.18 și pytest 9.1.1.
+
+- ✅ **pt-28**: rulat pe trei fișiere (`tests/conftest.py`, `tests/sub/conftest.py`, `tests/sub/test_d.py`): `api-sub`. „Fixture availability is determined from the perspective of the test” (https://docs.pytest.org/en/stable/reference/fixtures.html#fixture-availability). `conftest.py` fără import, pe directoare imbricate: aceeași pagină, „conftest.py: sharing fixtures across multiple files”.
+- ✅ **pt-29**: rulat: `True`, `True`; cu `self.clock()` în `expired`, `False` la 100 și `True` la 1000 (din codul exemplului). `time.time()` dă secundele de la epoch (https://docs.python.org/3/library/time.html#time.time); epoch-ul e 1 ianuarie 1970 UTC (aceeași pagină, început).
+- ✅ **pt-30**: rulat: testul cu `FakeRepo` trece cu două `register` pe același email. „Fake objects actually have working implementations, but usually take some shortcut” (https://martinfowler.com/bliki/TestDouble.html). „Unique constraints ensure that the data contained in a column … is unique among all the rows in the table” (https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS). Teste de integrare pentru baza de date: https://martinfowler.com/articles/practical-test-pyramid.html („Database Integration”).
