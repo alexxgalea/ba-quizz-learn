@@ -701,7 +701,7 @@
   // Întoarce [atributele butonului, eticheta].
   const BACK = { ex: "Exersează", progress: "Progres", plan: "Azi", study: "Studiu" };
   function backTo() {
-    const to = t => ['data-a="tab" data-tab="' + t + '"', BACK[t]];
+    const to = (t, name) => ['data-a="tab" data-tab="' + t + '"', name || BACK[t]];
     if (ui.tab === "study") {
       const st = ui.study; if (!st.seg || st.kata || st.skel) return null;      // kata-ul și scheletul deschis au rândul lor
       if (st.up) return ['data-a="open-sheet" data-m="' + st.up + '"', MOD[st.up].short];
@@ -711,7 +711,7 @@
     if (ui.tab === "set") return to("progress");
     if (ui.tab === "cert") return to("ex");
     if (ui.tab === "oral" && !(ui.run && ui.run.kind !== "mcq") && !(ui.result && ui.result.kind !== "mcq")) return to("ex");
-    if (ui.tab === "jarvis" && !(jv && jv.getState().phase !== "idle")) return to("ex");
+    if (ui.tab === "jarvis" && !(jv && jv.getState().phase !== "idle")) return ui.jv.from ? to("study", MOD[ui.jv.from].short) : to("ex");
     return null;
   }
   // Cadrul unei sesiuni (grile, carduri, întrebări deschise): „×”, bara de progres și butonul fix de jos; tab-urile sunt ascunse (`data-run` pe body).
@@ -722,7 +722,7 @@
   const runTop = (run, done, extra) => { const n = run.items.length, mock = run.mode === "mock";
     return '<div class="run-top"><button class="x' + (run.confirmQuit ? " sure" : "") + '" data-a="quit"' + (run.confirmQuit ? ">" + (mock ? "Ieși fără scor?" : "Ieși?") : ' aria-label="Ieși"><span aria-hidden="true">×</span>') + "</button>" +
       bar(done / n) + (extra || "") + '<span class="run-n" aria-hidden="true">' + (run.i + 1) + "/" + n + '</span></div><h1 class="run-h">' + esc(run.title) + " · " + (run.i + 1) + "/" + n + "</h1>"; };
-  const dock = h => '<div class="dock">' + h + "</div>";
+  const dock = (h, cls) => '<div class="dock' + (cls ? " " + cls : "") + '">' + h + "</div>";
   const qMeta = parts => '<p class="q-meta">' + parts.filter(Boolean).join(" · ") + "</p>";
   const qId = id => '<span class="q-id">' + esc(id.toUpperCase()) + "</span>";
   // Ecranul sesiunii în curs, dacă e una.
@@ -738,6 +738,7 @@
     } else if (t === "study" && (here === "study" || SEG_TAB[st.seg])) {      // din alt tab, Studiu redeschide pagina la care ai rămas; atins din nou, lista, unde era
       y = here === "study" && st.seg ? st.y : 0; st.seg = ""; st.up = null;
     }
+    if (t === "jarvis" && !jvBusy()) ui.jv.from = "";
     ui.tab = t; if (t === "set") ui.dlv.key = "";
     render(); window.scrollTo(0, y);
   }
@@ -770,7 +771,8 @@
       h = '<div class="card"><h2>Ceva n-a mers</h2><p class="muted small">' + esc(err && err.message) + '</p><button class="btn" data-a="tab" data-tab="plan">Înapoi la Azi</button></div>';
     }
     main.innerHTML = h;
-    document.body.dataset.scr = ui.tab; document.body.toggleAttribute("data-run", inRun()); paintTabs(); paintStatus();
+    document.body.dataset.scr = ui.tab; const live = ui.tab === "jarvis" && jvBusy();
+    document.body.toggleAttribute("data-run", inRun() || live); document.body.toggleAttribute("data-talk", live && !!(jv.getState().lesson || {}).muted); paintTabs(); paintStatus();
     if (ui.tab === "jarvis") jvLaser();
     if (ui.tab === "set") dlvEnsure();
   }
@@ -1683,18 +1685,18 @@
   }
   function vCert() {
     const c = ui.cert;
-    if (!c) return '<section class="card stack-s"><h2>Certificare</h2><p class="small">Nicio certificare în curs.</p><button class="btn primary" data-a="cert">Începe</button></section>';
+    if (!c) return '<h1>Certificare</h1><p>Nicio certificare în curs.</p><button class="cta" data-a="cert">Începe</button>';
     const sc = certScore(c.res), done = c.step === "done";
-    let h = '<div class="stack-s cert"><div class="eyebrow">Certificare integrală</div>';
-    const secs = '<div class="stack-s">' + CERT_SECS.map((x, i) => { const st = certSecStatus(c, sc, x.s), cur = !done && c.step === x.s;
-      return '<section class="card flat stack-s cert-sec' + (cur ? " cur" : "") + '" data-s="' + x.s + '"><div class="spread"><h3>' + (i + 1) + ". " + esc(x.t) + '</h3><span class="chip' + (/%/.test(st) ? "" : " acc") + ' cert-st">' + esc(st) + "</span></div>" +
+    let h = '<div class="stack cert"><h1>Certificare</h1>';
+    const secs = '<div>' + CERT_SECS.map((x, i) => { const st = certSecStatus(c, sc, x.s), cur = !done && c.step === x.s;
+      return '<section class="stack-s cert-sec' + (cur ? " cur" : "") + '" data-s="' + x.s + '"><div class="spread"><h3>' + (i + 1) + ". " + esc(x.t) + '</h3><span class="chip' + (/%/.test(st) ? "" : " acc") + ' cert-st">' + esc(st) + "</span></div>" +
         (done ? "" : '<p class="small muted">' + esc(x.d) + ' <span class="xs mono">' + x.min + "</span></p>") + "</section>"; }).join("") + "</div>";
     if (done) return h + vCertDone(c, sc, secs) + "</div>";
     // butonul principal stă sus, sub explicație: pe telefon, lista secțiunilor l-ar împinge sub ecran
     const left = c.step === "o" ? certLeft("o").length : c.step === "s" ? certLeft("s").length : 0;
     const lbl = c.step === "q" ? "Începe cu grilele" : c.step === "o" ? (c.res.o.length ? "Continuă: Explică (" + left + " rămase)" : "Continuă: Explică") : (c.res.s.length ? "Continuă: Cod (" + left + " rămas)" : "Continuă: Cod din memorie");
-    h += '<h1>Certificare</h1><p class="muted small">Trei secțiuni, în ordinea probei. Scorul: grile 20%, explică 50%, cod 30%. Treci cu cel puțin 70% în total și 60% la fiecare secțiune. Răspunsurile intră în progres, ca la orice sesiune. Poți face pauză între secțiuni.</p>' +
-      '<button class="btn primary block" data-a="cert-go">' + lbl + "</button>" + secs +
+    h += '<p class="muted">Trei secțiuni, în ordinea probei. Scorul: grile 20%, explică 50%, cod 30%. Treci cu cel puțin 70% în total și 60% la fiecare secțiune. Răspunsurile intră în progres, ca la orice sesiune. Poți face pauză între secțiuni.</p>' +
+      '<button class="cta" data-a="cert-go">' + lbl + "</button>" + secs +
       '<button class="btn ghost block" data-a="cert-quit">' + (ui.certQuit ? "Sigur? Certificarea se pierde (răspunsurile rămân în progres)" : "Renunță la certificare") + "</button>";
     return h + "</div>";
   }
@@ -2107,21 +2109,17 @@
   function kataStatus(id) { const e = S.k[id]; return e && e.s; }
   const KST = { solo: ["ok", "Rezolvat singur"], hint: ["warn", "Cu indicii"], redo: ["bad", "De reluat"] };
   function vKataList() {
-    let h = '<p class="muted small">Exerciții de live coding pentru CoderPad: Python (clase, asyncio, FastAPI, teste, procesare pe stream) și React/TypeScript. Lucrezi cu cronometru, gândind cu voce tare; soluțiile de referință sunt testate. Pe CoderPad rulezi întâi <code>import sys; print(sys.version)</code>: pe 3.10 nu ai <code>TaskGroup</code> și <code>asyncio.timeout</code>.</p>';
-    h += '<div class="stack-s">' + KATAS.map(k => {
-      const s = kataStatus(k.id);
-      return '<button class="kata" data-a="kata" data-k="' + k.id + '"><span class="n">' + k.n + '</span><span class="stack-s" style="gap:2px;min-width:0"><span class="t">' + esc(k.title) + '</span><span class="xs muted">' + esc(k.level) + "</span></span>" + (s ? '<span class="chip ' + KST[s][0] + '">' + KST[s][1] + "</span>" : '<span class="chip">nou</span>') + "</button>";
-    }).join("") + "</div>";
-    return h;
+    return '<div class="list">' + KATAS.map(k => { const st = kataStatus(k.id); return row('data-a="kata" data-k="' + k.id + '"', k.n + ". " + k.title, k.level, st ? KST[st][1] : ""); }).join("") + "</div>" +
+      '<p class="muted">Pe CoderPad rulezi întâi <code>import sys; print(sys.version)</code>: pe 3.10 nu ai <code>TaskGroup</code> și <code>asyncio.timeout</code>.</p>';
   }
   function vKata(k) {
     const st = ui.study, code = (P.kataCode || {})[k.id] || "";
     const s = kataStatus(k.id);
-    let h = '<button class="btn ghost" data-a="kata-back" style="align-self:flex-start">← Toate exercițiile</button>';
-    h += '<section class="card stack"><div class="row"><span class="chip acc">Kata ' + k.n + '</span><span class="chip">' + esc(k.level) + "</span>" + (s ? '<span class="chip ' + KST[s][0] + '">' + KST[s][1] + "</span>" : "") + "</div><h2>" + esc(k.title) + '</h2><p class="muted small">' + fmt(k.why) + "</p><p>" + fmt(k.prompt) + "</p>" + codeBlock(k.example) +
+    let h = '<button class="back" data-a="kata-back"><span aria-hidden="true">‹</span> Live coding</button>';
+    h += '<section class="stack"><div class="row"><span class="chip acc">Kata ' + k.n + '</span><span class="chip">' + esc(k.level) + "</span>" + (s ? '<span class="chip ' + KST[s][0] + '">' + KST[s][1] + "</span>" : "") + "</div><h1>" + esc(k.title) + '</h1><p class="muted small">' + fmt(k.why) + "</p><p>" + fmt(k.prompt) + "</p>" + codeBlock(k.example) +
       '<div class="row">' + (st.kEnd ? '<span class="timer" data-timer="kata">' + mmss(st.kEnd - now()) + '</span><button class="btn sm" data-a="kata-timer">Oprește</button>' : '<button class="btn sm" data-a="kata-timer">Cronometru 20 min</button>') + "</div></section>";
-    h += '<p class="xs muted">Protocol: clarifici input și cazuri limită → spui soluția simplă și complexitatea → scrii codul → treci prin exemple → discuți follow-up-urile.</p>';
-    for (let i = 0; i < Math.min(st.hints, k.hints.length); i++) h += '<div class="hint"><b class="xs mono">INDICIU ' + (i + 1) + "</b><br>" + fmt(k.hints[i]) + "</div>";
+    h += '<p class="muted">Protocol: clarifici input și cazuri limită → spui soluția simplă și complexitatea → scrii codul → treci prin exemple → discuți follow-up-urile.</p>';
+    for (let i = 0; i < Math.min(st.hints, k.hints.length); i++) h += '<div class="hint"><b>Indiciul ' + (i + 1) + "</b><br>" + fmt(k.hints[i]) + "</div>";
     if (st.hints < k.hints.length) h += '<button class="btn" data-a="kata-hint">Arată un indiciu (' + (st.hints + 1) + "/" + k.hints.length + ")</button>";
     h += '<details class="model"><summary>Soluția de referință (' + esc(k.check || "testată cu pytest") + ')</summary><div class="stack-s" style="padding:0 14px 14px">' + codeBlock(code, !!k.lang && k.lang !== "py") + '<button class="btn sm" data-a="copy-code" data-k="' + k.id + '">Copiază codul</button></div></details>';
     h += '<section class="card stack-s"><h3>Complexitate</h3><p class="small">' + fmt(k.complexity) + '</p><h3 style="margin-top:6px">Întrebări de follow-up</h3><ul class="pts">' + k.follow.map(f => "<li>" + fmt(f) + "</li>").join("") + "</ul></section>";
@@ -2141,23 +2139,19 @@
   const skelMods = () => MODS.map((m, i) => ({ m, i })).filter(o => SKEL.some(k => k.m === o.m.id)).sort((a, b) => a.m.p - b.m.p || a.i - b.i).map(o => o.m);
   // La frontend, scheletele sunt împărțite pe limbaj / framework (k.g); grupele goale nu apar.
   const SKEL_GROUPS = [["react", "React"], ["js", "JavaScript"], ["ts", "TypeScript"]];
-  const skelRow = (k, mod) => '<button class="kata skel" data-a="skel" data-k="' + k.id + '"><span class="stack-s" style="gap:2px;min-width:0"><span class="t">' + esc(k.t) + '</span>' +
-    (mod || k.v || k.st ? '<span class="row" style="gap:4px">' + (mod ? '<span class="chip">' + esc(MOD[k.m].code) + "</span>" : "") + skelMarks(k) + "</span>" : "") + "</span>" + skelChip(k.id) + "</button>";
+  const skelRow = (k, mod) => '<button class="mr" data-a="skel" data-k="' + k.id + '"><span class="mr-t"><b>' + esc(k.t) + "</b>" +
+    (mod || k.v || k.st ? '<span class="sub">' + [mod ? MOD[k.m].short : "", k.v || "", k.st ? "verificat structural" : ""].filter(Boolean).map(esc).join(" · ") + "</span>" : "") + "</span>" + skelChip(k.id) + '<span class="ch" aria-hidden="true">›</span></button>';
   function vSkelList() {
     const due = dueS();
-    let h = '<p class="muted small">Forma minimă a fiecărui concept, scrisă din memorie în 2–5 minute: cum pornești un proces, cum arată o coadă sigură între thread-uri, un fixture cu <code>yield</code>. Scrii, te notezi pe punctele esențiale, iar scheletul revine la scadență.</p>';
-    if (ui.study.skelDue) {
-      h += '<div class="spread"><h3>Scadente (' + due.length + ')</h3><button class="btn sm" data-a="skel-all">Toate scheletele</button></div>';
-      return h + (due.length ? '<div class="stack-s">' + due.map(k => skelRow(k, true)).join("") + "</div>" : '<p class="small muted">Nimic scadent acum. Scheletele revin pe măsură ce le notezi.</p>');
-    }
-    h += '<button class="btn' + (due.length ? " primary" : "") + ' block" data-a="skel-due">Scadente (' + due.length + ")</button>";
+    if (ui.study.skelDue) return '<div class="spread"><h2>Scadente (' + due.length + ')</h2><button class="lnk" data-a="skel-all">Toate</button></div>' +
+      (due.length ? '<div class="list">' + due.map(k => skelRow(k, true)).join("") + "</div>" : '<p class="muted">Nimic scadent acum.</p>');
+    let h = '<button class="' + (due.length ? "cta" : "btn block") + '" data-a="skel-due">Scadente (' + due.length + ")</button>";
     for (const m of skelMods()) {
-      const list = SKEL.filter(k => k.m === m.id);
-      const row = k => skelRow(k, false);
+      const list = SKEL.filter(k => k.m === m.id), rows = xs => xs.map(k => skelRow(k, false)).join("");
       const body = m.id === "frontend"
-        ? SKEL_GROUPS.filter(g => list.some(k => k.g === g[0])).map(g => '<div class="stack-s" data-skel-grp="' + g[0] + '"><div class="eyebrow skel-grp">' + g[1] + "</div>" + list.filter(k => k.g === g[0]).map(row).join("") + "</div>").join("")
-        : list.map(row).join("");
-      h += '<div class="stack-s" data-skel-mod="' + m.id + '"><div class="eyebrow" style="margin-top:4px">' + esc(m.code) + " · " + esc(m.short) + "</div>" + body + "</div>";
+        ? SKEL_GROUPS.filter(g => list.some(k => k.g === g[0])).map(g => '<div class="list" data-skel-grp="' + g[0] + '"><h3>' + g[1] + "</h3>" + rows(list.filter(k => k.g === g[0])) + "</div>").join("")
+        : rows(list);
+      h += '<section class="list" data-skel-mod="' + m.id + '"><h2>' + esc(m.short) + "</h2>" + body + "</section>";
     }
     return h;
   }
@@ -2179,12 +2173,12 @@
   function vSkel(k) {
     const r = skelRun(k.id), e = S.s[k.id], m = MOD[k.m], ai = AskModel.ready(), busy = !!(r.ai && r.ai.s === "busy");
     const inCert = certSkelOn(k.id);
-    let h = inCert ? '<div class="spread"><div class="eyebrow">Certificare · Cod · ' + (ui.cert.res.s.length + 1) + "/" + ui.cert.ids.s.length + '</div><button class="btn sm ghost" data-a="cert-open">← Certificare</button></div>'
-      : '<button class="btn ghost" data-a="skel-back" data-k="' + k.id + '" style="align-self:flex-start">← Toate scheletele</button>';
-    h += '<section class="card stack"><div class="row"><span class="chip acc">' + esc(m.code) + "</span>" + skelMarks(k) + skelChip(k.id) + (e ? leit(e.b) : "") + "</div><h2>" + esc(k.t) + "</h2><p>" + fmt(k.p) + "</p>" +
+    let h = inCert ? '<button class="back" data-a="cert-open"><span aria-hidden="true">‹</span> Certificare · Cod ' + (ui.cert.res.s.length + 1) + "/" + ui.cert.ids.s.length + "</button>"
+      : '<button class="back" data-a="skel-back" data-k="' + k.id + '"><span aria-hidden="true">‹</span> Schelete</button>';
+    h += '<section class="stack"><div class="row"><span class="chip acc">' + esc(m.code) + "</span>" + skelMarks(k) + skelChip(k.id) + (e ? leit(e.b) : "") + "</div><h1>" + esc(k.t) + "</h1><p>" + fmt(k.p) + "</p>" +
       '<textarea class="skel-code" data-skel-code rows="12" maxlength="6000" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" wrap="off" placeholder="Scrie codul aici, din memorie" aria-label="Codul tău"' + (r.phase === "write" || r.peek || r.ai ? "" : " readonly") + (busy ? " readonly" : "") + ">\n" + esc(r.code) + "</textarea>" +
-      (r.phase === "write" || ai ? '<div class="row">' + (r.phase === "write" ? '<button class="btn primary" data-a="skel-done"' + (busy ? " disabled" : "") + '>Gata, mă notez</button>' : "") +
-        (ai ? '<button class="btn' + (r.phase === "write" ? "" : " primary") + '" data-a="skel-ai"' + (busy ? " disabled" : "") + ">" + (busy ? "Se verifică…" : r.ai && r.ai.s === "ok" ? "Verifică din nou" : "Verifică cu AI") + "</button>" : "") +
+      (r.phase === "write" || ai ? '<div class="row">' + (r.phase === "write" ? '<button class="cta" data-a="skel-done"' + (busy ? " disabled" : "") + '>Gata, mă notez</button>' : "") +
+        (ai ? '<button class="btn" data-a="skel-ai"' + (busy ? " disabled" : "") + ">" + (busy ? "Se verifică…" : r.ai && r.ai.s === "ok" ? "Verifică din nou" : "Verifică cu AI") + "</button>" : "") +
         (r.phase === "write" ? '<button class="btn" data-a="skel-peek"' + (busy ? " disabled" : "") + '>Arată referința</button>' : "") + "</div>" : "") + "</section>" + vSkelAi(r);
     if (r.peek) h += '<p class="small skel-peek-note hint">Ai deschis referința înainte să scrii: încercarea asta contează 0, oricare ar fi bifele. Bifează totuși ce ai știut, ca să vezi unde ești.</p>';
     if (r.phase === "grade") {
@@ -2193,7 +2187,7 @@
         '<div class="kp">' + k.k.map((x, i) => '<button class="kp-i" data-a="skel-tick" data-k="' + i + '" aria-pressed="' + !!r.ticks[i] + '"><span class="check">' + CHECK + "</span><span>" + fmt(x) + "</span></button>").join("") + "</div></section>";
       h += '<section class="card stack-s skel-ref"><h3>Referința' + (k.st ? " (verificată structural)" : " (testată)") + "</h3>" + codeBlock((P.skelCode || {})[k.id] || "", k.lang !== "py") +
         '<button class="btn sm" data-a="copy-code" data-k="' + k.id + '">Copiază codul</button></section>';
-      h += '<button class="btn primary block" data-a="skel-save">Salvează (' + ticked + "/" + n + ")</button>";
+      h += '<button class="cta" data-a="skel-save">Salvează (' + ticked + "/" + n + ")</button>";
     }
     return h;
   }
@@ -2220,7 +2214,7 @@
   }
   function vDesign() {
     const d = P.extra.design;
-    let h = '<section class="card stack"><h2>' + esc(d.title) + '</h2><p class="small">' + fmt(d.intro) + "</p>" + figure("design") + "</section>";
+    let h = '<section class="stack dsg"><h2>' + esc(d.title) + '</h2><p>' + fmt(d.intro) + "</p>" + figure("design") + "</section>";
     h += d.steps.map(s => '<section class="card flat stack-s"><h3>' + esc(s.h) + '</h3><ul class="pts">' + s.list.map(x => "<li>" + fmt(x) + "</li>").join("") + "</ul></section>").join("");
     h += '<button class="btn primary block" data-a="oral-mod" data-m="design">Exersează oral (2 carduri)</button>';
     return h;
@@ -2557,9 +2551,9 @@
     const b = e.target.closest("[data-a]"); if (!b || b.disabled) return;
     const a = b.dataset.a;
     switch (a) {
-      case "jv-start": case "jv-stop": case "jv-pause": case "jv-resume": case "jv-stai": case "jv-type": case "jv-send": case "jv-again": case "jv-key-save": case "jv-key-clear": case "jv-key-test": case "jv-server-save": case "jv-server-clear": case "jv-mics":
+      case "jv-start": case "jv-quit": case "jv-done": case "jv-pause": case "jv-resume": case "jv-stai": case "jv-type": case "jv-send": case "jv-again": case "jv-key-save": case "jv-key-clear": case "jv-key-test": case "jv-server-save": case "jv-server-clear": case "jv-mics":
       case "jv-lesson": case "jv-lesson-reset": case "jv-repeat": case "jv-skip": case "jv-restart": case "jv-mute": case "jv-mode": jvAct(a, b); break;
-      case "listen": ui.tab = "jarvis"; render(); window.scrollTo(0, 0); jvAct("jv-lesson", b); break;
+      case "listen": ui.tab = "jarvis"; ui.jv.from = b.dataset.m; render(); window.scrollTo(0, 0); jvAct("jv-lesson", b); break;
       case "ask-open": case "ask-close": case "ask-new": case "ask-send": case "ask-sug": askAct(a, b); break;
       case "dz": case "dz-map": case "dz-all": dzAct(a, b); break;
       case "tab": openTab(b.dataset.tab); break;
@@ -2715,6 +2709,7 @@
   });
   document.addEventListener("toggle", e => {
     const d = e.target;
+    if (d && d.classList && d.classList.contains("jv-more")) { ui.jv.more = d.open; return; }
     if (d && d.classList && d.classList.contains("gap") && d.dataset.k) { (ui.study.gapOpen || (ui.study.gapOpen = {}))[d.dataset.k] = d.open; return; }
   }, true);
   // Vorbește: ținut apăsat. Ridicarea degetului contează oriunde în pagină, nu doar pe buton (ecranul se poate redesena între timp).
@@ -3065,7 +3060,10 @@
     const st = jv.getState(), L = st.lesson;
     const sig = [st.phase, st.card && st.card.id, st.error && st.error.code, st.warn, st.needKey, st.results.length, ui.jv.typing, L && [L.n, L.muted, L.closing, L.heard, L.status === "lost", L.mode, L.mode === "audio" ? "" : [L.k, L.card && L.card.tip, L.card && L.card.eticheta, L.card && (Jarvis.isBoardCard(L.card) ? JSON.stringify(L.card.continut) : L.card.continut)].join(",")].join(",")].join("|");
     // Cât ține apăsat Vorbește, butonul nu se înlocuiește: ridicarea degetului ar ajunge pe un element dispărut.
-    if (sig !== jvSig && !ui.jv.holding) { jvSig = sig; render(); } else jvPaint(st);
+    if (sig !== jvSig && !ui.jv.holding) {
+      const top = L && L.card ? L.n + L.card.tip : "";                          // alt cartonaș: începutul lui trebuie să fie pe ecran
+      jvSig = sig; render(); if (top && top !== ui.jv.top) window.scrollTo(0, 0); ui.jv.top = top;
+    } else jvPaint(st);
   }
   // Subtitrarea vie: ultimele două rânduri spuse de Jarvis, sub cartonaș (se actualizează pe loc).
   const subRows = L => (L.sub || []).map(x => "<p>" + esc(x) + "</p>").join(""), subKey = L => (L.sub || []).join("|");
@@ -3083,7 +3081,7 @@
   const jvChip = r => '<span class="chip ' + (r.score >= 0.8 ? "ok" : r.score >= 0.5 ? "warn" : "bad") + '">' + esc(MOD[OBY[r.id].m].short) + " " + pc(r.score) + "%</span>";
 
   function vJarvis() {
-    if (IN_ARTIFACT) return '<div class="eyebrow">Jarvis · interviu vorbit</div><section class="card stack-s"><h2>Jarvis merge în aplicația de pe telefon</h2><p class="small">Aici, în artifact, microfonul și conexiunea către serverul vocal sunt blocate. Deschide aplicația instalabilă și vorbești cu Jarvis acolo, cu același progres.</p><p class="small">Tot acolo e și lecția: Jarvis îți explică o fișă cu voce tare, bucată cu bucată, de exemplu în metrou. Alegi modulul din tab-ul Jarvis sau apeși „Ascultă” pe o fișă.</p><a class="btn primary block" href="' + PWA_URL + '" target="_blank" rel="noopener">Deschide aplicația</a></section>';
+    if (IN_ARTIFACT) return '<h1>Jarvis</h1><section class="stack-s"><h2>Jarvis merge în aplicația de pe telefon</h2><p class="small">Aici, în artifact, microfonul și conexiunea către serverul vocal sunt blocate. Deschide aplicația instalabilă și vorbești cu Jarvis acolo, cu același progres.</p><p class="small">Tot acolo e și lecția: Jarvis îți explică o fișă cu voce tare, bucată cu bucată, de exemplu în metrou. Alegi modulul din Jarvis sau apeși „Ascultă lecția” pe pagina lui.</p><a class="cta" href="' + PWA_URL + '" target="_blank" rel="noopener">Deschide aplicația</a></section>';
     const J = jvInit(), st = J.getState();
     if (st.mode === "lesson" && st.lesson && st.phase !== "idle") return st.phase === "ended" ? vLessonEnded(st) : vLessonActive(st);
     return st.phase === "ended" ? vJarvisEnded(st) : st.phase === "idle" ? vJarvisHome(st, J.settings.get()) : vJarvisActive(st);
@@ -3092,8 +3090,7 @@
   function vJarvisHome(st, set) {
     const viaServer = Conn.configured(), hasKey = viaServer || !!set.key, mods = MODS.filter(m => ORAL_BY_M[m.id].length);
     if (!ui.jv.module || !MOD[ui.jv.module]) ui.jv.module = (mods[0] || {}).id || "";
-    let h = '<div class="eyebrow">Jarvis · interviu vorbit</div>';
-    h += '<section class="card stack-s"><h2>Vorbește cu Jarvis</h2><p class="small muted">Îți pune întrebări ca la interviu, te întreabă mai departe și îți notează răspunsurile ca la cardurile orale. După ce începi, nu mai atingi ecranul.</p></section>';
+    let h = "<h1>Jarvis</h1>";
     if (st.error) h += '<p class="jv-err" role="alert">' + esc(st.error.message) + "</p>";
     if (st.needKey && !hasKey) h += '<p class="jv-err" role="alert">Ca să pornești, adaugă mai întâi serverul (adresa și secretul) sau, dacă nu ai server, cheia Gemini.</p>';
     // Cu server configurat, nu mai există câmp pentru cheia Gemini: Jarvis pornește cu un jeton de la server. Fără server rămâne cheia veche, ca rezervă.
@@ -3107,37 +3104,37 @@
       '<input class="keyin" type="password" id="jv-key" autocomplete="off" placeholder="' + (hasKey ? "Cheie nouă (opțional)" : "Cheia din Google AI Studio") + '" value="' + esc(ui.jv.keyDraft) + '" aria-label="Cheia Gemini">' +
       '<div class="row"><button class="btn sm primary" data-a="jv-key-save">Salvează</button>' + (hasKey ? '<button class="btn sm" data-a="jv-key-test">Testează</button><button class="btn sm ghost" data-a="jv-key-clear">Șterge cheia</button>' : "") + "</div>" +
       '<p class="xs muted" id="jv-keytest" role="status">' + esc(ui.jv.keyTest) + '</p><p class="xs muted">Cheia rămâne doar în acest browser. Pe nivelul gratuit, Google poate folosi conversațiile: nu spune nimic confidențial.</p></section>';
-    const modes = '<div class="modes">' + [["train", "Antrenament", "Carduri alese după goluri și scadență, cu feedback după fiecare.", "~15 min"], ["mock", "Interviu tehnic simulat", "Șase întrebări, ton neutru, fără feedback până la final.", "~20 min"]].map(([m, t, d, mm]) =>
-      '<button class="mode' + (m === "train" && hasKey ? " hot" : "") + '" data-a="jv-start" data-mode="' + m + '"' + (hasKey ? "" : " disabled") + '><span class="mt">' + t + '</span><span class="md">' + d + '</span><span class="mm">' + mm + "</span></button>").join("") + "</div>";
-    const topic = '<section class="card stack-s"><h3>Pe o temă</h3><div class="row"><select class="keyin" data-jv="module" aria-label="Tema" style="flex:1">' + mods.map(m => '<option value="' + m.id + '"' + (m.id === ui.jv.module ? " selected" : "") + ">" + esc(m.short) + "</option>").join("") + '</select><button class="btn primary" data-a="jv-start" data-mode="topic"' + (hasKey ? "" : " disabled") + ">Începe</button></div></section>";
-    const settings = '<section class="card stack-s"><h3>Setări</h3><div class="jv-set">' +
+    const off = hasKey ? "" : " disabled";
+    const talk = '<section class="list"><h2>Interviu vorbit</h2>' + row('data-a="jv-start" data-mode="train"' + off, "Antrenament", "Cu feedback după fiecare răspuns", "15 min") + row('data-a="jv-start" data-mode="mock"' + off, "Interviu tehnic simulat", "Șase întrebări, feedback la final", "20 min") + "</section>" +
+      '<section class="stack-s"><h3>Pe o temă</h3><div class="jv-topic"><select class="keyin" data-jv="module" aria-label="Tema">' + mods.map(m => '<option value="' + m.id + '"' + (m.id === ui.jv.module ? " selected" : "") + ">" + esc(m.short) + '</option>').join("") + '</select><button class="btn" data-a="jv-start" data-mode="topic"' + off + ">Începe</button></div></section>";
+    const settings = '<section class="stack-s"><h3>Vocea</h3><div class="jv-set">' +
       '<label>Voce<select class="keyin" data-jv="voice">' + JV_VOICES.map(v => '<option' + (v === set.voice ? " selected" : "") + ">" + v + "</option>").join("") + "</select></label>" +
       '<label>Răbdare (cât aștepți până crede că ai terminat)<select class="keyin" data-jv="patience">' + JV_PATIENCE.map(([v, l]) => '<option value="' + v + '"' + (v === set.patience ? " selected" : "") + ">" + l + "</option>").join("") + "</select></label>" +
       '<label class="chk"><input type="checkbox" data-jv="halfDuplex"' + (set.halfDuplex ? " checked" : "") + '><span>Întrerupere doar cu căști (microfonul tace cât vorbește Jarvis)</span></label>' +
       '<label class="chk"><input type="checkbox" data-jv="subs"' + (set.subs ? " checked" : "") + '><span>Subtitrare în lecție (sub tablă, ce spune Jarvis; implicit oprită)</span></label>' +
       '<label>Microfon<select class="keyin" data-jv="micId"><option value="">Implicit</option>' + ui.jv.mics.map(m => '<option value="' + esc(m.id) + '"' + (m.id === set.micId ? " selected" : "") + ">" + esc(m.label || "Microfon") + "</option>").join("") + "</select></label>" +
       '<button class="btn sm" data-a="jv-mics">Arată microfoanele</button></div></section>';
-    const lesson = vLessonHome();
     const ver = '<p class="xs muted mono" id="jv-build">Versiune ' + BUILD + "</p>";
-    return h + (hasKey ? lesson + modes + topic + keyCard + settings : keyCard + lesson + modes + topic + settings) + ver;
+    // Fără server sau cheie, întâi formularul; altfel conexiunea și vocea stau strânse, la final.
+    return h + (hasKey ? "" : keyCard) + vLessonHome(hasKey) + talk + '<details class="jv-more"' + (ui.jv.more ? " open" : "") + "><summary>" + (hasKey ? "Conexiunea și vocea" : "Vocea") + '</summary><div class="stack">' + (hasKey ? keyCard : "") + settings + "</div></details>" + ver;
   }
 
   // ---------- Lecție: Jarvis explică o fișă, bucată cu bucată (spec .scratch/lectie-live) ----------
   // Ecranul de pornire: butonul pentru lecția recomandată și lista tuturor modulelor.
-  function vLessonHome() {
+  function vLessonHome(ready) {
     const rec = PrepApp.lessonRec();
     if (!rec) return "";
     const sub = rec.pos > 0 ? "Continuă " + rec.name + ", " + rec.pos + "/" + rec.total : rec.name + ", " + rec.total + " idei";
     const mods = MODS.filter(m => P.sheets[m.id] && P.sheets[m.id].points && P.sheets[m.id].points.length);
     const mode = jvInit().settings.get().mode === "audio" ? "audio" : "ecran";
     const modeBtn = (v, t) => '<button class="btn' + (mode === v ? " primary" : "") + '" data-a="jv-mode" data-v="' + v + '" aria-pressed="' + (mode === v) + '">' + t + "</button>";
-    let h = '<section class="card stack-s"><h3>Lecție</h3><p class="small muted">Jarvis îți explică fișa unui modul cu voce tare, bucată cu bucată. Tu doar asculți. O poți opri sau poți întreba oricând.</p>' +
+    let h = '<section class="stack"><h2>Lecție</h2>' +
       '<div class="jv-mode" id="jv-mode" role="group" aria-label="Cum asculți">' + modeBtn("ecran", "Cu ecran") + modeBtn("audio", "Doar audio") + '</div><p class="xs muted" id="jv-mode-h">' + (mode === "audio" ? "Jarvis povestește tot în cuvinte, inclusiv codul. Ecranul arată doar comenzile." : "Pe ecran apare tabla fiecărei secvențe (cuvinte cheie, schemă, cod), iar Jarvis poate trimite la ea.") + '</p>' +
-      '<button class="btn primary block jv-rec" id="jv-rec" data-a="jv-lesson" data-m="' + rec.module + '"><span class="jv-rec-t">Ascultă lecția recomandată</span><span class="jv-rec-s">' + esc(sub) + "</span></button>" +
-      (rec.pos > 0 ? '<button class="btn sm ghost" id="jv-rec-reset" data-a="jv-lesson-reset" data-m="' + rec.module + '">Resetează lecția</button>' : "") +
-      '<details class="jv-lessons"><summary class="small">Alege altă temă (' + mods.length + ")</summary><div class=\"stack-s\" style=\"margin-top:8px\">" +
-      mods.map(m => { const l = S.l[m.id] || {}, n = m.id && P.sheets[m.id].points.length; return '<div class="jv-lrow"><button class="modrow" data-a="jv-lesson" data-m="' + m.id + '"><span class="chip">' + m.code + '</span><span class="nm">' + esc(m.short) + '</span><span class="st">' + (l.n > 0 ? l.n + "/" + n : n + " idei") + "</span></button>" +
-        (l.n > 0 ? '<button class="btn sm" data-a="jv-lesson-reset" data-m="' + m.id + '" aria-label="Resetează lecția ' + esc(m.short) + '">Resetează</button>' : "") + "</div>"; }).join("") +
+      '<button class="' + (ready ? "cta" : "btn block") + ' two-l" id="jv-rec" data-a="jv-lesson" data-m="' + rec.module + '"><b>Ascultă lecția recomandată</b><span>' + esc(sub) + "</span></button>" +
+      (rec.pos > 0 ? '<button class="lnk" id="jv-rec-reset" data-a="jv-lesson-reset" data-m="' + rec.module + '">Resetează lecția</button>' : "") +
+      '<details class="jv-lessons"><summary>Alege altă temă (' + mods.length + ')</summary><div class="list">' +
+      mods.map(m => { const l = S.l[m.id] || {}, n = m.id && P.sheets[m.id].points.length; return '<div class="jv-lrow"><button class="mr" data-a="jv-lesson" data-m="' + m.id + '"><span class="mr-t">' + esc(m.short) + '</span><span class="mr-v">' + (l.n > 0 ? l.n + "/" + n : n + " idei") + "</span></button>" +
+        (l.n > 0 ? '<button class="lnk" data-a="jv-lesson-reset" data-m="' + m.id + '" aria-label="Resetează lecția ' + esc(m.short) + '">Resetează</button>' : "") + "</div>"; }).join("") +
       "</div></details></section>";
     return h;
   }
@@ -3188,39 +3185,38 @@
     return '<div id="jv-chunk" class="jv-chunk jv-t-' + esc(c.tip) + (Jarvis.isBoardCard(c) ? " jv-board" : "") + '" data-tip="' + esc(c.tip) + '">' + lab + body + "</div>";
   }
   // În lecție: textul bucății curente, n/total, comenzile mari pentru o singură mână, transcrierea restrânsă.
+  // Capul unui apel: „×” (două atingeri), bara (doar lecția), poziția sau ceasul.
+  const jvTop = (st, title, mid) => '<div class="run-top"><button class="x' + (ui.jv.sure ? " sure" : "") + '" data-a="jv-quit"' + (ui.jv.sure ? ">Închei?" : ' aria-label="Încheie"><span aria-hidden="true">×</span>') + "</button>" + mid + '<span class="timer" data-timer="jv">' + mmss(now() - st.startedAt) + '</span></div><h1 class="run-h">Jarvis · ' + esc(title) + "</h1>";
   function vLessonActive(st) {
-    const L = st.lesson, pct = L.total ? Math.round(L.n / L.total * 100) : 0;
-    let h = '<div id="jv-lesson"' + (L.muted ? ' class="is-mut"' : "") + '><div class="spread"><div class="eyebrow">Jarvis · Lecție · ' + esc(L.name) + '</div><span class="timer" data-timer="jv">' + mmss(now() - st.startedAt) + "</span></div>";
+    const L = st.lesson, paused = st.phase === "paused";
+    let h = jvTop(st, "Lecție · " + L.name, bar(L.total ? L.n / L.total : 0) + '<span class="run-n" id="jv-pos">' + L.n + "/" + L.total + "</span>") + '<div id="jv-lesson"' + (L.muted ? ' class="is-mut"' : "") + ">";
     const lv = Math.min(1, st.level * 4).toFixed(2);
-    h += '<section class="card jv-stage">' + (L.mode === "audio" ? '<div class="jv-orb ' + st.phase + '" id="jv-orb" style="--lv:' + lv + '"></div>' : jvRobot(st.phase, lv)) + '<div class="jv-state" id="jv-state" role="status" aria-live="polite">' + (JV_LSTATE[L.status] || "") + "</div>";
+    h += '<section class="jv-stage">' + (L.mode === "audio" ? '<div class="jv-orb ' + st.phase + '" id="jv-orb" style="--lv:' + lv + '"></div>' : jvRobot(st.phase, lv)) + '<div class="jv-who"><div class="small muted">' + esc(L.name) + '</div><div class="jv-state" id="jv-state" role="status" aria-live="polite">' + (JV_LSTATE[L.status] || "") + "</div></div>";
     if (L.status === "lost") h += '<div class="jv-warn" role="alert"><b>Semnalul a căzut.</b> Lecția e pe pauză. Când ai semnal, apasă Reia.</div>';
     else if (st.warn === "reconnecting") h += '<div class="jv-warn" role="status">Reconectare…</div>';
     h += "</section>";
-    h += '<article class="card stack-s jv-chunk-card"><div class="spread"><span class="chip acc">' + esc(L.name) + '</span><span class="mono jv-pos" id="jv-pos">' + L.n + "/" + L.total + '</span></div><div class="jv-bar"><span style="width:' + pct + '%"></span></div>';
-    if (L.mode !== "audio") h += jvCard(L, st.phase) + (L.subs ? jvSub(L) : "");        // doar audio: fără cartonaș, doar comenzile mari
-    h += "</article>";
-    const paused = st.phase === "paused";
-    h += '<div class="jv-ctl">' + (paused ? '<button class="btn primary" data-a="jv-resume">Reia</button>' : '<button class="btn primary" data-a="jv-pause">Pauză</button>') +
-      '<button class="btn" data-a="jv-repeat"' + (paused ? " disabled" : "") + '>Repetă</button><button class="btn" data-a="jv-skip"' + (paused ? " disabled" : "") + ">Sari</button>" +
-      '<button class="btn' + (ui.jv.rst ? " danger" : "") + '" data-a="jv-restart" aria-label="Resetează lecția: de la început"' + (paused ? " disabled" : "") + ">" + (ui.jv.rst ? "Sigur?" : "Reset") + "</button></div>";
-    h += '<div class="jv-mutes"><button class="btn" data-a="jv-mute" aria-pressed="' + L.muted + '">Mut' + (L.muted ? " · pornit" : "") + '</button><button class="btn danger" data-a="jv-stop">Gata</button></div>';
-    if (L.muted) h += '<button class="btn primary block jv-talk' + (ui.jv.holding ? " on" : "") + '" id="jv-talk" aria-pressed="' + !!ui.jv.holding + '">Vorbește<span class="xs">ține apăsat</span></button>';
-    h += '<details class="card stack-s" id="jv-trd"><summary class="small">Transcriere</summary><div id="jv-tr" data-h="' + esc(jvTranscript(st)) + '">' + jvTranscript(st) + "</div></details></div>";
-    return h;
+    if (L.mode !== "audio") h += '<article class="stack-s jv-chunk-card">' + jvCard(L, st.phase) + (L.subs ? jvSub(L) : "") + "</article>";        // doar audio: fără cartonaș, doar comenzile mari
+    h += '<div class="jv-mutes"><button class="btn" data-a="jv-mute" aria-pressed="' + L.muted + '">Mut' + (L.muted ? " · pornit" : "") + '</button><button class="btn' + (ui.jv.rst ? " danger" : "") + '" data-a="jv-restart" aria-label="Resetează lecția: de la început"' + (paused ? " disabled" : "") + ">" + (ui.jv.rst ? "Sigur?" : "Reset") + "</button></div>" +
+      '<details id="jv-trd"><summary>Transcriere</summary><div id="jv-tr" data-h="' + esc(jvTranscript(st)) + '">' + jvTranscript(st) + "</div></details></div>";
+    const off = paused ? " disabled" : "";
+    return h + dock((L.muted ? '<button class="btn primary block jv-talk' + (ui.jv.holding ? " on" : "") + '" id="jv-talk" aria-pressed="' + !!ui.jv.holding + '">Vorbește<span class="xs">ține apăsat</span></button>' : "") +
+      '<button class="btn" data-a="jv-repeat"' + off + '>Repetă</button><button class="cta" data-a="' + (paused ? 'jv-resume">Reia' : 'jv-pause">Pauză') + '</button><button class="btn" data-a="jv-skip"' + off + ">Sari</button>", "jv");
   }
+  const jvEndBtns = '<button class="cta" data-a="jv-done">Gata</button><button class="btn block" data-a="jv-again">Din nou</button>';
   function vLessonEnded(st) {
     const L = st.lesson, pos = PrepApp.sheet(L.module).pos;
-    let h = '<div class="eyebrow">Jarvis · Lecție · rezultat</div>';
+    let h = "<h1>" + esc(L.name) + "</h1>";
     if (st.error) h += '<p class="jv-err" role="alert">' + esc(st.error.message) + "</p>";
-    h += '<section class="card stack-s"><h2>' + esc(L.name) + '</h2><p class="small">' + (L.heard ? "Ai ascultat " + L.heard + (L.heard === 1 ? " idee" : " idei") + " din " + L.total + "." : "Nicio idee ascultată până la capăt.") + "</p>" +
-      '<p class="small muted">' + (pos >= L.total ? "Data viitoare continui cu capcanele și recapitularea." : pos > 0 ? "Data viitoare continui de la ideea " + (pos + 1) + "." : "Fișa e ascultată toată.") + " Lecția nu schimbă scorul, cutiile sau golurile.</p></section>";
-    return h + '<button class="btn primary block" data-a="jv-again">Din nou</button>';
+    h += '<section class="stack-s"><p>' + (L.heard ? "Ai ascultat " + L.heard + (L.heard === 1 ? " idee" : " idei") + " din " + L.total + "." : "Nicio idee ascultată până la capăt.") + "</p>" +
+      '<p class="muted">' + (pos >= L.total ? "Data viitoare continui cu capcanele și recapitularea." : pos > 0 ? "Data viitoare continui de la ideea " + (pos + 1) + "." : L.heard ? "Fișa e ascultată toată." : "Data viitoare începi de la prima idee.") + " Lecția nu schimbă scorul, cutiile sau golurile.</p></section>";
+    return h + jvEndBtns;
   }
 
   function vJarvisActive(st) {
-    let h = '<div class="spread"><div class="eyebrow">Jarvis · ' + esc(JV_MODE[st.mode] || "") + (st.module ? " · " + esc((MOD[st.module] || {}).short || st.module) : "") + '</div><span class="timer" data-timer="jv">' + mmss(now() - st.startedAt) + "</span></div>";
-    h += '<section class="card jv-stage"><div class="jv-orb ' + st.phase + '" id="jv-orb" style="--lv:' + Math.min(1, st.level * 4).toFixed(2) + '"></div><div class="jv-state" id="jv-state" role="status" aria-live="polite">' + (JV_STATE[st.phase] || "") + "</div>";
-    if (st.warn === "mic-silent") h += '<div class="jv-warn" role="alert"><b>Nu te aud.</b> Microfonul pare mut. Apasă Stop, alege alt microfon în setări și încearcă din nou.</div>';
+    const name = (JV_MODE[st.mode] || "") + (st.module ? " · " + ((MOD[st.module] || {}).short || st.module) : "");
+    let h = jvTop(st, name, '<span class="jv-name">' + esc(name) + "</span>");
+    h += '<section class="jv-stage"><div class="jv-orb ' + st.phase + '" id="jv-orb" style="--lv:' + Math.min(1, st.level * 4).toFixed(2) + '"></div><div class="jv-state" id="jv-state" role="status" aria-live="polite">' + (JV_STATE[st.phase] || "") + "</div>";
+    if (st.warn === "mic-silent") h += '<div class="jv-warn" role="alert"><b>Nu te aud.</b> Microfonul pare mut. Încheie cu ×, alege alt microfon la „Conexiunea și vocea” și încearcă din nou.</div>';
     else if (st.warn === "reconnecting") h += '<div class="jv-warn" role="status">Reconectare…</div>';
     h += "</section>";
     if (st.card) {
@@ -3228,23 +3224,21 @@
       h += '<article class="icard jv-card"><div class="icard-h"><span class="row" style="gap:6px"><span class="chip">' + esc(MOD[c.m].short) + '</span><span class="chip acc">Card ' + st.card.index + '</span></span></div><div class="icard-b"><div class="icard-q">' + fmt(st.card.q) + "</div>" + (st.card.code ? codeBlock(st.card.code, false, true) : "") + "</div></article>";
     }
     if (st.results.length) h += '<div class="jv-chips">' + st.results.map(jvChip).join("") + "</div>";
-    h += '<div class="jv-ctl"><button class="btn primary" data-a="jv-stai">Stai</button>' + (st.phase === "paused" ? '<button class="btn" data-a="jv-resume">Reia</button>' : '<button class="btn" data-a="jv-pause">Pauză</button>') +
-      '<button class="btn" data-a="jv-type" aria-pressed="' + ui.jv.typing + '">Scriu</button><button class="btn danger" data-a="jv-stop">Stop</button></div>';
-    if (ui.jv.typing) h += '<section class="card stack-s"><textarea class="ans" id="jv-t" rows="3" maxlength="1500" placeholder="Scrie în loc să vorbești" aria-label="Scrie în loc să vorbești">' + esc(ui.jv.draft) + '</textarea><button class="btn primary block" data-a="jv-send">Trimite</button></section>';
-    h += '<section class="card stack-s"><h3>Transcriere</h3><div id="jv-tr" data-h="' + esc(jvTranscript(st)) + '">' + jvTranscript(st) + "</div></section>";
-    return h;
+    if (ui.jv.typing) h += '<section class="stack-s"><textarea class="ans" id="jv-t" rows="3" maxlength="1500" placeholder="Scrie în loc să vorbești" aria-label="Scrie în loc să vorbești">' + esc(ui.jv.draft) + '</textarea><button class="btn block" data-a="jv-send">Trimite</button></section>';
+    h += '<section class="stack-s"><h3>Transcriere</h3><div id="jv-tr" data-h="' + esc(jvTranscript(st)) + '">' + jvTranscript(st) + "</div></section>";
+    return h + dock('<button class="btn" data-a="' + (st.phase === "paused" ? 'jv-resume">Reia' : 'jv-pause">Pauză') + '</button><button class="cta" data-a="jv-stai">Stai</button><button class="btn" data-a="jv-type" aria-pressed="' + ui.jv.typing + '">Scriu</button>', "jv");
   }
 
   function vJarvisEnded(st) {
     const avg = st.results.length ? st.results.reduce((a, r) => a + r.score, 0) / st.results.length : 0;
-    let h = '<div class="eyebrow">Jarvis · rezultat</div>';
+    let h = "<h1>Rezultat</h1>";
     if (st.error) h += '<p class="jv-err" role="alert">' + esc(st.error.message) + "</p>";
-    if (!st.results.length) h += '<section class="card"><p class="small muted">Nicio întrebare terminată în această sesiune.</p></section>';
+    if (!st.results.length) h += '<section><p class="muted">Nicio întrebare terminată în această sesiune.</p></section>';
     else {
       h += '<section class="card score"><div class="big">' + pc(avg) + '%</div><div class="stack-s"><h2>' + (st.results.length === 1 ? "1 card" : st.results.length + " carduri") + '</h2><p class="muted small">Media punctelor cheie acoperite. Golurile și cutiile sunt actualizate ca în Oral.</p></div></section>';
       h += '<section class="card stack-s jv-res">' + st.results.map(r => '<div class="spread"><span class="small">' + fmt(OBY[r.id].q) + '</span><span class="row" style="flex:none">' + jvChip(r) + leit(boxOf(r.id)) + "</span></div>").join('<hr style="border:0;border-top:1px solid var(--line);margin:0">') + "</section>";
     }
-    return h + '<button class="btn primary block" data-a="jv-again">Din nou</button>';
+    return h + jvEndBtns;
   }
 
   function jvAct(a, b) {
@@ -3261,7 +3255,11 @@
       case "jv-skip": J.skip(); break;
       case "jv-mute": J.setMuted(!J.settings.get().muted); break;
       case "jv-mode": J.settings.set({ mode: b.dataset.v === "audio" ? "audio" : "ecran" }); render(); break;
-      case "jv-stop": J.stop(); break;
+      case "jv-quit":
+        if (!ui.jv.sure) { ui.jv.sure = true; render(); setTimeout(() => { if (ui.jv.sure) { ui.jv.sure = false; if (ui.tab === "jarvis") render(); } }, 3500); }
+        else { ui.jv.sure = false; J.stop(); }
+        break;
+      case "jv-done": J.reset(); ui.tab = ui.jv.from ? "study" : "ex"; render(); window.scrollTo(0, 0); break;
       case "jv-pause": J.pause(); break;
       case "jv-resume": J.resume(); break;
       case "jv-stai": J.interrupt(); break;

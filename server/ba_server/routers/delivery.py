@@ -1,7 +1,7 @@
 """Livrarea zilnică de grile (grile-zilnice, tichetele 07 și 08; ADR 0007).
 
 Comutatorul (tichetul 07): `GET /delivery` întoarce `{"on": bool, "last_batch": "AAAA-LL-ZZ" | null}`; îl citesc contul lui Alex
-(aplicația, Progres › Livrarea zilnică) și jobul programat (secretul livrării, doar citire). `POST /delivery` cu `{"on": bool}` îl
+(aplicația, Progres › Setări › Livrarea zilnică) și jobul programat (secretul livrării, doar citire). `POST /delivery` cu `{"on": bool}` îl
 schimbă; îl poate scrie doar contul lui Alex (la fel din Telegram, `/opreste` și `/porneste`, în `routers/telegram.py`). Ruta e
 POST, nu PUT: CORS-ul funcției permite doar GET și POST (template.yaml).
 

@@ -51,7 +51,7 @@ async def main():
 
         # --- frontend groups, no Python colouring for other languages, the language in the AI prompt ---
         JS_ID, TS_ID = "s-frontend-closure", "s-frontend-union-never"
-        grp = await pg.evaluate("""() => [...document.querySelectorAll('[data-skel-mod="frontend"] [data-skel-grp]')].map(e => [e.dataset.skelGrp, e.querySelector('.eyebrow').textContent.trim()])""")
+        grp = await pg.evaluate("""() => [...document.querySelectorAll('[data-skel-mod="frontend"] [data-skel-grp]')].map(e => [e.dataset.skelGrp, e.querySelector('h3').textContent.trim()])""")
         keys = [g[0] for g in grp]
         check("frontend skeletons are split into groups, in React / JavaScript / TypeScript order", keys == [k for k in ["react", "js", "ts"] if k in keys] and "js" in keys and "ts" in keys, grp)
         check("group headings use the language names", dict(grp).get("js") == "JavaScript" and dict(grp).get("ts") == "TypeScript", grp)
@@ -234,7 +234,7 @@ async def main():
         await tab(pg, 'progress'); await tab(pg, 'plan')
         await pg.click('[data-a="go"][data-id$="-sch"]')
         await pg.wait_for_timeout(100)
-        check("the task opens Schelete at the first due skeleton", (await pg.locator("#main h2").first.text_content()) == title and await pg.locator('textarea[data-skel-code]').count() == 1)
+        check("the task opens Schelete at the first due skeleton", (await pg.locator("#main h1").first.text_content()) == title and await pg.locator('textarea[data-skel-code]').count() == 1)
         await pg.click('button[data-a="skel-back"]')
 
         # --- time on a skeleton goes into the history (so today's budget shrinks) ---

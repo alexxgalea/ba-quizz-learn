@@ -39,7 +39,7 @@
 
   P.diagrams.asgi = {
     cap: "Gunicorn ține procesele în viață; fiecare worker rulează propriul event loop Uvicorn. Un apel blocant într-un async def oprește tot loop-ul workerului respectiv.",
-    svg: `<svg class="dg" viewBox="0 0 340 292" role="img" aria-label="Client, apoi Nginx sau load balancer, apoi un master Gunicorn care pornește trei procese worker, fiecare cu propriul event loop Uvicorn.">
+    svg: `<svg class="dg" viewBox="0 0 340 322" role="img" aria-label="Client, apoi Nginx sau load balancer, apoi un master Gunicorn care pornește trei procese worker, fiecare cu propriul event loop Uvicorn.">
 ${AH("ah-asgi")}
 <rect x="120" y="4" width="100" height="26" rx="6" class="bx"/>
 <text x="170" y="21" text-anchor="middle" class="t-strong">Client</text>
@@ -50,30 +50,36 @@ ${AH("ah-asgi")}
 <text x="170" y="83" text-anchor="middle" class="t-mute">TLS · fișiere statice · buffering</text>
 <line x1="170" y1="92" x2="170" y2="112" class="ln" marker-end="url(#ah-asgi)"/>
 <text x="178" y="106" class="t-mute">HTTP</text>
-<rect x="10" y="114" width="320" height="170" rx="8" class="bx-mute"/>
+<rect x="10" y="114" width="320" height="200" rx="8" class="bx-mute"/>
 <text x="22" y="132" class="t-strong">Gunicorn · master (pre-fork)</text>
 <text x="22" y="147" class="t-mute">pornește, monitorizează, repornește workerii</text>
-<rect x="22" y="158" width="92" height="116" rx="6" class="bx"/>
+<rect x="22" y="158" width="92" height="146" rx="6" class="bx"/>
 <text x="68" y="175" text-anchor="middle" class="t-strong">Worker 1</text>
 <text x="68" y="189" text-anchor="middle" class="t-mute">proces separat</text>
 <rect x="30" y="197" width="76" height="26" rx="5" class="bx-acc"/>
 <text x="68" y="214" text-anchor="middle">event loop</text>
-<text x="68" y="243" text-anchor="middle" class="t-tiny">async def→loop</text>
-<text x="68" y="257" text-anchor="middle" class="t-tiny">def→threadpool</text>
-<rect x="124" y="158" width="92" height="116" rx="6" class="bx"/>
+<text x="68" y="242" text-anchor="middle" class="t-tiny">async def</text>
+<text x="68" y="257" text-anchor="middle" class="t-tiny">→ loop</text>
+<text x="68" y="279" text-anchor="middle" class="t-tiny">def</text>
+<text x="68" y="294" text-anchor="middle" class="t-tiny">→threadpool</text>
+<rect x="124" y="158" width="92" height="146" rx="6" class="bx"/>
 <text x="170" y="175" text-anchor="middle" class="t-strong">Worker 2</text>
 <text x="170" y="189" text-anchor="middle" class="t-mute">proces separat</text>
 <rect x="132" y="197" width="76" height="26" rx="5" class="bx-acc"/>
 <text x="170" y="214" text-anchor="middle">event loop</text>
-<text x="170" y="243" text-anchor="middle" class="t-tiny">async def→loop</text>
-<text x="170" y="257" text-anchor="middle" class="t-tiny">def→threadpool</text>
-<rect x="226" y="158" width="92" height="116" rx="6" class="bx"/>
+<text x="170" y="242" text-anchor="middle" class="t-tiny">async def</text>
+<text x="170" y="257" text-anchor="middle" class="t-tiny">→ loop</text>
+<text x="170" y="279" text-anchor="middle" class="t-tiny">def</text>
+<text x="170" y="294" text-anchor="middle" class="t-tiny">→threadpool</text>
+<rect x="226" y="158" width="92" height="146" rx="6" class="bx"/>
 <text x="272" y="175" text-anchor="middle" class="t-strong">Worker 3</text>
 <text x="272" y="189" text-anchor="middle" class="t-mute">proces separat</text>
 <rect x="234" y="197" width="76" height="26" rx="5" class="bx-acc"/>
 <text x="272" y="214" text-anchor="middle">event loop</text>
-<text x="272" y="243" text-anchor="middle" class="t-tiny">async def→loop</text>
-<text x="272" y="257" text-anchor="middle" class="t-tiny">def→threadpool</text>
+<text x="272" y="242" text-anchor="middle" class="t-tiny">async def</text>
+<text x="272" y="257" text-anchor="middle" class="t-tiny">→ loop</text>
+<text x="272" y="279" text-anchor="middle" class="t-tiny">def</text>
+<text x="272" y="294" text-anchor="middle" class="t-tiny">→threadpool</text>
 </svg>`
   };
 
@@ -142,10 +148,10 @@ ${AH("ah-sqa")}
 <rect x="10" y="228" width="150" height="44" rx="6" class="bx"/>
 <text x="85" y="246" text-anchor="middle" class="t-strong">Detached</text>
 <text x="85" y="261" text-anchor="middle" class="t-mute">lazy load → eroare</text>
-<rect x="200" y="150" width="130" height="50" rx="6" class="bx-mute"/>
-<text x="212" y="167" class="t-mono">commit()</text>
-<text x="212" y="181" class="t-mute">= flush + COMMIT</text>
-<text x="212" y="194" class="t-mute">+ expiră atributele</text>
+<rect x="200" y="146" width="130" height="56" rx="6" class="bx-mute"/>
+<text x="210" y="163" class="t-mono">commit()</text>
+<text x="210" y="179" class="t-mute">= flush + COMMIT</text>
+<text x="210" y="195" class="t-mute">+ expiră atributele</text>
 <line x1="160" y1="192" x2="262" y2="226" class="ln-dash" marker-end="url(#ah-sqa)"/>
 <rect x="200" y="228" width="130" height="44" rx="6" class="bx"/>
 <text x="265" y="246" text-anchor="middle" class="t-strong">Deleted</text>
@@ -165,31 +171,31 @@ ${AH("ah-rmq")}
 <rect x="70" y="70" width="200" height="40" rx="6" class="bx-acc"/>
 <text x="170" y="87" text-anchor="middle" class="t-strong">Exchange · topic</text>
 <text x="170" y="102" text-anchor="middle" class="t-mute">compară cheia cu bindings</text>
-<line x1="140" y1="110" x2="58" y2="166" class="ln" marker-end="url(#ah-rmq)"/>
-<line x1="170" y1="110" x2="170" y2="166" class="ln" marker-end="url(#ah-rmq)"/>
-<line x1="200" y1="110" x2="282" y2="166" class="ln-dash"/>
-<rect x="4" y="168" width="104" height="44" rx="6" class="bx"/>
-<text x="56" y="186" text-anchor="middle" class="t-mono">security-detect</text>
-<text x="56" y="203" text-anchor="middle" class="t-tiny">✓ sap.*.security</text>
-<rect x="118" y="168" width="104" height="44" rx="6" class="bx"/>
-<text x="170" y="186" text-anchor="middle" class="t-mono">prod-archive</text>
-<text x="170" y="203" text-anchor="middle" class="t-tiny">✓ sap.prd.#</text>
-<rect x="232" y="168" width="104" height="44" rx="6" class="bx-mute"/>
-<text x="284" y="186" text-anchor="middle" class="t-mono">audit</text>
-<text x="284" y="203" text-anchor="middle" class="t-tiny">✗ #.audit</text>
-<text x="284" y="230" text-anchor="middle" class="t-mute">nu primește</text>
-<line x1="56" y1="212" x2="56" y2="236" class="ln" marker-end="url(#ah-rmq)"/>
-<text x="62" y="228" class="t-mute">ack</text>
-<rect x="4" y="238" width="104" height="28" rx="6" class="bx"/>
-<text x="56" y="256" text-anchor="middle">consumer A</text>
-<line x1="170" y1="212" x2="170" y2="236" class="ln" marker-end="url(#ah-rmq)"/>
-<text x="176" y="228" class="t-mute">ack</text>
-<rect x="118" y="238" width="104" height="28" rx="6" class="bx"/>
-<text x="170" y="256" text-anchor="middle">consumer B</text>
-<line x1="56" y1="266" x2="56" y2="282" class="ln-dash" marker-end="url(#ah-rmq)"/>
-<text x="62" y="279" class="t-mute">reject</text>
-<rect x="4" y="284" width="104" height="24" rx="6" class="bx-mute"/>
-<text x="56" y="300" text-anchor="middle" class="t-mono">dead-letter</text>
+<line x1="140" y1="110" x2="66" y2="166" class="ln" marker-end="url(#ah-rmq)"/>
+<line x1="170" y1="110" x2="187" y2="166" class="ln" marker-end="url(#ah-rmq)"/>
+<line x1="200" y1="110" x2="291" y2="166" class="ln-dash"/>
+<rect x="2" y="168" width="126" height="44" rx="6" class="bx"/>
+<text x="65" y="186" text-anchor="middle" class="t-mono">security-detect</text>
+<text x="65" y="203" text-anchor="middle" class="t-tiny">✓ sap.*.security</text>
+<rect x="134" y="168" width="106" height="44" rx="6" class="bx"/>
+<text x="187" y="186" text-anchor="middle" class="t-mono">prod-archive</text>
+<text x="187" y="203" text-anchor="middle" class="t-tiny">✓ sap.prd.#</text>
+<rect x="246" y="168" width="92" height="44" rx="6" class="bx-mute"/>
+<text x="292" y="186" text-anchor="middle" class="t-mono">audit</text>
+<text x="292" y="203" text-anchor="middle" class="t-tiny">✗ #.audit</text>
+<text x="292" y="230" text-anchor="middle" class="t-mute">nu primește</text>
+<line x1="65" y1="212" x2="65" y2="236" class="ln" marker-end="url(#ah-rmq)"/>
+<text x="71" y="228" class="t-mute">ack</text>
+<rect x="2" y="238" width="126" height="28" rx="6" class="bx"/>
+<text x="65" y="256" text-anchor="middle">consumer A</text>
+<line x1="187" y1="212" x2="187" y2="236" class="ln" marker-end="url(#ah-rmq)"/>
+<text x="193" y="228" class="t-mute">ack</text>
+<rect x="134" y="238" width="106" height="28" rx="6" class="bx"/>
+<text x="187" y="256" text-anchor="middle">consumer B</text>
+<line x1="65" y1="266" x2="65" y2="282" class="ln-dash" marker-end="url(#ah-rmq)"/>
+<text x="71" y="279" class="t-mute">reject</text>
+<rect x="2" y="284" width="126" height="24" rx="6" class="bx-mute"/>
+<text x="65" y="300" text-anchor="middle" class="t-mono">dead-letter</text>
 </svg>`
   };
 
@@ -241,11 +247,11 @@ ${AH("ah-des")}
 <text x="110" y="398" text-anchor="middle" class="t-strong">Alerte · PostgreSQL</text>
 <text x="110" y="413" text-anchor="middle" class="t-mute">partiționat · scriere idempotentă</text>
 <line x1="100" y1="422" x2="62" y2="446" class="ln" marker-end="url(#ah-des)"/>
-<line x1="120" y1="422" x2="158" y2="446" class="ln" marker-end="url(#ah-des)"/>
+<line x1="120" y1="422" x2="170" y2="446" class="ln" marker-end="url(#ah-des)"/>
 <rect x="10" y="448" width="95" height="36" rx="6" class="bx"/>
 <text x="57" y="470" text-anchor="middle">SIEM client</text>
-<rect x="115" y="448" width="95" height="36" rx="6" class="bx"/>
-<text x="162" y="470" text-anchor="middle">Consolă GraphQL</text>
+<rect x="115" y="448" width="126" height="36" rx="6" class="bx"/>
+<text x="178" y="470" text-anchor="middle">Consolă GraphQL</text>
 </svg>`
   };
 })(window.PREP);

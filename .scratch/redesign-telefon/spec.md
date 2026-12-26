@@ -1,6 +1,6 @@
 # Redesign pentru telefon (varianta A, „o singură acțiune”)
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Problema
 

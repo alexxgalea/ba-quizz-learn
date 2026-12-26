@@ -8,7 +8,7 @@ from nav import tab, tap, study, seg, sheet, practice
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "app" / "index.html").as_uri()
 SCREENS = ["plan", "ex", "oral", "jarvis", "study", "progress", "set"]
-RULED = ["plan", "ex", "oral", "study", "progress", "set"]
+RULED = ["plan", "ex", "oral", "jarvis", "study", "progress", "set"]
 PAGES = ["gloss", "patterns", "design", "intv", "behav", "tactics", "gaps"]      # paginile din Studiu, plus golurile (din Progres)
 fails = []
 def check(name, ok, extra=""):
@@ -30,8 +30,8 @@ RULES = """() => {
     }
     root.querySelectorAll('button, select, summary, a, input, textarea').forEach(e => {
       if (!vis(e) || e.classList.contains('term')) return;
-      const r = e.getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) out.target.push(Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + id(e));
-      if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) out.input.push(e.id);
+      const r = (e.type === 'checkbox' ? e.closest('label') : e).getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) out.target.push(Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + id(e));
+      if (e.type !== 'checkbox' && /INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) out.input.push(e.id);
     });
   }
   out.primary = [...document.querySelectorAll('#main .cta')].filter(vis).length;
@@ -43,8 +43,9 @@ async def ruled(pg, tag):
         check(f"{tag}: {what}", not r[k], r[k][:6])
     check(f"{tag}: at most one main action", r["primary"] <= 1, r["primary"])
 
-async def new_page(b, w, h):
+async def new_page(b, w, h, fakes=False):
     ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True)
+    if fakes: await ctx.add_init_script(path=str(ROOT / "tools" / "jarvis_fakes.js"))
     pg = await ctx.new_page(); pg.errs = []; pg.set_default_timeout(6000)
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     await pg.route("**/fonts.*", lambda r: r.abort())
@@ -243,10 +244,61 @@ async def sessions(b, w, h):
     check(f"{w}px sessions: no page errors", not pg.errs, pg.errs)
     await ctx.close()
 
+# ---------- Jarvis, lecția, live coding, schelete, certificare ----------
+# Textul din scheme, cum ajunge pe ecran; niciunul nu iese din desen și nu se calcă cu altul.
+DG = """() => { const s = document.querySelector('#main svg.dg'); if (!s) return null; const R = s.getBoundingClientRect(), T = [...s.querySelectorAll('text')], k = R.width / s.viewBox.baseVal.width, bad = [];
+  const B = T.map(t => [t.textContent, t.getBoundingClientRect()]);
+  B.forEach(([a, r], i) => { if (r.left < Math.max(R.left, 0) - 1 || r.right > Math.min(R.right, innerWidth) + 1) bad.push('out: ' + a);
+    B.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right && q.left < r.right && r.top + 2 < q.bottom - 2 && q.top + 2 < r.bottom - 2) bad.push(a + ' x ' + b); }); });
+  return { px: Math.min(...T.map(t => parseFloat(getComputedStyle(t).fontSize) * k)), bad }; }"""
+async def rest(b, w, h):
+    ctx, pg = await new_page(b, w, h, fakes=True); T = f"{w}px "; C = "window.__jarvisFakes.ctl"
+    ev = pg.evaluate; ui = lambda x: ev("window.__prep.ui()." + x)
+    async def flat(tag): sw = await ev("document.documentElement.scrollWidth"); check(tag + ": no horizontal scroll", sw <= w, sw); await ruled(pg, tag)
+    async def tabs(): return await pg.locator(".tabs").is_visible()
+    for m in await ev("Object.keys(window.PREP.diagrams)"):
+        if m == "design": await seg(pg, "design")
+        else: await sheet(pg, m)
+        d = await ev(DG); check(T + f"diagram {m}: the text is at least 11 px on the screen, nothing overlaps", d and d["px"] >= 11 and not d["bad"], d)
+    # live coding
+    await seg(pg, "katas"); await flat(T + "live coding"); await pg.click('[data-a="kata"] >> nth=0'); await flat(T + "kata")
+    await pg.click('[data-a="kata-hint"]'); await ev("document.querySelectorAll('#main details').forEach(d => { d.open = true; })"); await flat(T + "kata, open")
+    await pg.click("#main .back"); check(T + "kata: back leads to the list", await pg.locator('[data-a="kata"]').count() > 1)
+    # schelete
+    await seg(pg, "skel"); await flat(T + "skeletons"); await pg.click('[data-a="skel-due"]'); await flat(T + "skeletons due"); await pg.click('[data-a="skel-all"]')
+    await pg.click('[data-a="skel"] >> nth=0'); await flat(T + "skeleton (write)"); await pg.fill("[data-skel-code]", "x = 1"); await pg.click('[data-a="skel-done"]'); await flat(T + "skeleton (grade)")
+    await pg.click("#main .back"); check(T + "skeleton: back leads to the list", await pg.locator('[data-a="skel"]').count() > 1)
+    # certificarea: în curs și terminată
+    await ev("""() => { const u = window.__prep.ui(), P = window.PREP, q = P.mcq.slice(0, 20).map(x => x.id), o = P.oral.slice(0, 6).map(c => c.id), s = P.skel.slice(0, 2).map(k => k.id);
+      u.cert = { v: 1, id: 1, t: Date.now(), step: 'q', ids: { q, o, s }, res: { q: null, o: [], s: [] } }; }"""); await tab(pg, "ex"); await pg.click('#main [data-a="cert"]'); await flat(T + "certification"); check(T + "certification: one main action", await pg.locator("#main .cta").count() == 1)
+    # Jarvis: pornirea, cu și fără cheie
+    await tab(pg, "jarvis"); await flat(T + "jarvis, no key"); await pg.fill("#jv-key", "TESTKEY1234"); await pg.click('[data-a="jv-key-save"]'); await flat(T + "jarvis, ready")
+    check(T + "jarvis: the lesson is the main action", await pg.locator("#main .cta").get_attribute("id") == "jv-rec")
+    await ev("document.querySelectorAll('#main details').forEach(d => { d.open = true; })"); await pg.wait_for_timeout(50); await flat(T + "jarvis, all open")
+    # interviul vorbit
+    await pg.click('[data-a="jv-start"][data-mode="train"]'); await pg.wait_for_timeout(100); await ev(f"{C}.tool('next_card').then(() => 1)"); await pg.wait_for_timeout(80); await framed(pg, T + "interview", w, True)
+    await pg.click('[data-a="jv-type"]'); await framed(pg, T + "interview, typing", w, True)
+    await pg.click(".x"); check(T + "interview: one tap on × only asks", await pg.locator("#jv-orb").count() == 1); await framed(pg, T + "interview, × asked", w, True)
+    await pg.click(".x"); await pg.wait_for_timeout(100); check(T + "interview: the second tap ends it, the tabs come back", await pg.locator('[data-a="jv-again"]').count() == 1 and await tabs()); await flat(T + "interview result")
+    await pg.click('[data-a="jv-done"]'); check(T + "Gata leads back to Exersează", await ui("tab") == "ex")
+    # lecția, pornită de pe pagina modulului
+    await sheet(pg, "gil"); await pg.click('[data-a="listen"]'); await pg.wait_for_timeout(100)
+    if await pg.locator("#jv-lesson").count() == 0: await pg.click("#jv-rec"); await pg.wait_for_timeout(100)
+    for i in range(4):
+        await ev(f"{C}.tool('next_chunk').then(() => 1)"); await ev(f"{C}.sound()"); await pg.wait_for_timeout(60); await framed(pg, T + f"lesson {i + 1}", w, True)
+        await ev(f"{C}.emit({{ type: 'turnComplete' }})"); await ev(f"{C}.drain()")
+    await pg.click("#jv-trd > summary"); await framed(pg, T + "lesson, transcript", w, True)
+    await pg.click('[data-a="jv-mute"]'); await framed(pg, T + "lesson, muted", w, True); check(T + "muted: Vorbește is in the fixed bar", await pg.locator(".dock #jv-talk").count() == 1); await pg.click('[data-a="jv-mute"]')
+    await pg.click('[data-a="jv-pause"]'); await framed(pg, T + "lesson, paused", w, True); check(T + "lesson paused: Reia is the main action", "Reia" in await pg.inner_text(".dock .cta"))
+    await pg.click(".x"); await pg.click(".x"); await pg.wait_for_timeout(100); check(T + "lesson: × twice ends it", await pg.locator('[data-a="jv-again"]').count() == 1 and await tabs()); await flat(T + "lesson result")
+    await pg.click('[data-a="jv-done"]'); check(T + "Gata leads back to the module the lesson started from", await pg.locator("#sheet-gil").count() == 1)
+    check(T + "rest: no page errors", not pg.errs, pg.errs)
+    await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        await asyncio.gather(*(one(b, w, h) for w, h in [(320, 693), (360, 760), (375, 667), (393, 852)]), starts(b), *(sessions(b, w, h) for w, h in [(320, 693), (393, 852)]), *(studies(b, w, h) for w, h in [(320, 693), (393, 852)]))
+        await asyncio.gather(*(one(b, w, h) for w, h in [(320, 693), (360, 760), (375, 667), (393, 852)]), starts(b), *(sessions(b, w, h) for w, h in [(320, 693), (393, 852)]), *(rest(b, w, h) for w, h in [(320, 693), (393, 852)]), *(studies(b, w, h) for w, h in [(320, 693), (393, 852)]))
         await b.close()
     print("\nALL OK" if not fails else "\nFAILED: " + str(fails))
     raise SystemExit(1 if fails else 0)
