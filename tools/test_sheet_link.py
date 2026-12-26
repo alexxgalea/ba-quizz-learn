@@ -15,7 +15,7 @@ async def main():
         await tab(pg, 'quiz'); await pg.click('[data-a="mcq"][data-mode="diag"]'); await pg.wait_for_timeout(100)
         qid = await pg.inner_text('.q-id')
         await pg.click('[data-a="open-sheet"]'); await pg.wait_for_timeout(200)
-        sheet_open = await pg.evaluate("() => !!document.querySelector('details.sheet[open]') && document.querySelector('.tab[aria-current=page]').dataset.tab")
+        sheet_open = await pg.evaluate("() => !!document.querySelector('.sheet') && document.querySelector('.tab[aria-current=page]').dataset.tab")
         await tab(pg, 'quiz'); await pg.wait_for_timeout(150)
         back = await pg.inner_text('.q-id')
         print("sheet tab:", sheet_open, "| same question after returning:", qid == back)

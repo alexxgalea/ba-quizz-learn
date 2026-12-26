@@ -6,7 +6,7 @@
 import asyncio, json, pathlib, sys, tempfile, threading, functools
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-from nav import tab
+from nav import tab, seg, sheet
 from playwright.async_api import async_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fixed_day import pin, pinned_time
@@ -95,7 +95,7 @@ async def compare(label, maint, A, C):
     check("[%s] ecranele de numere (Plan, Quiz, Oral, Progres) n-au NaN și undefined" % label, not any(("NaN" in t or "undefined" in t) for k, t in A["screens"].items() if k in ("tab plan", "tab quiz", "tab oral", "tab progress")), [k for k, t in A["screens"].items() if "NaN" in t or "undefined" in t])
 
 TABS = ["plan", "ex", "quiz", "oral", "study", "progress", "set", "jarvis"]
-SEGS = ["sheets", "gaps", "intv", "gloss", "katas", "skel", "design", "patterns"]
+SEGS = ["gaps", "intv", "gloss", "katas", "skel", "design", "patterns"]
 async def broken(pg): return "Ceva n-a mers" in await pg.inner_text("#main")
 async def screens(pg):
     """Textul fiecărui ecran, ca să se poată compara cu și fără orfani; îl și verifică să nu fi picat desenarea."""
@@ -105,8 +105,10 @@ async def screens(pg):
         out["tab " + t] = await pg.inner_text("#main")
         if await broken(pg): bad.append(t)
     await tab(pg, 'study')
+    await sheet(pg, 'gil'); await pg.wait_for_timeout(40); out["module gil"] = await pg.inner_text("#main")
+    if await broken(pg): bad.append("module gil")
     for s in SEGS:
-        await pg.click('button[data-a="seg"][data-seg="%s"]' % s); await pg.wait_for_timeout(40)
+        await seg(pg, s); await pg.wait_for_timeout(40)
         out["seg " + s] = await pg.inner_text("#main")
         if await broken(pg): bad.append(s)
     return out, bad
@@ -149,7 +151,7 @@ async def go_tasks(pg):
 
 async def finish_session(pg):
     """Smart quiz, toate răspunsurile greșite, rezultat, „Reia greșelile”."""
-    await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; u.tab = 'quiz'; }")
+    await pg.evaluate("() => { const u = window.__prep.ui(); u.run = null; u.result = null; u.tab = 'ex'; }")
     await tab(pg, 'ex'); await pg.wait_for_timeout(60)
     await pg.click('[data-a="mcq"][data-mode="smart"]'); await pg.wait_for_timeout(100)
     total = await pg.evaluate("window.__prep.ui().run.items.length")
@@ -368,7 +370,7 @@ async def pwa_cases(b):
         if await broken(A): check("[pwa] ecranul %s se desenează" % t, False, await A.inner_text("#main"))
     await tab(A, 'study')
     for s in SEGS:
-        await A.click('button[data-a="seg"][data-seg="%s"]' % s); await A.wait_for_timeout(50)
+        await seg(A, s); await A.wait_for_timeout(50)
         if await broken(A): check("[pwa] secțiunea %s se desenează" % s, False)
     # export
     await tab(A, 'set'); await A.wait_for_timeout(100)

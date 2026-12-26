@@ -5,7 +5,7 @@
 # 7-card technical mock, and a whole certification (grile -> 6 oral cards -> 2 skeletons) with the result in the history, on both builds.
 # The interview date is set from the state (Progres › Interviul does the same), so the test does not depend on P.cfg.
 import asyncio, json, pathlib, re
-from nav import tab
+from nav import tab, practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PWA = (ROOT / "dist" / "app" / "index.html").as_uri()                 # journal in IndexedDB
@@ -93,8 +93,7 @@ def count(pg, kind): return sum(1 for x in pg.log if x["kind"] == kind)
 async def ui(pg, expr): return await pg.evaluate("(() => { const ui = window.__prep.ui(); return " + expr + "; })()")
 
 async def start_gil(pg):
-    await tab(pg, 'oral'); await pg.wait_for_timeout(100)
-    await pg.click('[data-a="oral-mod"][data-m="gil"]'); await pg.wait_for_selector('#ans-t', timeout=3000)
+    await practice(pg, 'gil', 'oral'); await pg.wait_for_selector('#ans-t', timeout=3000)
     return await pg.evaluate("""() => {
       const q = document.querySelector('.icard-q').textContent.replace(/\\s+/g, ' ').trim();
       const c = window.PREP.oral.find(c => c.m === 'gil' && c.q.replace(/`/g, '').replace(/\\s+/g, ' ').trim() === q);

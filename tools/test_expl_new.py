@@ -2,7 +2,7 @@
 # ordinea secțiunilor, varianta aleasă prima, „Cum o spui” și răspunsul de la Verifică-te strânse până le atingi,
 # starea păstrată peste render(), fără depășire pe lățime, review și Studiu › Formulări cu eticheta „Cum o spui”.
 import asyncio, pathlib, json, sys
-from nav import tab
+from nav import tab, seg, practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -15,8 +15,7 @@ def check(name, cond, extra=""):
 NEW_ORDER = ["De ce nu", "Problema", "Analogie", "Cuvintele de care ai nevoie", "Cum merge", "Exemplu", "Celelalte variante", "Legătură", "Verifică-te", "Citește mai departe"]
 
 async def goto_q(pg, target, mod):
-    await tab(pg, 'quiz')
-    await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
+    await practice(pg, mod); await pg.wait_for_timeout(100)
     for _ in range(40):
         if (await pg.inner_text('.q-id')).strip() == target: return True
         await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(30)
@@ -115,7 +114,7 @@ async def run(p, scheme):
     await pg.click('[data-a="close-result"]'); await pg.wait_for_timeout(100)
 
     # Studiu › Formulări: „Cum o spui”, cu oop-04 și aio-08
-    await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="intv"]'); await pg.wait_for_timeout(150)
+    await seg(pg, 'intv'); await pg.wait_for_timeout(150)
     await pg.click('[data-a="intv-f"][data-f="all"]'); await pg.wait_for_timeout(100)
     f = await pg.evaluate("""() => ({ intro: document.querySelector('#main p.muted').textContent, ids: [...document.querySelectorAll('.intv-r > span')].map(e => e.textContent.split(' ')[0]) })""")
     check(tag + "Formulări: intro says 'Cum o spui', not the interview", "Cum o spui" in f["intro"] and "interviu, " not in f["intro"].split("Cum o spui")[0], f["intro"][:80])

@@ -3,7 +3,7 @@
 # fără erori, cu explicația veche și cu grila nouă dispărută din date, dar cu progresul ei păstrat în stare ca intrare orfană.
 # Lotul de probă nu e în repo: tools/lot_fixture.mjs îl pune într-o copie a surselor, în director temporar, unde rulează build-ul.
 import asyncio, json, pathlib, shutil, subprocess, sys, tempfile
-from nav import tab
+from nav import tab, practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "shots"; SHOTS.mkdir(exist_ok=True)
@@ -37,8 +37,7 @@ def build_pages():
     return tmp, with_lot, retired
 
 async def goto_q(pg, target, mod):
-    await tab(pg, 'quiz')
-    await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_timeout(100)
+    await practice(pg, mod); await pg.wait_for_timeout(100)
     for _ in range(40):
         if (await pg.inner_text('.q-id')).strip() == target: return True
         await pg.click('[data-a="dunno"]'); await pg.click('[data-a="next"]'); await pg.wait_for_timeout(30)

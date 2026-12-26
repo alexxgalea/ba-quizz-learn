@@ -2,7 +2,7 @@
 # self-grading on the essential points with the oral-card Leitner thresholds, "Arată referința" before an attempt → 0,
 # and the new state key (normalize / merge / prune / reset; readiness unchanged).
 import asyncio, json, pathlib, subprocess, tempfile
-from nav import tab
+from nav import tab, seg
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -21,8 +21,7 @@ async def open_all(pg):
     if not await pg.locator('#all-mods [data-m]').count(): await pg.click('[data-a="prog-all"]')
 
 async def open_seg(pg):
-    await tab(pg, 'study')
-    await pg.click('button[data-a="seg"][data-seg="skel"]')
+    await seg(pg, 'skel')
 
 async def open_skel(pg, sid=SID):
     await open_seg(pg)
@@ -41,8 +40,7 @@ async def main():
 
         # --- the segment and the list ---
         await open_seg(pg)
-        segs = await pg.eval_on_selector_all('button[data-a="seg"]', "bs => bs.map(b => b.dataset.seg)")
-        check("Schelete segment sits between Live coding and System design", segs.index("skel") == segs.index("katas") + 1 and segs.index("design") == segs.index("skel") + 1, segs)
+        check("Schelete opens under the tab Exersează", await pg.evaluate("document.querySelector('.tab[aria-current=page]').dataset.tab") == "ex")
         title = await pg.evaluate("window.PREP.skel.find(s => s.id === '%s').t" % SID)
         row = pg.locator('button[data-a="skel"][data-k="%s"]' % SID)
         check("skeleton row shows its title", title in (await row.text_content()))
@@ -192,8 +190,8 @@ async def main():
         await pg.wait_for_timeout(150)
         shown = await pg.eval_on_selector_all('button[data-a="skel"]', "bs => bs.map(b => b.dataset.k)")
         check("after saving, the skeleton leaves the due list, which stays open", shown == want[1:], shown)
-        await pg.click('button[data-a="seg"][data-seg="skel"]')
-        check("tapping the segment again shows every skeleton", await pg.locator('button[data-a="skel"]').count() == len(ids))
+        await seg(pg, 'skel')
+        check("opening Schelete again shows every skeleton", await pg.locator('button[data-a="skel"]').count() == len(ids))
 
         # --- the evening plan: task "sch" ---
         iso_in2 = await pg.evaluate("""() => { const t = new Date(), d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 2);
@@ -299,15 +297,15 @@ async def main():
         for mid, cnt in list(per_mod.items())[:2]:
             await open_all(pg)
             await pg.click('#all-mods [data-m="%s"]' % mid)
-            lk = pg.locator('details.sheet[open] button[data-a="skel-mod"]')
-            check("sheet %s has the link 'Schelete (%d)'" % (mid, cnt), await lk.count() == 1 and (await lk.text_content()).strip() == "Schelete (%d)" % cnt, await lk.count())
+            lk = pg.locator('#mod-ex button[data-a="skel-mod"]')
+            check("sheet %s has the row 'Schelete, %d'" % (mid, cnt), await lk.count() == 1 and (await lk.text_content()).strip() == "Schelete%d›" % cnt, await lk.count())
             await lk.click()
-            on_skel = await pg.evaluate("document.querySelector('button[data-a=seg][aria-pressed=true]').dataset.seg")
+            on_skel = await pg.evaluate("window.__prep.ui().study.seg")
             vis = await pg.evaluate("m => { const e = document.querySelector('[data-skel-mod=' + m + ']'); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }", mid)
             check("the link opens Schelete scrolled to module %s" % mid, on_skel == "skel" and vis, (on_skel, vis))
         if no_skel:
             await open_all(pg); await pg.click('#all-mods [data-m="%s"]' % no_skel[0])
-            check("a sheet without skeletons has no link", await pg.locator('details.sheet[open] button[data-a="skel-mod"]').count() == 0)
+            check("a sheet without skeletons has no link", await pg.locator('#mod-ex button[data-a="skel-mod"]').count() == 0)
 
         # --- the Perplexity brief: counts per module and the missed skeletons ---
         def brief(skels):

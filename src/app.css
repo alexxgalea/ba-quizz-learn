@@ -139,11 +139,6 @@ p.bad { color: var(--bad); }
 .chip.ok { background: var(--ok-soft); color: var(--ok); }
 .chip.bad { background: var(--bad-soft); color: var(--bad); }
 .chip.warn { background: var(--warn-soft); color: var(--warn); }
-.prio { font: 700 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; letter-spacing: .03em; }
-.prio.p1 { background: var(--bad-soft); color: var(--bad); }
-.prio.p2 { background: var(--warn-soft); color: var(--warn); }
-.prio.p3 { background: var(--surface-2); color: var(--muted); }
-.prio.p4 { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--line-strong); }
 
 .bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
@@ -323,7 +318,7 @@ body.gs-open { overflow: hidden; }
 details.gs-ans { margin-top: 8px; }
 details.gs-ans > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 details.gs-ans > div { margin-top: 6px; }
-.gl-more { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 11px/1.6 var(--font-mono); vertical-align: 2px; }
+.gl-more { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 13px/1.6 var(--font-body); vertical-align: 2px; }
 
 /* glosarul din Studiu */
 .glist { display: flex; flex-direction: column; gap: 8px; }
@@ -331,8 +326,8 @@ details.gs-ans > div { margin-top: 6px; }
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; }
 .glrow:hover { border-color: var(--line-strong); }
 button.chip { appearance: none; border: 0; cursor: pointer; }
-.gl-t { font: 700 15px/1.3 var(--font-display); }
-.gl-d { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.gl-t { font: 700 18px/1.3 var(--font-display); }
+.gl-d { font-size: 16px; color: var(--muted); line-height: 1.45; }
 
 /* context înaintea întrebării */
 .ctx { background: var(--accent-soft); border-radius: 14px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -391,24 +386,26 @@ details.model p { padding: 0 14px 14px; font-size: 16px; line-height: 1.6; }
 .boxes .l { font: 500 13px/1.3 var(--font-body); color: var(--muted); }
 
 /* ---------- study ---------- */
-.seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-inline: -2px; }
-.seg::-webkit-scrollbar { display: none; }
-.seg button { appearance: none; flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; cursor: pointer; color: var(--muted); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 details.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 details.sheet[open] { box-shadow: var(--shadow); }
 details.sheet > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
 details.sheet > summary::-webkit-details-marker { display: none; }
 details.sheet .nm { font-weight: 650; min-width: 0; }
 .sheet-b { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
-.lead { font: 600 16px/1.4 var(--font-display); }
-ul.pts { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 7px; font-size: 15px; }
+.find { appearance: none; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: 400 17px/1.3 var(--font-body); }
+article.sheet > .sheet-b { padding: 0; gap: 16px; }
+#mod-ex { scroll-margin-top: 84px; margin-top: 12px; }
+a.mr { color: inherit; text-decoration: none; }
+.lead { font: 600 19px/1.4 var(--font-display); }
+ul.pts { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 17px; line-height: 1.5; }
 ul.pts li::marker { color: var(--accent); }
-.avoid { border-radius: 10px; background: var(--bad-soft); padding: 10px 12px; font-size: 14.5px; display: flex; flex-direction: column; gap: 4px; }
-.avoid b { color: var(--bad); font-size: 13px; font-family: var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+.avoid { border-radius: 10px; background: var(--bad-soft); padding: 12px 14px; font-size: 16px; display: flex; flex-direction: column; gap: 8px; }
+.avoid b { color: var(--bad); }
 figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
-figcaption { font-size: 13.5px; color: var(--muted); }
+figcaption { font-size: 15px; color: var(--muted); }
 .figwrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+/* pe telefon schema ține toată lățimea ecranului: altfel textul ei se micșorează sub 80% */
+@media (max-width: 480px) { article.sheet .figwrap { margin-inline: -16px; border-inline: 0; border-radius: 0; padding: 12px 6px; } }
 .kata { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; text-align: left; cursor: pointer; appearance: none; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px 14px; width: 100%; }
 .kata .n { font: 800 22px/1 var(--font-display); color: var(--accent); text-align: center; }
 .kata .t { font-weight: 650; }
@@ -416,16 +413,16 @@ figcaption { font-size: 13.5px; color: var(--muted); }
 .skel-grp { text-transform: none; letter-spacing: .02em; font-size: 12.5px; margin-top: 4px; }
 textarea.skel-code { width: 100%; min-height: 220px; font: 13px/1.45 var(--font-mono); tab-size: 4; border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px; background: var(--code-bg); color: var(--ink); resize: vertical; white-space: pre; overflow-x: auto; font-variant-ligatures: none; }
 .hint { border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 10px 10px 0; padding: 10px 12px; font-size: 15px; }
-.star { display: grid; grid-template-columns: 22px 1fr; gap: 6px 10px; font-size: 15px; }
-.star b { font: 800 14px/1.5 var(--font-display); color: var(--accent); }
-table.map { width: 100%; border-collapse: collapse; font-size: 14px; }
+.star { display: grid; grid-template-columns: 22px 1fr; gap: 8px 10px; font-size: 16px; }
+.star b { font: 800 16px/1.5 var(--font-display); color: var(--accent); }
+table.map { width: 100%; border-collapse: collapse; font-size: 16px; }
 table.map td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.map td:first-child { font-weight: 600; width: 42%; }
-.pair { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 14.5px; }
+.pair { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
 .pair:last-child { border-bottom: 0; }
 .pair .no { color: var(--bad); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .pair .yes { color: var(--ok); }
-ol.qs { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+ol.qs { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; }
 
 /* ---------- progress ---------- */
 .hist { display: flex; flex-direction: column; }
@@ -443,7 +440,7 @@ textarea.io { width: 100%; min-height: 110px; font: 16px/1.4 var(--font-mono); b
 .spark .ar { fill: var(--accent-soft); stroke: none; }
 .spark .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
 .spark .pt { fill: var(--accent); }
-details.sheet, details.day, [data-skel-mod] { scroll-margin-top: 84px; }
+details.day, [data-skel-mod] { scroll-margin-top: 84px; }
 
 /* ---------- diagrams (inline SVG, themed via classes) ---------- */
 .dg { display: block; width: 100%; max-width: 480px; height: auto; margin-inline: auto; color: var(--ink); }
@@ -499,7 +496,7 @@ details.model .iv-m p { padding: 0; }
 .sheet-b.intv { gap: 10px; }
 .intv-r { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
 .intv-r.weak { border-left: 3px solid var(--warn); }
-.intv-r .rt { margin: 0; font-size: 15px; line-height: 1.5; }
+.intv-r .rt { margin: 0; font-size: 16px; line-height: 1.5; }
 label.small { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; min-width: 0; }
 select.keyin { appearance: auto; min-height: 48px; width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: 16px/1.4 var(--font-body); }
 input.keyin[type="date"] { min-width: 0; }
@@ -508,13 +505,13 @@ input.keyin[type="date"] { min-width: 0; }
 .gap-i { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 0; border-top: 1px dashed var(--line-strong); }
 .gap-i:first-of-type { border-top: 0; padding-top: 0; }
 .gap-i > * { max-width: 100%; }
-.gap-p { font-weight: 650; font-size: 15.5px; line-height: 1.4; }
+.gap-p { font-weight: 650; font-size: 17px; line-height: 1.4; }
 .gap-i .xp-sec { align-self: stretch; }
 details.gap { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 details.gap[open] { box-shadow: var(--shadow); }
 details.gap > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
 details.gap > summary::-webkit-details-marker { display: none; }
-details.gap .nm { font-weight: 600; font-size: 15px; min-width: 0; line-height: 1.4; }
+details.gap .nm { font-weight: 600; font-size: 17px; min-width: 0; line-height: 1.4; }
 .gap-ai { align-self: stretch; padding-top: 4px; }
 .gap-ai .btn { align-self: flex-start; }
 .gap-les { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 4px 12px 12px 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -643,27 +640,27 @@ details.gap .nm { font-weight: 600; font-size: 15px; min-width: 0; line-height: 
 .ask-sug .btn.ghost { border: 1px solid var(--line-strong); background: var(--surface); padding-inline: 10px; }
 
 /* Desfășurări: harta modulului și „Pe larg ›” sub fiecare punct (Studiu › Fișe) */
-.dz-top { display: flex; justify-content: flex-end; }
-.more { appearance: none; border: 0; background: none; margin: 0; padding: 4px 0; min-height: 32px; display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; text-align: left; cursor: pointer; font: 600 13.5px/1.2 var(--font-body); color: var(--accent); }
+.dz-top { display: flex; justify-content: space-between; margin: -4px 0 -8px -4px; }
+.more { appearance: none; border: 0; background: none; margin: 0; padding: 4px 0; min-height: 44px; display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; text-align: left; cursor: pointer; font: 600 16px/1.2 var(--font-body); color: var(--accent); }
 .more .chev { display: inline-block; transition: transform .15s; }
 .more[aria-expanded="true"] .chev { transform: rotate(90deg); }
 ul.pts.num { list-style: none; padding-left: 0; }
 ul.pts.num > li { display: flex; gap: 10px; align-items: flex-start; }
-.pn { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 600 12px/22px var(--font-mono); text-align: center; }
+.pn { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 600 13px/24px var(--font-mono); text-align: center; }
 .pb { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.dz { align-self: stretch; box-sizing: border-box; width: 100%; margin: 4px 0 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; font-size: 14.5px; }
+.dz { align-self: stretch; box-sizing: border-box; width: 100%; margin: 4px 0 10px; padding: 14px 0; display: flex; flex-direction: column; gap: 16px; border-block: 1px solid var(--line-strong); font-size: 16px; }
 .dz-map { margin: 0; }
-.dz-l { display: block; margin-bottom: 3px; font: 600 11px/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.dz .rt { font-size: 14.5px; line-height: 1.5; }
+.dz-l { display: block; margin-bottom: 4px; font: 650 16px/1.3 var(--font-display); color: var(--accent); }
+.dz .rt { font-size: 16px; line-height: 1.5; }
 .dz .rt + .rt, .dz .rt + pre.code, .dz pre.code + .rt { margin-top: 6px; }
-.dz pre.code { font-size: 12px; padding: 10px 8px; background: var(--code-bg); }
-.dz-cpp { padding: 8px 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; }
+.dz pre.code, .pat pre.code { font-size: min(13px, 3.75vw); padding: 12px 8px; background: var(--code-bg); }
+.dz-cpp { padding-top: 14px; border-top: 1px dashed var(--line-strong); }
 .dz-nu { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-strong); }
 .dz-nu .dz-l { color: var(--warn); }
 .dz-groups { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
-.dz-groups b { margin-right: 6px; color: var(--accent); font-size: 13px; }
-/* panoul se întinde pe toată lățimea fișei (sub numărul punctului), ca rândurile de cod de 36 de caractere să încapă pe 360 px; 32px = lățimea .pn (22) + golul din li (10) */
-ul.pts.num .pb > .dz { width: calc(100% + 32px); margin-left: -32px; }
+.dz-groups b { margin-right: 6px; color: var(--accent); font-size: 15px; }
+/* panoul se întinde pe toată lățimea fișei (sub numărul punctului), ca rândurile de cod de 36 de caractere să încapă pe 360 px; 34px = lățimea .pn (24) + golul din li (10) */
+ul.pts.num .pb > .dz { width: calc(100% + 34px); margin-left: -34px; }
 
 /* certificare */
 .cert-sec.cur { border-left: 3px solid var(--accent); }

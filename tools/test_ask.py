@@ -1,7 +1,7 @@
 # "Întreabă despre asta": open questions limited to the topic, under an MCQ explanation, in a sheet and at a gap.
 # Three backends: Claude through `sample` (artifact), Gemini REST with the Jarvis key (PWA), DeepSeek (fallback). Models are simulated; the protocol/prompt logic is covered by tools/unit/ask.test.mjs and gemini_text.test.mjs.
 import asyncio, json, pathlib
-from nav import tab
+from nav import seg, sheet, practice
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "pregatire-onapsis.html").as_uri()
@@ -39,7 +39,7 @@ async def new_page(b, scheme="light", init=None, seed=None):
     return ctx, pg
 
 async def answered_mcq(pg, mod="gil"):
-    await tab(pg, 'quiz'); await pg.click(f'[data-a="mcq-mod"][data-m="{mod}"]'); await pg.wait_for_selector('[data-a="ans"]')
+    await practice(pg, mod); await pg.wait_for_selector('[data-a="ans"]')
     await pg.click('[data-a="ans"][data-pos="0"]'); await pg.wait_for_selector('#fb')
 
 async def send(pg, text):
@@ -82,13 +82,13 @@ async def main():
             check(tag + "no page errors (mcq)", not pg.errs, pg.errs)
             if scheme == "light":
                 # a sheet
-                await tab(pg, 'study'); await pg.click('#sheet-gil summary'); await pg.wait_for_timeout(150)
+                await sheet(pg, 'gil'); await pg.wait_for_timeout(150)
                 await pg.click('#sheet-gil .ask-open'); await send(pg, "Explică-mi fișa pe scurt")
                 asks = await pg.evaluate("window.__asks")
                 check("a sheet gets its own Ask, with the sheet points as material", "răspuns scurt" in await pg.locator('#sheet-gil .ask').inner_text() and "Puncte:" in asks[-1] and "Fișa „" in asks[-1], asks[-1][:200])
                 # a gap
                 await pg.evaluate("""() => { const T = window.__prep, s = T.state(); const c = window.PREP.oral.find(c => c.m === 'gil'); s.o[c.id] = { b: 1, n: 1, s: 0, t: Date.now(), mc: { 0: 2 }, m: [0], w: ['a zis că GIL e în Java'] }; T.setState(s); window.__gapCard = c.id; }""")
-                await tab(pg, 'study'); await pg.click('[data-a="seg"][data-seg="gaps"]'); await pg.click('details.gap >> summary'); await pg.wait_for_timeout(150)
+                await seg(pg, 'gaps'); await pg.click('details.gap >> summary'); await pg.wait_for_timeout(150)
                 await pg.click('details.gap .ask-open'); await send(pg, "De ce l-am ratat?")
                 asks = await pg.evaluate("window.__asks")
                 check("a gap gets an Ask with the missed point, the model answer and the wrong claims", "răspuns scurt" in await pg.locator('details.gap .ask').inner_text() and "Punctul pe care candidatul l-a ratat:" in asks[-1] and "Răspunsul model:" in asks[-1] and "GIL e în Java" in asks[-1], asks[-1][:300])
