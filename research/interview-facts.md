@@ -1512,3 +1512,14 @@ Rulat cu Python 3.13.18 și pytest 9.1.1.
 - ✅ **pt-32, git** (https://git-scm.com/docs/githooks): „Exiting with a non-zero status from this script causes the git commit command to abort before creating a commit.” (și secțiunea 57).
 - ✅ **pt-33, `allow_failure`** (https://docs.gitlab.com/ci/yaml/#allow_failure): „an orange warning … indicates that a job failed. However, the pipeline is successful”; valoarea implicită e `false` în afara joburilor manuale.
 - ✅ **pt-33, poarta** (https://docs.gitlab.com/user/project/merge_requests/auto_merge/): merge request-ul nu se îmbină până nu trec toate merge checks, inclusiv aprobările; „Pipelines must succeed” cere un pipeline reușit (și secțiunea 57).
+
+## 66. Lot 2026-12-29: pytest (livrarea zilnică; verificat 2026-12-29)
+
+- ✅ **pt-34, forma lui `assert`** (https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement): „assert expression1, expression2” e echivalent cu `if not expression1: raise AssertionError(expression2)`. Un tuplu nevid e adevărat (https://docs.python.org/3/library/stdtypes.html#truth-value-testing).
+- ✅ **pt-34, rulat** (Python 3.13.18, pytest 9.2.0): testul cu `assert (total([2, 3]) == 5, "suma greșită")` trece, cu `PytestAssertRewriteWarning: assertion is always true, perhaps remove parentheses?`; `compile` dă `SyntaxWarning` cu același text.
+- ✅ **pt-34, rescrierea aserțiilor** (https://docs.pytest.org/en/stable/how-to/assert.html): „Reporting details about a failing assertion is achieved by rewriting assert statements before they are run.”
+- ✅ **pt-36, `-k`** (https://docs.pytest.org/en/stable/how-to/usage.html): „run tests whose keywords match the given expression (case-insensitive). A test’s keywords are its own name, the names of the file and class it is in, the names of its markers, and a few more.”
+- ✅ **pt-36, marker pe clasă** (https://docs.pytest.org/en/stable/example/markers.html): „apply markers to all of its test methods”.
+- ✅ **pt-36, rulat** (pytest 9.2.0): `-k "login or export" -m "not slow"` alege `test_login` și `TestExport::test_csv` (2 din 4); cu `slow` pe clasă, doar `test_login`.
+- ⚠️ **pt-35, aruncat**: serializarea argumentelor în modul eager e în `celery/app/task.py` din Celery 5.3.0 (roțile PyPI 4.4.7–5.2.0 nu o au), deci răspunsul depinde de versiune.
+- ❌ **punctul 14 și desfășurarea lui** (nu sunt în lot): spun că `task_always_eager` e bun pentru unit teste. Documentația (https://docs.celeryq.dev/en/stable/userguide/testing.html): „The eager mode enabled by the task_always_eager setting is by definition not suitable for unit tests”; recomandă mock-uri.
