@@ -1523,3 +1523,15 @@ Rulat cu Python 3.13.18 și pytest 9.1.1.
 - ✅ **pt-36, rulat** (pytest 9.2.0): `-k "login or export" -m "not slow"` alege `test_login` și `TestExport::test_csv` (2 din 4); cu `slow` pe clasă, doar `test_login`.
 - ⚠️ **pt-35, aruncat**: serializarea argumentelor în modul eager e în `celery/app/task.py` din Celery 5.3.0 (roțile PyPI 4.4.7–5.2.0 nu o au), deci răspunsul depinde de versiune.
 - ❌ **punctul 14 și desfășurarea lui** (nu sunt în lot): spun că `task_always_eager` e bun pentru unit teste. Documentația (https://docs.celeryq.dev/en/stable/userguide/testing.html): „The eager mode enabled by the task_always_eager setting is by definition not suitable for unit tests”; recomandă mock-uri.
+
+---
+
+## 67. Lot 2026-12-30: pytest (livrarea zilnică; verificat 2026-12-30)
+
+Rulat cu Python și pytest 9.2.0, pytest-xdist 3.9.0, Celery 5.7.0, filelock, `g++ -std=c++17`, pe proiecte de probă în afara repo-ului.
+
+- ✅ **pt-37, eager**: `task_always_eager` e oprit implicit; „all tasks will be executed locally by blocking until the task returns. apply_async() and Task.delay() will return an EagerResult instance”, „instead of being sent to the queue”. `task_eager_propagates`, oprit implicit: pornit, excepțiile se propagă. Rulat: `parse.delay("x")` nu aruncă (testul trece), rezultatul are starea `FAILURE` și `ValueError`; `.get()` aruncă `ValueError`; cu `task_eager_propagates = True`, `delay` aruncă; `parse("x")` direct aruncă. Sursă: https://docs.celeryq.dev/en/stable/userguide/configuration.html#task-always-eager
+- ✅ **pt-37, ghidul de testare**: „When testing with eager mode you are only testing an emulation of what happens in a worker”. Sursă: https://docs.celeryq.dev/en/stable/userguide/testing.html
+- ✅ **pt-38, xdist**: „each worker process will perform its own collection and execute a subset of all tests”, deci un fixture `session` rulează de mai multe ori; rețeta din docs folosește `FileLock` pe `tmp_path_factory.getbasetemp().parent`. Rulat cu `-n 4` și `if worker_id == "gw0"` (cu `sleep` în creare): testele din `gw1`–`gw3` pică fiindcă tabelele lipsesc; `worker_id` se cere dintr-un fixture `session` fără eroare; cu lock-ul din exemplu, 8 din 8 trec. Sursă: https://pytest-xdist.readthedocs.io/en/stable/how-to.html#making-session-scoped-fixtures-execute-only-once
+- ✅ **pt-39, `yield`**: „If a yield fixture raises an exception before yielding, pytest won't try to run the teardown code after that yield fixture's yield statement. But, for every fixture that has already run successfully for that test, pytest will still attempt to tear them down”. „limiting fixtures to only making one state-changing action each”. Rulat: cu `pay` care aruncă, comanda rămâne și testul are `ERROR` la setup; cu `order` + `paid_order`, `delete` rulează. Surse: https://docs.pytest.org/en/stable/how-to/fixtures.html#handling-errors-for-yield-fixture și #safe-teardowns
+- ✅ **pt-39, C++**: rulat: când constructorul lui `O` aruncă, se distruge membrul deja construit (`~M`), nu și `~O`. Sursă: https://eel.is/c++draft/except.ctor
